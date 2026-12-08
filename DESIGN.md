@@ -1,0 +1,632 @@
+# YAUS — Yet Another Universal System
+
+Implementation design for the initial phase.
+
+| Field | Value |
+| --- | --- |
+| System ID | `yaus` |
+| Display name | Yet Another Universal System |
+| Target | Foundry VTT **14.371 Stable**, generation 14 |
+| Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
+| Languages | English (`en`), Russian (`ru`) |
+| Design status | Approved for initial-phase implementation |
+| Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
+
+## 1. Purpose of this document
+
+This is the normative contract for AI agents and developers implementing the
+initial phase of YAUS. Implement only what is described here. Later-phase features
+are explicitly out of scope.
+
+When this document and the rules source disagree, this document wins for the
+initial phase because it contains decisions confirmed with the project owner.
+Do not silently invent rules. If implementation reveals a genuine contradiction
+or blocker, record it and ask the project owner before proceeding.
+
+Normative keywords **MUST**, **MUST NOT**, **SHOULD**, and **MAY** are
+intentional. Requirement IDs such as `ROLL-004` are stable references for
+commits, tests, and issue tracking.
+
+## 2. Phase boundaries
+
+### 2.1 Included
+
+- Character and NPC actor types.
+- Four stable base parameters plus GM-defined additional parameters.
+- Free-form ordinary and professional skills.
+- Character creation point economy, confirmation lock, EXP advancement, and refunds.
+- Manual EXP editing by actor owners and GMs.
+- 2d6 rolls with face conversion, criticals, parameter, skill, manual modifier, and optional difficulty.
+- Derived Health, Stress maximum, Defense, Initiative, EXP, and Fate fields.
+- Manual modifier fields for derived attributes.
+- Free-form features and equipment descriptions.
+- NPC random parameter generation using Weak/Normal/Strong pools.
+- Main portrait and prototype-token artwork using native Foundry fields and file pickers.
+- Global default appearance and per-actor appearance overrides.
+- Complete English and Russian localization of system UI.
+- GM-only global settings, including parameter management.
+
+### 2.2 Excluded from the initial phase
+
+These are intentionally deferred and **MUST NOT** be implemented without a new
+approved design revision:
+
+- Automated attacks, weapons, armor, ammunition, range calculations, or reloading.
+- Inventory automation, item sheets, compendium packs, or automated equipment modifiers.
+- Automatic Fate spending, rerolls, Fate penalties, or Fate recovery.
+- Abyss bargains and guaranteed-success deals.
+- Automated injuries, Stress penalties, hysteria, or recovery.
+- Automatic session EXP awards, critical-success EXP awards, or critical-failure EXP awards.
+- Active effects, condition automation, or timed effects.
+- Automated skill effects (for example, no hard-coded benefit for a skill named “Endurance”).
+- Combat turn tracking, zones, movement, or token automation beyond native Foundry behavior.
+- Character import/export, macros, or integrations with other modules.
+- Additional languages beyond English and Russian.
+
+The initial phase may display free-form feature and equipment text, but this text
+has no mechanical automation.
+
+## 3. Technical constraints
+
+- **TARGET-001:** The system MUST target Foundry VTT `14.371` and declare generation 14 compatibility in `system.json`.
+- **TARGET-002:** Use native Foundry v14 APIs only. Use `ActorSheetV2` (or a subclass through the ApplicationV2 mixin pattern), `foundry.abstract.TypeDataModel`, native file pickers, native localization, native settings, and native chat messages. Do not use legacy ApplicationV1 sheets.
+- **TARGET-003:** The runtime MUST be browser-native ES modules with Handlebars templates and CSS. Do not introduce a build step or runtime third-party dependencies.
+- **TARGET-004:** All rule calculations MUST live in pure JavaScript modules that do not import Foundry globals, so they can be unit-tested with Node's built-in test runner.
+- **TARGET-005:** The initial implementation MUST NOT require any Foundry module or external service.
+- **TARGET-006:** All persisted actor data changes MUST go through one actor update per user action unless an explicitly documented multi-actor operation requires otherwise. Recalculate and validate immediately before applying an update.
+
+## 4. Canonical rules
+
+### 4.1 Parameters
+
+Base parameters are always present and have stable internal IDs:
+
+| ID | English fallback | Russian fallback | Abbreviation EN/RU | Minimum | Normal maximum |
+| --- | --- | --- | --- | --- | --- |
+| `str` | Strength | Грубость | STR / ГРУ | 1 | 6 |
+| `agi` | Agility | Изворотливость | AGI / ВОР | 1 | 6 |
+| `will` | Will | Дух | WILL / ДУХ | 1 | 6 |
+| `mind` | Intellect | Сознание | MIND / ЗНА | 1 | 6 |
+
+- **PARAM-001:** There are exactly four base parameters. They MUST NOT be removable.
+- **PARAM-002:** Every new player character starts with every base parameter at level `1`.
+- **PARAM-003:** A character has `12` starting parameter points by default. These are spent one point per parameter level above the base value of 1. The default creates a total base-parameter value of `16` (`4 × 1 + 12`).
+- **PARAM-004:** GM-defined additional parameters start at `0` on every actor, have a configurable normal maximum of `1–6` (default `6`), and may not be removed from a character individually. They are removed globally by the GM.
+- **PARAM-005:** Renaming a base parameter changes only its display label/abbreviation. It MUST NOT change its ID, formula role, minimum, or other behavior.
+- **PARAM-006:** Additional parameters are informational and free-form with respect to formulas. They do not automatically affect Health, Stress, Defense, or Initiative.
+- **PARAM-007:** The Abyss is not built into the system. A GM can create it as an additional parameter named “Abyss”, set its maximum to `1`, and optionally exclude it from NPC generation. This is the canonical way to support setting-specific parameters.
+- **PARAM-008:** Additional parameters have a GM-only `excludeFromNpc` flag. When true, the NPC randomizer MUST NOT allocate points to that parameter and MUST preserve its existing value. It remains visible and manually editable on NPC sheets.
+- **PARAM-009:** Normal controls enforce the configured minimum and maximum. A GM override may set nonnegative integer values outside these limits; the NPC randomizer never exceeds configured limits.
+
+### 4.2 Skills
+
+- **SKILL-001:** Skills are actor-owned, free-form records with exactly these core fields: stable ID, name, level, professional flag, and description.
+- **SKILL-002:** A skill is not linked to a parameter. Any skill can be rolled with any parameter.
+- **SKILL-003:** Both ordinary and professional skills have level range `0–6` under normal controls. Newly added skills begin at level `0`.
+- **SKILL-004:** Skills can be added, renamed, edited, leveled up, leveled down, and deleted. No skill names are hard-coded.
+- **SKILL-005:** Clicking a skill's name opens the roll dialog with that skill preselected.
+- **SKILL-006:** Clicking a skill's edit button opens its name, professional flag, level, and description for editing. Descriptions are free-form multiline text.
+- **SKILL-007:** At most two professional skills may have a positive level during unconfirmed character creation. This restriction is not automatically enforced after creation; the GM adjudicates mentor/practice requirements narratively.
+- **SKILL-008:** Duplicate skill names are permitted in storage, but the UI SHOULD warn before creating a duplicate on the same actor.
+
+### 4.3 Character creation economy
+
+- **CREATE-001:** A new player character starts with `12` parameter points and `24` skill points by default. Character-creation parameters are separate from EXP.
+- **CREATE-002:** GMs can alter the default starting point values in global settings. Settings affect newly created characters only; they do not retroactively change existing actors.
+- **CREATE-003:** Base parameters begin at 1. Additional parameters begin at 0. Increasing any parameter by one level during creation costs exactly `1` creation point. Decreasing by one refunds `1` creation point, except that a base parameter cannot go below 1.
+- **CREATE-004:** Ordinary skill creation cost to increase from level `N−1` to `N` is `N` skill points.
+- **CREATE-005:** Professional skill creation cost to increase from level `N−1` to `N` is `2 × N` skill points.
+- **CREATE-006:** Skill creation cost from level 0 to level `L` is therefore:
+  - Ordinary: `L × (L + 1) / 2`.
+  - Professional: `L × (L + 1)`.
+- **CREATE-007:** Character creation is unconfirmed until the player confirms it.
+- **CREATE-008:** The Confirm button is disabled unless both parameter points remaining and skill points remaining are exactly `0`, both point pools are nonnegative, all normal minimum/maximum constraints pass, and there are no more than two professional skills with positive levels.
+- **CREATE-009:** Confirming stamps `creationConfirmation` with time, user ID, and actor ID, locks creation-point spending, and switches all advancement to EXP.
+- **CREATE-010:** After confirmation, decreasing a parameter or skill, deleting a skill, or losing an additional parameter through global removal refunds EXP using the current EXP formulas and current global multiplier. It does not restore creation points.
+- **CREATE-011:** A GM may reopen character creation. Reopening does not alter current values or point balances. All subsequent decreases refund creation points until the character is confirmed again.
+- **CREATE-012:** A GM may force confirmation or directly edit point balances through the GM override dialog.
+- **CREATE-013:** Normal controls MUST disable upgrades when the actor lacks sufficient points/EXP and MUST disable downgrades at the minimum level. The UI SHOULD expose a localized reason through a tooltip or visible hint.
+- **CREATE-014:** Disabled controls are not security. Mutation services MUST revalidate ownership, phase, funds, limits, and professional count immediately before writing.
+
+### 4.4 EXP advancement
+
+- **EXP-001:** The global advancement multiplier is one value applying to all EXP purchases: `1`, `2`, or `3`, default `1`. It does not affect character-creation point costs.
+- **EXP-002:** Increasing a parameter from `L−1` to `L` costs `4 × L × multiplier` EXP.
+- **EXP-003:** Increasing an ordinary skill from `L−1` to `L` costs `L × multiplier` EXP.
+- **EXP-004:** Increasing a professional skill from `L−1` to `L` costs `2 × L × multiplier` EXP.
+- **EXP-005:** Decreasing an advancement-phase parameter from `L` to `L−1` refunds `4 × L × multiplier` EXP.
+- **EXP-006:** Decreasing an advancement-phase ordinary skill from `L` to `L−1` refunds `L × multiplier` EXP.
+- **EXP-007:** Decreasing an advancement-phase professional skill from `L` to `L−1` refunds `2 × L × multiplier` EXP.
+- **EXP-008:** Deleting an advancement-phase skill at level `L` refunds the sum of steps 1 through `L` using EXP-006/EXP-007. Deleting a creation-phase skill refunds the same sum in skill points using CREATE-004/CREATE-005.
+- **EXP-009:** Globally deleting an additional parameter at actor value `L` refunds a player character whose creation is confirmed the sum of parameter steps 1 through `L` (EXP-002) in EXP, or an unconfirmed character `L` parameter points. NPCs receive no refund because they do not use either economy.
+- **EXP-010:** Refunds always use the current global multiplier, not a historical purchase price. This is intentional and simplifies the system.
+- **EXP-011:** Actor owners and GMs may manually edit an actor's EXP to a nonnegative integer. GMs may bypass this restriction through direct editing.
+- **EXP-012:** EXP MUST never become negative through normal controls.
+- **EXP-013:** Changing the global multiplier affects only future purchases and refunds. Existing levels are not repriced automatically.
+
+### 4.5 Derived attributes
+
+Let `P(id)` be the actor's value for stable parameter ID `id`. All modifiers are
+manual integer fields unless stated otherwise. All calculations use normal
+minimum values; GM overrides outside normal ranges still flow through the formulas.
+
+- **DERIVE-001:** Maximum Health = `10 + P(str) + P(will) + healthModifier`.
+- **DERIVE-002:** Maximum Stress = `10 + (2 × P(will)) + stressModifier`. Current Stress normally starts at `0`.
+- **DERIVE-003:** Defense = `floor(defenseBase + ((P(agi) + P(mind)) / 2) + defenseModifier)`.
+  - `defenseBase` is a GM-only global setting, default `9`, integer range `0–99`.
+  - Rounding is always down, including with negative modifiers and fractional totals.
+- **DERIVE-004:** Initiative = `P(agi) + P(mind) + initiativeModifier`.
+- **DERIVE-005:** Fate starts at current `3` and maximum `3`. These fields are manually editable but have no automation in this phase.
+- **DERIVE-006:** EXP is an editable integer. Current Health, current Stress, and current Fate are actor resources distinct from their computed maxima.
+- **DERIVE-007:** On new actor creation, current Health MUST initialize to the newly derived maximum Health, current Stress to `0`, and current Fate to `3`.
+- **DERIVE-008:** Changing parameters or modifiers MUST NOT automatically alter current Health, current Stress, or current Fate. Only derived maxima and Initiative change. This avoids silent resource changes.
+- **DERIVE-009:** All derived values MUST be recalculated in `prepareDerivedData`; do not persist duplicated derived maxima.
+
+### 4.6 Dice rules
+
+A roll input consists of a required parameter, an optional skill, an integer
+manual modifier, and an optional difficulty.
+
+- **ROLL-001:** Roll exactly two six-sided dice and inspect their raw active faces before conversion.
+- **ROLL-002:** Convert each raw face before summing: raw `1 → 0`; raw `2 → 2`; raw `3 → 3`; raw `4 → 4`; raw `5 → 5`; raw `6 → 8`. This is equivalent to a −1 adjustment for each raw 1 and +2 for each raw 6.
+- **ROLL-003:** `total = mappedDie1 + mappedDie2 + P(selectedParameter) + selectedSkillLevel + manualModifier`. A missing optional skill contributes `0`; parameter is never optional.
+- **ROLL-004:** Raw `1,1` is a critical failure and automatically fails a check even if the numerical total equals or exceeds difficulty.
+- **ROLL-005:** Raw `6,6` is a critical success and automatically succeeds even if the numerical total is below difficulty.
+- **ROLL-006:** If no difficulty is supplied, the card reports the total and any critical outcome but MUST NOT declare ordinary success or failure.
+- **ROLL-007:** If a difficulty is supplied and no critical applies, total `>=` difficulty is success and total `<` difficulty is failure. Equality succeeds.
+- **ROLL-008:** The standard difficulty presets are Easy `9`, Medium `14`, Hard `18`, Very Hard `21`, and Impossible `23`. A custom nonnegative integer difficulty and “No difficulty” are also available.
+- **ROLL-009:** The manual modifier is a finite integer and may be negative. Do not evaluate user text as a roll expression.
+- **ROLL-010:** Clicking a skill opens a roll dialog with that skill fixed and a parameter selector. A skill can be rolled with any parameter.
+- **ROLL-011:** Clicking a parameter SHOULD open the same dialog with that parameter preselected and no skill. The user can optionally select a skill.
+- **ROLL-012:** The roll dialog MUST show: source skill (or none), parameter dropdown, signed modifier field, optional difficulty selector, and a Roll button. It MUST display the computed formula preview.
+- **ROLL-013:** The chat card MUST display raw dice, mapped dice, parameter name/value, skill name/level, manual modifier, total, difficulty when present, and outcome: `criticalSuccess`, `success`, `failure`, `criticalFailure`, or `noDifficulty`.
+- **ROLL-014:** Do not rely on the stock `Roll.total` display, because it shows the unconverted 2d6 total. Create a custom localized chat card while retaining the evaluated Foundry `Roll` for dice integration.
+- **ROLL-015:** Persist structured roll metadata in the chat message flags under `flags.yaus.roll` for future phases, including raw faces, mapped faces, actor ID, parameter ID/value, skill ID/name/level, modifier, total, difficulty, and outcome.
+- **ROLL-016:** Only users who can update the actor may initiate its rolls. Observers cannot roll from a sheet.
+- **ROLL-017:** The critical check uses raw faces, never the mapped total and never the final total.
+
+## 5. Global settings and parameter administration
+
+All settings are world-scoped and GM-only. Players MUST NOT be able to modify
+global settings or parameter definitions.
+
+| Setting key | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| `parameterDefinitions` | array | four base definitions | Stable IDs, labels, max values, NPC flags |
+| `advancementMultiplier` | number | `1` | `1`, `2`, or `3`, EXP only |
+| `npcPoolOffsets` | object | `{weak: 9, normal: 12, strong: 15}` | Added to base-parameter count |
+| `defenseBase` | number | `9` | Base in Defense formula |
+| `startingParameterPoints` | number | `12` | Default for new characters |
+| `startingSkillPoints` | number | `24` | Default for new characters |
+| `defaultTheme` | object | `{font: "default", textColor: "#191813", background: "#f5efe0"}` | Applied to actors without customization |
+
+- **SETTINGS-001:** Register these with native Foundry world-scoped settings. The custom GM settings application handles edits; do not rely on Foundry's generic settings form alone for parameter definitions.
+- **SETTINGS-002:** Only a GM may open or submit the YAUS settings application. Re-check `game.user.isGM` in every mutating handler.
+- **SETTINGS-003:** Parameter definition shape:
+  ```js
+  {
+    id: "str",                 // immutable stable ID
+    kind: "base",              // "base" or "additional"
+    label: "",                 // empty = localized fallback for base; custom text for additional
+    abbreviation: "",          // empty = localized fallback for base; custom text for additional
+    max: 6,                    // base fixed 6; additional 1..6 normally
+    excludeFromNpc: false      // only meaningful for additional parameters
+  }
+  ```
+- **SETTINGS-004:** Base IDs MUST be `str`, `agi`, `will`, and `mind`. Base entries must always exist, in that order, and MUST NOT be deleted or have their IDs/kind changed.
+- **SETTINGS-005:** Added parameter IDs MUST be unique, immutable, generated by Foundry (`foundry.utils.randomID()` with a safe prefix), and never reused. They MUST NOT collide with base IDs.
+- **SETTINGS-006:** GM label and abbreviation overrides are shared by both languages. Empty base values fall back to localized defaults. Additional parameters require a nonempty label; abbreviation is optional and may fall back to the label.
+- **SETTINGS-007:** Adding a parameter makes its value effectively `0` on every existing character and NPC. It is acceptable to resolve a missing actor key as `0` and persist it on the next actor update; a world-wide rewrite is not required.
+- **SETTINGS-008:** Removing an additionally defined parameter requires an explicit destructive confirmation. It MUST remove the key from every world character and NPC and apply character refunds per EXP-009. Base parameters cannot be removed.
+- **SETTINGS-009:** Reducing an additional parameter's maximum below the highest current value on any character/NPC MUST be blocked with a localized explanation. Raising a maximum is allowed.
+- **SETTINGS-010:** Renaming or changing a maximum MUST NOT alter formulas for base parameters. Only display metadata changes.
+- **SETTINGS-011:** When parameter definitions or default theme change, re-render open YAUS actor sheets. Existing actor values stay intact.
+- **SETTINGS-012:** Validate settings server-side/client-side before persistence: unique IDs, valid kind, readily bounded max, nonnegative integer point defaults, multiplier in `{1,2,3}`, offsets `0–999`, defense base `0–99`, and valid theme values.
+- **SETTINGS-013:** The NPC pool total is computed as: `number of base parameters + selected offset` (`4 + offset` with defaults). Additional parameters may receive points from that pool but do not increase it.
+
+## 6. Actor data model
+
+Use separate `character` and `npc` TypeDataModels extending shared logic, or one
+shared model with a stable type discriminator. Both are Actor document types.
+Do not store parameter values as hard-coded named properties such as
+`system.str`; use a dynamic map keyed by stable parameter ID.
+
+### 6.1 Shared actor schema
+
+```js
+{
+  parameters: {
+    // Dynamic keys from global definitions. Missing key resolves to:
+    // base: 1, additional: 0.
+    str: 1, agi: 1, will: 1, mind: 1
+  },
+
+  skills: [{
+    id: "generated-id",
+    name: "Free-form skill",
+    level: 0,
+    professional: false,
+    description: ""
+  }],
+
+  resources: {
+    health: { value: 16, modifier: 0 },   // value is current Health
+    stress: { value: 0, modifier: 0 },    // value is current Stress
+    defense: { modifier: 0 },
+    initiative: { modifier: 0 },
+    fate: { value: 3, max: 3 }
+  },
+
+  experience: 0,
+
+  creation: {
+    phase: "creation",                    // "creation" | "advancement"
+    parameterPoints: 12,
+    skillPoints: 24,
+    confirmation: null                    // { time, userId, actorId } when confirmed
+  },
+
+  features: [{
+    id: "generated-id",
+    name: "",
+    kind: "positive",                     // "positive" | "negative" | "temporary"
+    description: ""
+  }],
+
+  equipment: [{
+    id: "generated-id",
+    name: "",
+    description: ""
+  }],
+
+  theme: {
+    customized: false,
+    font: "default",
+    textColor: "#191813",
+    backgroundColor: "#f5efe0"
+  },
+
+  biography: ""
+}
+```
+
+NPCs extend/add:
+
+```js
+{
+  npc: {
+    randomPreset: "normal"                // "weak" | "normal" | "strong"
+  }
+}
+```
+
+### 6.2 Data model rules
+
+- **DATA-001:** Use stable actor UUIDs and generated child IDs. Never identify a skill, feature, or equipment entry by array index or name.
+- **DATA-002:** `parameters` is keyed by parameter definition ID. Read through a helper that supplies the correct fallback for missing base/additional keys.
+- **DATA-003:** Store parameter and skill levels as nonnegative integers. Normal UI controls enforce configured ranges; GM override and NPC manual edits may exceed normal maxima.
+- **DATA-004:** Store point balances and EXP as nonnegative integers under normal operations. EXP and point fields are source data; derived maxima are computed, not persisted.
+- **DATA-005:** Deleting a skill or feature requires confirmation and a single actor update. Deleting a skill performs the required refund transaction atomically with removal.
+- **DATA-006:** Skills, features, and equipment use a free-form textarea/dialog for descriptions. Escape all user text in sheets; enrich biography only with Foundry's safe text enrichment.
+- **DATA-007:** `creation.phase` and `confirmation` must agree. If confirmation is non-null, phase is `advancement`. A GM override may force either state.
+- **DATA-008:** NPCs do not use creation points or EXP for normal editing. Their parameter/skill edits are direct edits by an owner/GM, bounded by normal controls unless GM override is used. NPC `experience` remains visible but is not spent by NPC controls.
+- **DATA-009:** Use one shared actor sheet class and templates with type conditionals, or two registered sheet classes sharing partials. Either is acceptable if behavior and appearance remain consistent.
+- **DATA-010:** Use native `actor.img` for main artwork and `actor.prototypeToken.texture.src` for token artwork. Do not create duplicate image fields.
+
+## 7. Transaction services
+
+All mutations must be exposed through service functions that separate validation
+from UI and call a single `actor.update()`.
+
+- **TXN-001:** `increaseParameter(actor, id, { override })`
+- **TXN-002:** `decreaseParameter(actor, id, { override })`
+- **TXN-003:** `addSkill(actor, data)`
+- **TXN-004:** `updateSkill(actor, skillId, patch)`
+- **TXN-005:** `deleteSkill(actor, skillId)`
+- **TXN-006:** `increaseSkill(actor, skillId, { override })`
+- **TXN-007:** `decreaseSkill(actor, skillId, { override })`
+- **TXN-008:** `confirmCreation(actor, { override })`
+- **TXN-009:** `editPointsAndExp(actor, patch)` — GM only
+- **TXN-010:** `applyNpcRandomization(actor, preset, rng)`
+- **TXN-011:** Every service MUST verify the caller can update the actor (`actor.isOwner` or GM), except global settings operations which are GM-only.
+- **TXN-012:** Every cost/refund service MUST read current persisted actor data inside the transaction, not trust values rendered earlier in the sheet.
+- **TXN-013:** Global parameter deletion is a separate GM-only orchestration service that updates all world actors and reports failures; it must never partially delete definition metadata if actor refunds cannot be applied. Apply actor updates first, then persist the definition removal.
+- **TXN-014:** Render after success only. Show localized notifications on validation failure. Do not alter data on a failed validation.
+
+## 8. NPC random generation
+
+### 8.1 UI
+
+- **NPC-001:** NPC sheets show a segmented/dropdown selector with `Weak`, `Normal`, and `Strong`, followed by a `Random` button in the parameter section.
+- **NPC-002:** The selector defaults to `Normal` for new NPCs and remembers its last value per actor.
+- **NPC-003:** The UI displays each preset's computed total points beside its label, using current definitions/settings, for example `Normal (16)`.
+- **NPC-004:** The Random button is available to users who can edit the NPC and to GMs. It only randomizes parameters; skills, descriptions, theme, artwork, resources, and EXP remain untouched.
+- **NPC-005:** The button is disabled when the selected pool is mathematically impossible for the eligible parameters; show a localized reason.
+
+### 8.2 Algorithm contract
+
+- **NPC-006:** Let `baseCount` be the number of base parameter definitions. Let `pool = baseCount + settings.npcPoolOffsets[preset]`.
+- **NPC-007:** Eligible parameters are all base parameters plus additional parameters whose `excludeFromNpc` is false.
+- **NPC-008:** Each eligible base parameter receives an integer from `1` through its configured maximum. Each eligible additional parameter receives an integer from `0` through its configured maximum.
+- **NPC-009:** The sum of eligible parameter values MUST equal `pool` exactly. Excluded parameters are preserved unchanged and are not counted toward the generated total.
+- **NPC-010:** No individual generated value may exceed its configured maximum. Default generation therefore never exceeds 6.
+- **NPC-011:** If `pool < sum of eligible minima` or `pool > sum of eligible maxima`, abort without mutation and report a localized error.
+- **NPC-012:** Use a deterministic, bounded distribution algorithm with an injectable RNG (default `Math.random`) for tests. It must not use an unbounded retry loop. Starting from minima, distribute remaining points among parameters below maximum, selecting eligible indices randomly. Uniform distribution is not required.
+- **NPC-013:** Apply all generated values in one actor update. Recalculate derived values after the update.
+- **NPC-014:** GM override values outside configured ranges are not a reason to change the randomization caps; generated values always use configured caps.
+
+## 9. Sheet UX and appearance
+
+### 9.1 Shared sheet layout
+
+- **UI-001:** Header: actor name, actor type label, main artwork slot, token artwork slot, image-edit actions, and a summary of Health, Stress, Defense, Initiative, EXP, and Fate.
+- **UI-002:** Main/Attributes tab: parameters with increment/decrement controls, remaining creation points or EXP, secondary attributes with manual modifiers, conditionally NPC preset/random controls, and features.
+- **UI-003:** Skills tab: add skill, list of skills, level controls, professional marker, roll-by-name, edit action, and delete action.
+- **UI-004:** Equipment tab: free-form name and description entries; add/edit/delete.
+- **UI-005:** Notes/Appearance tab: biography, actor theme controls, and reset-to-global-theme action.
+- **UI-006:** Show creation state prominently: unconfirmed character creation shows point balances and Confirm; confirmed characters show EXP spending.
+- **UI-007:** Apply disabled state and explanatory tooltips to normal purchase/downgrade controls. GM users have a separate override/direct-edit action.
+- **UI-008:** All controls need accessible labels and keyboard-focus behavior. Do not use color alone to indicate affordability.
+- **UI-009:** All visible system strings MUST use localization keys. User-entered names and descriptions remain in the language entered.
+
+### 9.2 Portrait and token artwork
+
+- **IMG-001:** The main portrait slot writes native `actor.img`.
+- **IMG-002:** The token slot writes native `actor.prototypeToken.texture.src`.
+- **IMG-003:** Both slots use Foundry's native FilePicker and image previews; clicking either opens a larger preview where practical.
+- **IMG-004:** Do not copy, re-encode, or store a second image URL under system data.
+- **IMG-005:** Existing placed tokens are governed by native Foundry prototype-token behavior; do not mass-update tokens.
+
+### 9.3 Appearance
+
+- **THEME-001:** Global defaults live in `defaultTheme` and apply to all actors whose `theme.customized` is false.
+- **THEME-002:** Changing global defaults immediately changes effective appearance for uncustomized actors, including existing actors, and MUST NOT affect customized actors.
+- **THEME-003:** An actor owner or GM can set a font from a safe predefined list, text color, and background color for that actor. Saving any override sets `theme.customized = true`.
+- **THEME-004:** `Reset to global theme` sets `customized = false` and restores effective defaults without destroying other actor data.
+- **THEME-005:** Validate colors as hex colors and fonts against the allowlist. Never inject arbitrary CSS, font URLs, or user HTML.
+- **THEME-006:** Scope CSS variables to the actor sheet so each actor can render an independent theme.
+
+## 10. Chat card and localization
+
+- **CHAT-001:** Use a custom Handlebars chat template. Its content is generated when rolled, localized for the rolling user's language.
+- **CHAT-002:** Retain the evaluated native `Roll` on the message so standard dice integrations receive it, but display only the custom mapped total and breakdown.
+- **CHAT-003:** Include the actor portrait/token image and actor name, respecting Foundry speaker behavior.
+- **CHAT-004:** Localize outcome labels and field names. Raw dice and computed numbers use localized number formatting.
+- **L10N-001:** Provide complete `lang/en.json` and `lang/ru.json` key parity.
+- **L10N-002:** Localize base parameter fallbacks as specified in §4.1, all settings, dialogs, sheet labels, outcomes, errors, confirmations, and tooltips.
+- **L10N-003:** Custom parameter labels, skills, features, equipment, biography, and descriptions are never auto-translated.
+- **L10N-004:** Both language files MUST expose the same keys. Automated tests SHOULD assert key parity.
+
+## 11. Suggested source layout
+
+This is a target structure, not a requirement to implement every file in one step:
+
+```text
+.
+├── DESIGN.md
+├── .gitignore
+├── package.json                    # dev/test metadata only; no runtime deps
+├── system.json
+├── template.json
+├── lang/
+│   ├── en.json
+│   └── ru.json
+├── scripts/
+│   ├── yaus.mjs                    # init, registrations, hooks
+│   ├── config.mjs                  # constants and safe font list
+│   ├── settings.mjs
+│   ├── settings-app.mjs
+│   ├── data/
+│   │   ├── base-actor.mjs
+│   │   ├── character.mjs
+│   │   └── npc.mjs
+│   ├── rules/                      # pure, Foundry-free, unit-tested
+│   │   ├── parameters.mjs
+│   │   ├── skills.mjs
+│   │   ├── advancement.mjs
+│   │   ├── derived.mjs
+│   │   ├── dice.mjs
+│   │   ├── npc-random.mjs
+│   │   └── errors.mjs
+│   ├── services/
+│   │   ├── actor-advancement.mjs
+│   │   ├── parameter-admin.mjs
+│   │   └── rolls.mjs
+│   ├── sheets/
+│   │   ├── actor-sheet.mjs
+│   │   └── roll-dialog.mjs
+│   └── helpers/
+│       ├── actor-parameters.mjs
+│       └── theme.mjs
+├── templates/
+│   ├── actors/
+│   │   ├── actor-sheet.hbs
+│   │   └── parts/...
+│   ├── apps/
+│   │   ├── settings.hbs
+│   │   └── roll-dialog.hbs
+│   └── chat/
+│       └── roll-card.hbs
+├── styles/
+│   └── yaus.css
+└── tests/
+    ├── advancement.test.mjs
+    ├── derived.test.mjs
+    ├── dice.test.mjs
+    ├── npc-random.test.mjs
+    └── localization.test.mjs
+```
+
+Keep pure rules independent of UI, settings globals, and documents. Services adapt
+actor documents and settings to those pure functions.
+
+## 12. Implementation order
+
+Implement milestones in this order. Do not skip ahead to excluded features.
+
+### M0 — Repository and manifests
+- Initialize/confirm local Git repo and `.gitignore`.
+- Create `system.json` targeting Foundry 14.371, `template.json`, ES-module entry point, styles, English/Russian language files.
+- Register `character` and `npc` actor types and data models.
+- Smoke-test system launch in Foundry 14.371.
+
+### M1 — Pure rules and tests
+- Implement parameter fallback, advancement costs/refunds, derived attributes, dice conversion/outcome, NPC random distribution.
+- Write Node tests from §13 before wiring UI.
+- No Foundry imports in these modules.
+
+### M2 — Settings and parameter administration
+- Add native world settings and GM-only settings application.
+- Implement base/additional definitions, add/rename/remove validation, Abyss max support, NPC exclusion, default theme, multiplier, defense base, starting points, NPC offsets.
+- Handle live re-render on settings changes.
+
+### M3 — Actor data and transactions
+- Implement shared actor schema and character/NPC specializations.
+- Implement transaction services with permission/fund/limit checks and atomic updates.
+- Implement confirmation and phase switching.
+
+### M4 — Sheet UI
+- Build shared ApplicationV2 sheet, tabs, parameter/skill/feature/equipment controls, derived stats, manual resources/modifiers, artwork slots, themes.
+- Add GM override/direct-edit action.
+- Implement creation and advancement states with disabled controls.
+
+### M5 — Rolling
+- Implement roll dialog, dice conversion, difficulty/outcome, and custom chat card/flags.
+- Wire skill-name rolls and parameter rolls.
+- Verify criticals use raw dice and chat total is custom.
+
+### M6 — NPC generation and theme polish
+- Add preset selector, computed labels, Random action, failure handling, and no-mutation guarantees.
+- Finish per-actor themes, image slots, accessibility, responsive layout.
+
+### M7 — Localization and release QA
+- Complete EN/RU key parity and manual language pass.
+- Run all unit tests and the manual acceptance checklist in §13.
+- Test as GM, player owner, and observer in Foundry 14.371.
+- Commit each milestone separately with conventional commit messages.
+
+## 13. Acceptance tests
+
+### 13.1 Pure unit tests
+
+**Advances/refunds**
+
+| ID | Scenario | Expected |
+| --- | --- | --- |
+| ADV-01 | Increase parameter 2→3, advancement, multiplier 2 | Spend `3 × 4 × 2 = 24` EXP |
+| ADV-02 | Increase ordinary skill 4→5, multiplier 3 | Spend `15` EXP |
+| ADV-03 | Increase professional skill 4→5, multiplier 3 | Spend `30` EXP |
+| ADV-04 | Raise ordinary skill 0→4 during creation | Spend `10` skill points |
+| ADV-05 | Raise professional skill 0→4 during creation | Spend `20` skill points |
+| ADV-06 | Decrease confirmed parameter 6→5, multiplier 1 | Refund `24` EXP |
+| ADV-07 | Delete confirmed ordinary skill at level 4, multiplier 2 | Refund `20` EXP |
+| ADV-08 | Delete confirmed professional skill at level 3, multiplier 3 | Refund `18` EXP |
+| ADV-09 | Delete unconfirmed professional skill at level 3 | Refund `12` skill points |
+| ADV-10 | Remove additional parameter at level 4 from confirmed character, multiplier 1 | Refund `40` EXP |
+| ADV-11 | Remove additional parameter at level 2 from unconfirmed character | Refund `2` parameter points |
+| ADV-12 | Attempt normal upgrade without enough currency | Reject; no mutation |
+| ADV-13 | Attempt decrease at minimum | Reject; no mutation |
+| ADV-14 | Confirm with points remaining | Reject |
+| ADV-15 | Confirm with both balances zero | Succeed and set phase advancement |
+
+**Derived attributes**
+
+| ID | Scenario | Expected |
+| --- | --- | --- |
+| DER-01 | STR 3, WILL 2, health modifier 1 | Max Health `16` |
+| DER-02 | WILL 4, stress modifier −1 | Max Stress `17` |
+| DER-03 | AGI 3, MIND 4, defense base 9, modifier 0 | Defense `12` (floor 12.5) |
+| DER-04 | Same as DER-03, defense modifier 1 | Defense `13` (floor 13.5) |
+| DER-05 | AGI 2, MIND 5, initiative modifier −1 | Initiative `6` |
+| DER-06 | Rename STR label without changing ID | Max Health unchanged |
+| DER-07 | Add informational additional parameter at 6 | Health/Stress/Defense/Initiative unchanged |
+
+**Dice**
+
+| ID | Raw dice | Parameter | Skill | Modifier | Expected |
+| --- | --- | --- | --- | --- | --- |
+| ROLL-01 | 1, 2 | 3 | 2 | 0 | Total `7`; mapped `0 + 2` |
+| ROLL-02 | 6, 5 | 1 | 1 | 0 | Total `15`; mapped `8 + 5` |
+| ROLL-03 | 1, 6 | 0 | 0 | 2 | Total `10`; no critical |
+| ROLL-04 | 6, 6 | 0 | 0 | 0 | Total `16`; automatic success vs difficulty 23 |
+| ROLL-05 | 1, 1 | 6 | 6 | 100 | Automatic failure despite numeric total |
+| ROLL-06 | 4, 5 | 2 | 3 | −1 | Total `13`; equals difficulty 13 → success |
+| ROLL-07 | 4, 5 | 0 | 0 | 0 | No difficulty → no ordinary success/failure |
+| ROLL-08 | 6, 6 | any | any | any | Raw critical metadata preserved in flags |
+
+**NPC generation**
+
+| ID | Scenario | Expected |
+| --- | --- | --- |
+| NPC-01 | Default four base, Normal | Eligible sum exactly `16` |
+| NPC-02 | Default four base, Weak | Eligible sum exactly `13` |
+| NPC-03 | Default four base, Strong | Eligible sum exactly `19` |
+| NPC-04 | Default generation | Every base 1–6; every additional 0–max |
+| NPC-05 | Additional parameter excluded | Its value unchanged; not counted in pool sum |
+| NPC-06 | Pool below minima or above maxima | Reject; actor unchanged |
+| NPC-07 | Randomize NPC | Skills, images, theme, resources, EXP unchanged |
+| NPC-08 | Abyss-style additional max 1, included | Generated value is 0 or 1 |
+| NPC-09 | Inject deterministic RNG | Same input RNG sequence yields same parameter values |
+
+**Data/settings/localization**
+
+| ID | Scenario | Expected |
+| --- | --- | --- |
+| DATA-T01 | Missing additional parameter key | Resolves to `0` |
+| DATA-T02 | Missing base parameter key | Resolves to `1` |
+| SET-T01 | Duplicate additional ID | Reject |
+| SET-T02 | Remove base parameter | Reject |
+| SET-T03 | Lower additional max below an existing actor value | Reject |
+| SET-T04 | Multiplier outside 1/2/3 | Reject |
+| SET-T05 | Settings mutation as player | Reject |
+| L10N-T01 | EN and RU key sets | Exact parity |
+| L10N-T02 | Base parameter fallbacks | Match §4.1 in both languages |
+
+### 13.2 Manual Foundry acceptance checks
+
+- Launch on Foundry 14.371 with no modules enabled.
+- Create a character: base parameters are 1, pools are 12/24; Confirm stays disabled until both are exactly spent.
+- Complete creation, confirm, then verify further upgrades cost EXP at multiplier 1/2/3.
+- Rename a base parameter in GM settings: labels change, actor values and formulas do not.
+- Add Abyss with max 1 and NPC exclusion: existing actors show 0; PCs can level it within normal creation/EXP rules; NPC randomizer preserves its current value and does not count it.
+- Add a normal additional parameter with max 6: existing actors show 0; randomizer may allocate to it.
+- Remove an additional parameter as GM: confirm warning, keys disappear from PCs/NPCs, PC refunds follow current phase and multiplier.
+- Gray-out controls and tooltips are correct for players; GM direct edit works.
+- Owner can edit theme and images; observer cannot; GM can always edit.
+- Global theme changes affect uncustomized sheets but not customized ones; reset restores defaults.
+- Set portrait and token art through native FilePicker; verify both appear correctly in sheet and token configuration.
+- Roll from a skill with each parameter in turn; verify dialog fields, mapping, criticals, difficulty equality, chat breakdown, and flags.
+- Switch Foundry UI to Russian: all system UI is Russian; custom content is untouched.
+- NPC Weak/Normal/Strong display computed totals 13/16/19 by default; Random assigns exact eligible total without exceeding caps.
+- Reload the world; all values, phases, themes, images, and settings persist.
+
+## 14. Requirement traceability summary
+
+| Project requirement | Primary requirements |
+| --- | --- |
+| Automatic 2d6 rules; 1→0, 6→8; 1,1 crit fail; 6,6 crit | ROLL-001–ROLL-017 |
+| Global parameters rename/add; permissions | SETTINGS-001–SETTINGS-013, PARAM-001–PARAM-009 |
+| Free-form skills; any skill with any parameter | SKILL-001–SKILL-008, ROLL-010 |
+| NPC Weak/Normal/Strong and Random | NPC-001–NPC-014 |
+| Point totals and per-parameter 6 cap for random NPCs | NPC-006–NPC-014 |
+| Main and token image slots using vanilla behavior | IMG-001–IMG-005 |
+| EN/RU localization | L10N-001–L10N-004, CHAT-001 |
+| Correct EXP costs, refunds, gray-out controls, GM multipliers | EXP-001–EXP-013, CREATE-007–CREATE-014 |
+| Customizable fonts, text color, background, skills | THEME-001–THEME-006, SKILL-001–SKILL-008 |
+| Character creation and confirmation | CREATE-001–CREATE-014 |
+| Derived stats and mutable defense base | DERIVE-001–DERIVE-009, SETTINGS table |
+| Setting-specific Abyss parameter | PARAM-004, PARAM-007, SETTINGS-006–SETTINGS-010 |
+| Content descriptions and free-form features/equipment | SKILL-006, DATA-006, UI-004, UI-005 |
+
+## 15. Decisions locked
+
+- Additional parameters support a configurable maximum specifically so Abyss can exist as a setting-specific 0–1 parameter without hardcoding.
+- `excludeFromNpc` affects random generation only; excluded parameters remain visible and manually editable.
+- After confirmation, all normal decreases refund EXP at the current multiplier. Reopening creation switches normal refunds back to creation points.
+- Defense always rounds down and its base is globally configurable.
+- NPCs are edited directly and do not spend creation points or EXP.
+- Starting pools are defaults, not retroactive migrations.
+- Initial-phase features and equipment are descriptive only.
+
+No design questions remain open for the initial phase. Implement against the
+requirement IDs above and add tests before wiring UI where practical.
