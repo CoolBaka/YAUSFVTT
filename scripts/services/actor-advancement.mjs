@@ -1,0 +1,348 @@
+import { MAX_SKILL_LEVEL, PROFESSIONAL_CREATION_LIMIT } from "../config.mjs";
+import { YausRuleError } from "../rules/errors.mjs";
+import {
+  parameterStepCost,
+  parameterStepRefund,
+  paymentTarget,
+  skillRemovalRefund,
+  skillStepCost,
+  skillStepRefund,
+  skillTotalCost,
+  PHASES
+} from "../rules/advancement.mjs";
+import {
+  parameterMaximum,
+  parameterMinimum,
+  readParameterValue
+} from "../rules/parameters.mjs";
+import {
+  assertCanEdit,
+  assertGM,
+  assertSufficientFunds,
+  availablePayment,
+  currentMultiplier,
+  currentPhase,
+  definitionFor,
+  ensureSkillName,
+  findSkill,
+  newId,
+  numericInteger,
+  paymentUpdate,
+  plainParameters,
+  plainSkills,
+  professionalCount
+} from "./actor-state.mjs";
+import { getAdvancementMultiplier, getParameterDefinitions } from "../settings.mjs";
+
+/**
+ * Increase a parameter by one using the current phase economy.
+ */
+export async function increaseParameter(actor, parameterId) {
+  assertCanEdit(actor);
+  const definition = definitionFor(parameterId);
+  if (!definition) throw new YausRuleError("unknownParameter");
+
+  const value = readParameterValue(actor.system.parameters, definition);
+  const max = parameterMaximum(definition);
+  if (value >= max) throw new YausRuleError("parameterAtMaximum");
+
+  const phase = currentPhase(actor);
+  const multiplier = currentMultiplier();
+  const cost = parameterStepCost(value + 1, { phase, multiplier });
+  const target = paymentTarget(phase, "parameter");
+  assertSufficientFunds(actor, target.path, cost);
+
+  const parameters = plainParameters(actor);
+  parameters[parameterId] = value + 1;
+  const update = {
+    "system.parameters": parameters,
+    ...paymentUpdate(target.path, availablePayment(actor, target.path) - cost)
+  };
+  await actor.update(update);
+}
+
+/**
+ * Decrease a parameter by one and refund the current level's full cost.
+ */
+export async function decreaseParameter(actor, parameterId) {
+  assertCanEdit(actor);
+  const definition = definitionFor(parameterId);
+  if (!definition) throw new YausRuleError("unknownParameter");
+
+  const value = readParameterValue(actor.system.parameters, definition);
+  const min = parameterMinimum(definition);
+  if (value <= min) throw new YausRuleError("parameterAtMinimum");
+
+  const phase = currentPhase(actor);
+  const multiplier = currentMultiplier();
+  const refund = parameterStepRefund(value, { phase, multiplier });
+  const target = paymentTarget(phase, "parameter");
+  const parameters = plainParameters(actor);
+  parameters[parameterId] = value - 1;
+
+  await actor.update({
+    "system.parameters": parameters,
+    ...paymentUpdate(target.path, availablePayment(actor, target.path) + refund)
+  });
+}
+
+/**
+ * Increase a skill using the current phase economy.
+ */
+export async function increaseSkill(actor, skillId) {
+  assertCanEdit(actor);
+  const skills = plainSkills(actor);
+  const index = skills.findIndex(skill => skill.id === skillId);
+  if (index < 0) throw new YausRuleError("unknownSkill");
+  const skill = skills[index];
+  if (skill.level >= MAX_SKILL_LEVEL) throw new YausRuleError("skillAtMaximum");
+
+  const phase = currentPhase(actor);
+  if (phase === PHASES.CREATION && skill.professional && skill.level === 0) {
+    if (professionalCount(skills, skill.id) >= PROFESSIONAL_CREATION_LIMIT) {
+      throw new YausRuleError("professionalLimit");
+    }
+  }
+
+  const multiplier = currentMultiplier();
+  const cost = skillStepCost(skill.level + 1, {
+    phase,
+    professional: skill.professional,
+    multiplier
+  });
+  const target = paymentTarget(phase, "skill");
+  assertSufficientFunds(actor, target.path, cost);
+
+  skills[index] = { ...skill, level: skill.level + 1 };
+  await actor.update({
+    "system.skills": skills,
+    ...paymentUpdate(target.path, availablePayment(actor, target.path) - cost)
+  });
+}
+
+/**
+ * Decrease a skill by one and refund that level's full cost.
+ */
+export async function decreaseSkill(actor, skillId) {
+  assertCanEdit(actor);
+  const skills = plainSkills(actor);
+  const index = skills.findIndex(skill => skill.id === skillId);
+  if (index < 0) throw new YausRuleError("unknownSkill");
+  const skill = skills[index];
+  if (skill.level <= 0) throw new YausRuleError("skillAtMinimum");
+
+  const phase = currentPhase(actor);
+  const refund = skillStepRefund(skill.level, {
+    phase,
+    professional: skill.professional,
+    multiplier: currentMultiplier()
+  });
+  const target = paymentTarget(phase, "skill");
+  skills[index] = { ...skill, level: skill.level - 1 };
+
+  await actor.update({
+    "system.skills": skills,
+    ...paymentUpdate(target.path, availablePayment(actor, target.path) + refund)
+  });
+}
+
+/**
+ * Add a new skill at level zero. Professional type is allowed; it only counts
+ * against the creation cap once it has a positive level.
+ */
+export async function addSkill(actor, { name, professional = false, description = "" } = {}) {
+  assertCanEdit(actor);
+  const cleanName = ensureSkillName(name);
+  const skills = plainSkills(actor);
+  const normalizedProfessional = Boolean(professional);
+  if (currentPhase(actor) === PHASES.CREATION && normalizedProfessional) {
+    // A level-zero skill does not consume the cap yet, but the UI still warns.
+  }
+  skills.push({
+    id: newId("skill"),
+    name: cleanName,
+    level: 0,
+    professional: normalizedProfessional,
+    description: String(description ?? "")
+  });
+  await actor.update({ "system.skills": skills });
+  return skills.at(-1).id;
+}
+
+/**
+ * Edit free-form skill data and correctly reprice a professional-type change.
+ * Skill level changes must use increaseSkill/decreaseSkill.
+ */
+export async function updateSkill(actor, skillId, patch = {}) {
+  assertCanEdit(actor);
+  const skills = plainSkills(actor);
+  const index = skills.findIndex(skill => skill.id === skillId);
+  if (index < 0) throw new YausRuleError("unknownSkill");
+  const skill = skills[index];
+  const next = {
+    ...skill,
+    name: patch.name === undefined ? skill.name : ensureSkillName(patch.name),
+    description: patch.description === undefined ? skill.description : String(patch.description ?? ""),
+    professional: patch.professional === undefined ? skill.professional : Boolean(patch.professional)
+  };
+
+  const phase = currentPhase(actor);
+  const multiplier = getAdvancementMultiplier();
+  let balanceUpdate = {};
+  if (next.professional !== skill.professional && skill.level > 0) {
+    if (phase === PHASES.CREATION && next.professional) {
+      if (professionalCount(skills, skill.id) >= PROFESSIONAL_CREATION_LIMIT) {
+        throw new YausRuleError("professionalLimit");
+      }
+    }
+    const oldCost = skillTotalCost(skill.level, {
+      phase,
+      professional: skill.professional,
+      multiplier
+    });
+    const newCost = skillTotalCost(skill.level, {
+      phase,
+      professional: next.professional,
+      multiplier
+    });
+    const difference = newCost - oldCost;
+    const target = paymentTarget(phase, "skill");
+    if (difference > 0) assertSufficientFunds(actor, target.path, difference);
+    balanceUpdate = paymentUpdate(
+      target.path,
+      availablePayment(actor, target.path) - difference
+    );
+  }
+
+  skills[index] = next;
+  await actor.update({
+    "system.skills": skills,
+    ...balanceUpdate
+  });
+}
+
+/**
+ * Delete a skill and refund its full current-phase value.
+ */
+export async function deleteSkill(actor, skillId) {
+  assertCanEdit(actor);
+  const skills = plainSkills(actor);
+  const skill = findSkill(actor, skillId);
+  if (!skill) throw new YausRuleError("unknownSkill");
+  const phase = currentPhase(actor);
+  const refund = skillRemovalRefund(skill.level, {
+    phase,
+    professional: skill.professional,
+    multiplier: currentMultiplier()
+  });
+  const target = paymentTarget(phase, "skill");
+  const next = skills.filter(entry => entry.id !== skillId);
+  await actor.update({
+    "system.skills": next,
+    ...paymentUpdate(target.path, availablePayment(actor, target.path) + refund)
+  });
+}
+
+/**
+ * Confirm character creation if every normal creation constraint is met.
+ */
+export async function confirmCreation(actor) {
+  assertCanEdit(actor);
+  if (currentPhase(actor) !== PHASES.CREATION) throw new YausRuleError("alreadyConfirmed");
+
+  const parameterPoints = Number(actor.system.creation.parameterPoints);
+  const skillPoints = Number(actor.system.creation.skillPoints);
+  if (parameterPoints !== 0 || skillPoints !== 0) {
+    throw new YausRuleError("unspentCreationPoints", {
+      parameterPoints,
+      skillPoints
+    });
+  }
+
+  const definitions = getParameterDefinitions();
+  for (const definition of definitions) {
+    const value = readParameterValue(actor.system.parameters, definition);
+    const min = parameterMinimum(definition);
+    const max = parameterMaximum(definition);
+    if (value < min || value > max) {
+      throw new YausRuleError("creationOutOfRange", {
+        parameter: definition.label || definition.id
+      });
+    }
+  }
+
+  const skills = plainSkills(actor);
+  if (skills.some(skill => skill.level < 0 || skill.level > MAX_SKILL_LEVEL)) {
+    throw new YausRuleError("creationSkillOutOfRange");
+  }
+  if (professionalCount(skills) > PROFESSIONAL_CREATION_LIMIT) {
+    throw new YausRuleError("professionalLimit");
+  }
+
+  await actor.update({
+    "system.creation.phase": PHASES.ADVANCEMENT,
+    "system.creation.confirmation": {
+      time: Date.now(),
+      userId: game.user.id,
+      actorId: actor.id
+    }
+  });
+}
+
+/**
+ * GM direct editor. It bypasses point costs and normal limits by design.
+ */
+export async function gmEditActor(actor, data) {
+  assertGM();
+  const definitions = getParameterDefinitions();
+  const currentParameters = plainParameters(actor);
+  const parameters = {};
+  for (const definition of definitions) {
+    const raw = data.parameters?.[definition.id] ?? currentParameters[definition.id] ?? parameterMinimum(definition);
+    parameters[definition.id] = numericInteger(raw, definition.id);
+  }
+
+  const skills = plainSkills(actor);
+  for (const skill of skills) {
+    if (data.skills?.[skill.id] !== undefined) {
+      skill.level = numericInteger(data.skills[skill.id], skill.name || skill.id);
+    }
+  }
+
+  const experience = numericInteger(data.experience ?? actor.system.experience, "experience");
+  const parameterPoints = numericInteger(
+    data.parameterPoints ?? actor.system.creation.parameterPoints,
+    "parameterPoints"
+  );
+  const skillPoints = numericInteger(
+    data.skillPoints ?? actor.system.creation.skillPoints,
+    "skillPoints"
+  );
+  const phase = data.phase === PHASES.ADVANCEMENT ? PHASES.ADVANCEMENT : PHASES.CREATION;
+
+  await actor.update({
+    "system.parameters": parameters,
+    "system.skills": skills,
+    "system.experience": experience,
+    "system.creation.parameterPoints": parameterPoints,
+    "system.creation.skillPoints": skillPoints,
+    "system.creation.phase": phase,
+    "system.creation.confirmation": phase === PHASES.ADVANCEMENT
+      ? (actor.system.creation.confirmation ?? {
+        time: Date.now(),
+        userId: game.user.id,
+        actorId: actor.id
+      })
+      : null
+  });
+}
+
+export async function applyNpcRandomization(actor, preset, values) {  assertCanEdit(actor);
+  if (actor.type !== "npc") throw new YausRuleError("notNpc");
+  const parameters = plainParameters(actor);
+  for (const [id, value] of Object.entries(values)) parameters[id] = value;
+  await actor.update({
+    "system.parameters": parameters,
+    "system.npc.randomPreset": preset
+  });
+}

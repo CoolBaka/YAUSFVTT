@@ -1,0 +1,18 @@
+<div class="yaus-dialog-body">
+  <label class="form-field">
+    <span>{{labels.name}}</span>
+    <input type="text" name="name" value="{{name}}" autofocus />
+  </label>
+  <label class="form-field">
+    <span>{{labels.kind}}</span>
+    <select name="kind">
+      {{#each kinds as |kind|}}
+        <option value="{{kind.id}}" {{#if kind.selected}}selected{{/if}}>{{kind.label}}</option>
+      {{/each}}
+    </select>
+  </label>
+  <label class="form-field">
+    <span>{{labels.description}}</span>
+    <textarea name="description" rows="6">{{description}}</textarea>
+  </label>
+</div>

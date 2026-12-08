@@ -1,0 +1,136 @@
+<div class="yaus-settings-body">
+  <section class="settings-section">
+    <h2>{{labels.parameters}}</h2>
+    <p class="hint-line">{{labels.parametersHint}}</p>
+    <div class="settings-table-wrap">
+      <table class="settings-table">
+        <thead>
+          <tr>
+            <th>{{labels.kind}}</th>
+            <th>{{labels.name}}</th>
+            <th>{{labels.abbreviation}}</th>
+            <th>{{labels.max}}</th>
+            <th>{{labels.npc}}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {{#each parameters as |parameter|}}
+            <tr>
+              <td><span class="kind-badge {{parameter.kind}}">{{parameter.kindLabel}}</span></td>
+              <td>{{parameter.label}}</td>
+              <td>{{parameter.abbreviation}}</td>
+              <td>{{parameter.max}}</td>
+              <td>
+                {{#if parameter.isBase}}
+                  <i class="fa-solid fa-check"></i>
+                {{else if parameter.excludeFromNpc}}
+                  <i class="fa-solid fa-xmark" title="{{localize 'YAUS.ParameterDialog.ExcludeFromNpc'}}"></i>
+                {{else}}
+                  <i class="fa-solid fa-check"></i>
+                {{/if}}
+              </td>
+              <td class="table-actions">
+                <button type="button" class="icon-button" data-action="editParameter" data-parameter-id="{{parameter.id}}" title="{{../labels.edit}}">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+                {{#unless parameter.isBase}}
+                  <button type="button" class="icon-button danger" data-action="removeParameter" data-parameter-id="{{parameter.id}}" title="{{../labels.remove}}">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                {{/unless}}
+              </td>
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+    <button type="button" class="secondary-button" data-action="addParameter">
+      <i class="fa-solid fa-plus"></i> {{labels.addParameter}}
+    </button>
+  </section>
+
+  <section class="settings-section">
+    <h2>{{labels.general}}</h2>
+    <div class="settings-grid">
+      <label class="settings-field">
+        <span>{{labels.multiplier}}</span>
+        <select name="advancementMultiplier">
+          {{#each multiplierOptions as |option|}}
+            <option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+          {{/each}}
+        </select>
+        <small>{{labels.multiplierHint}}</small>
+      </label>
+
+      <fieldset class="settings-fieldset">
+        <legend>{{labels.npcPools}}</legend>
+        <small>{{labels.npcPoolsHint}}</small>
+        <div class="pool-fields">
+          <label>
+            <span>{{labels.weak}}</span>
+            <input type="number" name="weak" value="{{weak}}" min="0" max="999" step="1" />
+            <em>{{labels.computed}}: {{npcTotals.weak}}</em>
+          </label>
+          <label>
+            <span>{{labels.normal}}</span>
+            <input type="number" name="normal" value="{{normal}}" min="0" max="999" step="1" />
+            <em>{{labels.computed}}: {{npcTotals.normal}}</em>
+          </label>
+          <label>
+            <span>{{labels.strong}}</span>
+            <input type="number" name="strong" value="{{strong}}" min="0" max="999" step="1" />
+            <em>{{labels.computed}}: {{npcTotals.strong}}</em>
+          </label>
+        </div>
+      </fieldset>
+
+      <label class="settings-field">
+        <span>{{labels.defenseBase}}</span>
+        <input type="number" name="defenseBase" value="{{defenseBase}}" min="0" max="99" step="1" />
+        <small>{{labels.defenseBaseHint}}</small>
+      </label>
+
+      <label class="settings-field">
+        <span>{{labels.startingParameterPoints}}</span>
+        <input type="number" name="startingParameterPoints" value="{{startingParameterPoints}}" min="0" max="999" step="1" />
+        <small>{{labels.startingParameterPointsHint}}</small>
+      </label>
+
+      <label class="settings-field">
+        <span>{{labels.startingSkillPoints}}</span>
+        <input type="number" name="startingSkillPoints" value="{{startingSkillPoints}}" min="0" max="999" step="1" />
+        <small>{{labels.startingSkillPointsHint}}</small>
+      </label>
+    </div>
+  </section>
+
+  <section class="settings-section">
+    <h2>{{labels.defaultTheme}}</h2>
+    <p class="hint-line">{{labels.defaultThemeHint}}</p>
+    <div class="theme-grid">
+      <label class="theme-field">
+        <span>{{labels.font}}</span>
+        <select name="font">
+          {{#each fonts as |font|}}
+            <option value="{{font.id}}" {{#if font.selected}}selected{{/if}}>{{font.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="theme-field">
+        <span>{{labels.textColor}}</span>
+        <input type="color" name="textColor" value="{{textColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.backgroundColor}}</span>
+        <input type="color" name="backgroundColor" value="{{backgroundColor}}" />
+      </label>
+    </div>
+  </section>
+
+  <footer class="settings-footer">
+    <button type="submit" class="primary-button">
+      <i class="fa-solid fa-floppy-disk"></i> {{labels.save}}
+    </button>
+  </footer>
+</div>

@@ -520,7 +520,7 @@ Implement milestones in this order. Do not skip ahead to excluded features.
 | ADV-05 | Raise professional skill 0→4 during creation | Spend `20` skill points |
 | ADV-06 | Decrease confirmed parameter 6→5, multiplier 1 | Refund `24` EXP |
 | ADV-07 | Delete confirmed ordinary skill at level 4, multiplier 2 | Refund `20` EXP |
-| ADV-08 | Delete confirmed professional skill at level 3, multiplier 3 | Refund `18` EXP |
+| ADV-08 | Delete confirmed professional skill at level 3, multiplier 3 | Refund `36` EXP |
 | ADV-09 | Delete unconfirmed professional skill at level 3 | Refund `12` skill points |
 | ADV-10 | Remove additional parameter at level 4 from confirmed character, multiplier 1 | Refund `40` EXP |
 | ADV-11 | Remove additional parameter at level 2 from unconfirmed character | Refund `2` parameter points |

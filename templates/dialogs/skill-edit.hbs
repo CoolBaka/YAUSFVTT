@@ -1,0 +1,24 @@
+<div class="yaus-dialog-body">
+  <label class="form-field">
+    <span>{{labels.name}}</span>
+    <input type="text" name="name" value="{{name}}" autofocus />
+  </label>
+  {{#unless isNew}}
+    <div class="readonly-field">
+      <span>{{labels.level}}</span>
+      <strong>{{level}}</strong>
+      <small>{{labels.levelHint}}</small>
+    </div>
+  {{/unless}}
+  {{#if allowProfessional}}
+    <label class="checkbox-field">
+      <input type="checkbox" name="professional" {{#if professional}}checked{{/if}} />
+      <span>{{labels.professional}}</span>
+    </label>
+    <p class="hint-line">{{labels.professionalHint}}</p>
+  {{/if}}
+  <label class="form-field">
+    <span>{{labels.description}}</span>
+    <textarea name="description" rows="6">{{description}}</textarea>
+  </label>
+</div>

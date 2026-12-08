@@ -1,0 +1,59 @@
+<div class="yaus-dialog-body gm-editor-body">
+  <p class="warning-line"><i class="fa-solid fa-triangle-exclamation"></i> {{labels.warning}}</p>
+
+  <label class="form-field">
+    <span>{{labels.phase}}</span>
+    <select name="phase">
+      <option value="creation" {{#unless isAdvancement}}selected{{/unless}}>{{labels.creation}}</option>
+      <option value="advancement" {{#if isAdvancement}}selected{{/if}}>{{labels.advancement}}</option>
+    </select>
+  </label>
+
+  <section>
+    <h3>{{labels.parameters}}</h3>
+    <div class="gm-value-grid">
+      {{#each parameters as |parameter|}}
+        <label>
+          <span>{{parameter.label}} <small>{{parameter.abbreviation}}</small></span>
+          <input type="number" name="parameter_{{parameter.id}}" value="{{parameter.value}}" min="0" step="1" />
+        </label>
+      {{/each}}
+    </div>
+  </section>
+
+  <section>
+    <h3>{{labels.skills}}</h3>
+    {{#if skills.length}}
+      <div class="gm-value-grid">
+        {{#each skills as |skill|}}
+          <label>
+            <span>{{skill.name}}{{#if skill.professional}} <i class="fa-solid fa-briefcase"></i>{{/if}}</span>
+            <input type="number" name="skill_{{skill.id}}" value="{{skill.level}}" min="0" step="1" />
+          </label>
+        {{/each}}
+      </div>
+    {{else}}
+      <p class="empty-state">{{labels.noSkills}}</p>
+    {{/if}}
+  </section>
+
+  <div class="gm-value-grid">
+    <label>
+      <span>{{labels.experience}}</span>
+      <input type="number" name="experience" value="{{experience}}" min="0" step="1" />
+    </label>
+    <label>
+      <span>{{labels.parameterPoints}}</span>
+      <input type="number" name="parameterPoints" value="{{parameterPoints}}" min="0" step="1" />
+    </label>
+    <label>
+      <span>{{labels.skillPoints}}</span>
+      <input type="number" name="skillPoints" value="{{skillPoints}}" min="0" step="1" />
+    </label>
+  </div>
+
+  <footer class="dialog-footer">
+    <button type="button" class="secondary-button" data-action="cancel">{{labels.cancel}}</button>
+    <button type="submit" class="primary-button"><i class="fa-solid fa-floppy-disk"></i> {{labels.save}}</button>
+  </footer>
+</div>

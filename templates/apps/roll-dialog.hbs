@@ -1,0 +1,46 @@
+<div class="yaus-dialog-body roll-dialog-body">
+  <label class="form-field">
+    <span>{{labels.parameter}}</span>
+    <select name="parameterId">
+      {{#each parameters as |parameter|}}
+        <option value="{{parameter.id}}" {{#if parameter.selected}}selected{{/if}}>{{parameter.label}} ({{parameter.value}})</option>
+      {{/each}}
+    </select>
+  </label>
+  <label class="form-field">
+    <span>{{labels.skill}}</span>
+    <select name="skillId">
+      <option value="">{{labels.noSkill}}</option>
+      {{#each skills as |skill|}}
+        <option value="{{skill.id}}" {{#if skill.selected}}selected{{/if}}>{{skill.label}}</option>
+      {{/each}}
+    </select>
+  </label>
+  <label class="form-field">
+    <span>{{labels.modifier}}</span>
+    <input type="number" name="modifier" value="0" step="1" />
+    <small>{{labels.modifierHint}}</small>
+  </label>
+  <label class="form-field">
+    <span>{{labels.difficulty}}</span>
+    <select name="difficulty">
+      <option value="none">{{labels.noDifficulty}}</option>
+      {{#each difficulties as |difficulty|}}
+        <option value="{{difficulty.value}}" {{#if difficulty.selected}}selected{{/if}}>{{difficulty.label}}</option>
+      {{/each}}
+      <option value="custom">{{labels.custom}}</option>
+    </select>
+  </label>
+  <label class="form-field">
+    <span>{{labels.customDifficulty}}</span>
+    <input type="number" name="customDifficulty" value="10" min="0" step="1" />
+  </label>
+  <div class="roll-preview">
+    <span>{{labels.formula}}</span>
+    <strong class="roll-preview-value">2d6</strong>
+  </div>
+  <footer class="dialog-footer">
+    <button type="button" class="secondary-button" data-action="cancel">{{labels.cancel}}</button>
+    <button type="submit" class="primary-button"><i class="fa-solid fa-dice"></i> {{labels.roll}}</button>
+  </footer>
+</div>

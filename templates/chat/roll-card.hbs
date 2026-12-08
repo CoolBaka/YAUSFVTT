@@ -1,0 +1,42 @@
+<div class="yaus chat-card">
+  <header class="chat-header">
+    <img class="chat-actor-img" src="{{actor.tokenImg}}" alt="{{actor.name}}" />
+    <div>
+      <h3>{{actor.name}}</h3>
+      <p>{{labels.title}}</p>
+    </div>
+  </header>
+
+  <div class="chat-subject">
+    <strong>{{parameter.label}}</strong>
+    {{#if skill}}
+      <span>+ {{skill.name}} ({{skill.level}})</span>
+    {{/if}}
+    <span>{{modifierText}}</span>
+  </div>
+
+  <div class="dice-breakdown">
+    <div>
+      <span>{{labels.rawDice}}</span>
+      <strong>{{rawDiceText}}</strong>
+    </div>
+    <i class="fa-solid fa-arrow-right"></i>
+    <div>
+      <span>{{labels.mappedDice}}</span>
+      <strong>{{mappedDiceText}}</strong>
+    </div>
+  </div>
+
+  <dl class="roll-calculation">
+    <div><dt>{{labels.parameter}}</dt><dd>{{parameter.value}}</dd></div>
+    <div><dt>{{labels.skill}}</dt><dd>{{#if skill}}{{skill.level}}{{else}}{{labels.noSkill}}{{/if}}</dd></div>
+    <div><dt>{{labels.modifier}}</dt><dd>{{modifierText}}</dd></div>
+    <div class="total-row"><dt>{{labels.total}}</dt><dd>{{total}}</dd></div>
+    {{#if hasDifficulty}}<div><dt>{{labels.difficulty}}</dt><dd>{{difficulty}}</dd></div>{{/if}}
+  </dl>
+
+  <div class="roll-outcome {{outcome}} {{#if critical}}critical{{/if}}">
+    <span>{{labels.outcome}}</span>
+    <strong>{{outcomeLabel}}</strong>
+  </div>
+</div>

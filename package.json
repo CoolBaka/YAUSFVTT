@@ -1,0 +1,13 @@
+{
+  "name": "yaus",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Yet Another Universal System for Foundry VTT",
+  "scripts": {
+    "test": "node --test tests"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

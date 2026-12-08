@@ -1,0 +1,627 @@
+import {
+  MAX_SKILL_LEVEL,
+  PROFESSIONAL_CREATION_LIMIT,
+  SYSTEM_ID
+} from "../config.mjs";
+import {
+  parameterMaximum,
+  parameterMinimum,
+  readParameterValue
+} from "../rules/parameters.mjs";
+import {
+  parameterStepCost,
+  parameterStepRefund,
+  skillStepCost,
+  skillStepRefund,
+  PHASES
+} from "../rules/advancement.mjs";
+import {
+  npcPoolTotal,
+  randomizeNpcParameters
+} from "../rules/npc-random.mjs";
+import {
+  getAdvancementMultiplier,
+  getNpcPoolOffsets,
+  getParameterDefinitions
+} from "../settings.mjs";
+import {
+  parameterAbbreviation,
+  parameterLabel
+} from "../helpers/parameters.mjs";
+import {
+  effectiveTheme,
+  fontOptionsContext,
+  themeFromForm
+} from "../helpers/theme.mjs";
+import {
+  applyNpcRandomization,
+  confirmCreation,
+  decreaseParameter,
+  decreaseSkill,
+  deleteSkill,
+  increaseParameter,
+  increaseSkill,
+  updateSkill,
+  addSkill
+} from "../services/actor-advancement.mjs";
+import {
+  addEquipment,
+  addFeature,
+  deleteEquipment,
+  deleteFeature,
+  updateEquipment,
+  updateFeature
+} from "../services/actor-content.mjs";
+import {
+  currentPhase,
+  notifyError,
+  professionalCount
+} from "../services/actor-state.mjs";
+import {
+  confirmDelete,
+  openEquipmentDialog,
+  openFeatureDialog,
+  openSkillDialog
+} from "../apps/form-dialogs.mjs";
+import { YausRollDialog } from "../apps/roll-dialog.mjs";
+import { YausGmEditor } from "../apps/gm-editor.mjs";
+import { YausSettingsApp } from "../apps/settings-app.mjs";
+
+const { ActorSheetV2 } = foundry.applications.sheets;
+const { HandlebarsApplicationMixin } = foundry.applications.api;
+
+export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
+  static DEFAULT_OPTIONS = {
+    classes: ["yaus", "actor-sheet"],
+    position: { width: 780, height: 760 },
+    window: {
+      resizable: true
+    },
+    form: {
+      submitOnChange: true,
+      closeOnSubmit: false
+    },
+    actions: {
+      increaseParameter: YausActorSheet._onIncreaseParameter,
+      decreaseParameter: YausActorSheet._onDecreaseParameter,
+      rollParameter: YausActorSheet._onRollParameter,
+      addSkill: YausActorSheet._onAddSkill,
+      editSkill: YausActorSheet._onEditSkill,
+      deleteSkill: YausActorSheet._onDeleteSkill,
+      increaseSkill: YausActorSheet._onIncreaseSkill,
+      decreaseSkill: YausActorSheet._onDecreaseSkill,
+      rollSkill: YausActorSheet._onRollSkill,
+      addFeature: YausActorSheet._onAddFeature,
+      editFeature: YausActorSheet._onEditFeature,
+      deleteFeature: YausActorSheet._onDeleteFeature,
+      addEquipment: YausActorSheet._onAddEquipment,
+      editEquipment: YausActorSheet._onEditEquipment,
+      deleteEquipment: YausActorSheet._onDeleteEquipment,
+      confirmCreation: YausActorSheet._onConfirmCreation,
+      randomizeNpc: YausActorSheet._onRandomizeNpc,
+      applyTheme: YausActorSheet._onApplyTheme,
+      resetTheme: YausActorSheet._onResetTheme,
+      editPortrait: YausActorSheet._onEditPortrait,
+      editToken: YausActorSheet._onEditToken,
+      openGmEditor: YausActorSheet._onOpenGmEditor,
+      openSettings: YausActorSheet._onOpenSettings
+    }
+  };
+
+  static TABS = {
+    primary: {
+      initial: "main",
+      labelPrefix: "YAUS.Tabs",
+      tabs: [
+        { id: "main", icon: "fa-solid fa-dice-d6" },
+        { id: "skills", icon: "fa-solid fa-list-check" },
+        { id: "features", icon: "fa-solid fa-star" },
+        { id: "equipment", icon: "fa-solid fa-suitcase" },
+        { id: "appearance", icon: "fa-solid fa-palette" }
+      ]
+    }
+  };
+
+  static PARTS = {
+    sheet: {
+      template: `systems/${SYSTEM_ID}/templates/actors/actor-sheet.hbs`,
+      scrollable: [".sheet-body"]
+    }
+  };
+
+  static label = "YAUS.ActorSheet";
+
+  async _prepareContext(options) {
+    const context = await super._prepareContext(options);
+    const actor = this.actor;
+    const system = actor.system;
+    const definitions = getParameterDefinitions();
+    const multiplier = getAdvancementMultiplier();
+    const phase = currentPhase(actor);
+    const isNpc = actor.type === "npc";
+    const isEditable = this.isEditable;
+    const labels = {
+      points: game.i18n.localize("YAUS.Points.Points"),
+      parameterPoints: game.i18n.localize("YAUS.Points.ParameterPoints"),
+      skillPoints: game.i18n.localize("YAUS.Points.SkillPoints"),
+      experience: game.i18n.localize("YAUS.Points.Experience"),
+      pp: game.i18n.localize("YAUS.Points.Short.Parameter"),
+      sp: game.i18n.localize("YAUS.Points.Short.Skill"),
+      exp: game.i18n.localize("YAUS.Points.Short.Experience"),
+      max: game.i18n.localize("YAUS.Common.Max"),
+      min: game.i18n.localize("YAUS.Common.Min"),
+      modifier: game.i18n.localize("YAUS.Common.Modifier"),
+      current: game.i18n.localize("YAUS.Common.Current"),
+      none: game.i18n.localize("YAUS.Common.None")
+    };
+    const parameterPoints = Number(system.creation.parameterPoints);
+    const skillPoints = Number(system.creation.skillPoints);
+    const experience = Number(system.experience);
+    const skillList = Array.from(system.skills ?? []);
+    const professionalTotal = professionalCount(skillList);
+    const parameterCurrency = phase === PHASES.CREATION ? labels.pp : labels.exp;
+    const skillCurrency = phase === PHASES.CREATION ? labels.sp : labels.exp;
+    const fundsFor = type => {
+      if (type === "parameter") {
+        return phase === PHASES.CREATION ? parameterPoints : experience;
+      }
+      return phase === PHASES.CREATION ? skillPoints : experience;
+    };
+
+    const parameters = definitions.map(definition => {
+      const value = readParameterValue(system.parameters, definition);
+      const min = parameterMinimum(definition);
+      const max = parameterMaximum(definition);
+      const nextCost = parameterStepCost(value + 1, { phase, multiplier });
+      const refund = value > 0
+        ? parameterStepRefund(value, { phase, multiplier })
+        : 0;
+      const funds = fundsFor("parameter");
+      const enough = isNpc || funds >= nextCost;
+      const canIncrease = isEditable && value < max && (isNpc || enough);
+      const canDecrease = isEditable && value > min;
+      let increaseHint;
+      if (value >= max) increaseHint = game.i18n.localize("YAUS.Hints.atMaximum");
+      else if (!enough) {
+        increaseHint = game.i18n.format("YAUS.Hints.insufficient", {
+          cost: nextCost,
+          available: funds,
+          currency: parameterCurrency
+        });
+      } else if (!isNpc) {
+        increaseHint = game.i18n.format("YAUS.Hints.nextCost", {
+          cost: nextCost,
+          currency: parameterCurrency
+        });
+      } else {
+        increaseHint = game.i18n.localize("YAUS.Hints.npcFree");
+      }
+
+      return {
+        id: definition.id,
+        kind: definition.kind,
+        isAdditional: definition.kind === "additional",
+        label: parameterLabel(definition),
+        abbreviation: parameterAbbreviation(definition),
+        value,
+        min,
+        max,
+        excludeFromNpc: definition.excludeFromNpc,
+        canIncrease,
+        canDecrease,
+        increaseHint,
+        decreaseHint: canDecrease
+          ? (isNpc
+            ? game.i18n.localize("YAUS.Hints.npcFree")
+            : game.i18n.format("YAUS.Hints.refund", {
+              refund,
+              currency: parameterCurrency
+            }))
+          : game.i18n.localize("YAUS.Hints.atMinimum"),
+        costText: isNpc ? "—" : `${nextCost} ${parameterCurrency}`,
+        refundText: isNpc ? "—" : `${refund} ${parameterCurrency}`
+      };
+    });
+
+    const skills = skillList.map(skill => {
+      const isProfessional = Boolean(skill.professional);
+      const max = MAX_SKILL_LEVEL;
+      const nextCost = skillStepCost(skill.level + 1, {
+        phase,
+        professional: isProfessional,
+        multiplier
+      });
+      const refund = skill.level > 0
+        ? skillStepRefund(skill.level, {
+          phase,
+          professional: isProfessional,
+          multiplier
+        })
+        : 0;
+      const funds = fundsFor("skill");
+      const professionalBlocked = phase === PHASES.CREATION
+        && isProfessional
+        && skill.level === 0
+        && professionalTotal >= PROFESSIONAL_CREATION_LIMIT;
+      const enough = isNpc || funds >= nextCost;
+      const canIncrease = isEditable
+        && skill.level < max
+        && !professionalBlocked
+        && (isNpc || enough);
+      let increaseHint;
+      if (skill.level >= max) increaseHint = game.i18n.localize("YAUS.Hints.atMaximum");
+      else if (professionalBlocked) increaseHint = game.i18n.localize("YAUS.Errors.professionalLimit");
+      else if (!enough) {
+        increaseHint = game.i18n.format("YAUS.Hints.insufficient", {
+          cost: nextCost,
+          available: funds,
+          currency: skillCurrency
+        });
+      } else {
+        increaseHint = isNpc
+          ? game.i18n.localize("YAUS.Hints.npcFree")
+          : game.i18n.format("YAUS.Hints.nextCost", {
+            cost: nextCost,
+            currency: skillCurrency
+          });
+      }
+
+      return {
+        ...skill,
+        canIncrease,
+        canDecrease: isEditable && skill.level > 0,
+        increaseHint,
+        decreaseHint: skill.level > 0
+          ? (isNpc
+            ? game.i18n.localize("YAUS.Hints.npcFree")
+            : game.i18n.format("YAUS.Hints.refund", { refund, currency: skillCurrency }))
+          : game.i18n.localize("YAUS.Hints.atMinimum"),
+        costText: isNpc ? "—" : `${nextCost} ${skillCurrency}`,
+        refundText: isNpc ? "—" : `${refund} ${skillCurrency}`,
+        professionalLabel: game.i18n.localize("YAUS.Skill.Professional"),
+        ordinaryLabel: game.i18n.localize("YAUS.Skill.Ordinary")
+      };
+    });
+
+    const invalidParameter = parameters.some(parameter => {
+      return parameter.value < parameter.min || parameter.value > parameter.max;
+    });
+    const invalidSkill = skills.some(skill => skill.level < 0 || skill.level > MAX_SKILL_LEVEL);
+    const canConfirm = isEditable
+      && phase === PHASES.CREATION
+      && parameterPoints === 0
+      && skillPoints === 0
+      && professionalTotal <= PROFESSIONAL_CREATION_LIMIT
+      && !invalidParameter
+      && !invalidSkill;
+    let confirmHint = "";
+    if (parameterPoints !== 0 || skillPoints !== 0) {
+      confirmHint = game.i18n.localize("YAUS.Hints.unspentCreationPoints");
+    } else if (professionalTotal > PROFESSIONAL_CREATION_LIMIT) {
+      confirmHint = game.i18n.localize("YAUS.Errors.professionalLimit");
+    } else if (invalidParameter) {
+      confirmHint = game.i18n.localize("YAUS.Hints.parameterOutOfRange");
+    } else if (invalidSkill) {
+      confirmHint = game.i18n.localize("YAUS.Errors.creationSkillOutOfRange");
+    }
+
+    const offsets = getNpcPoolOffsets();
+    const preset = system.npc?.randomPreset ?? "normal";
+    const npcPresets = ["weak", "normal", "strong"].map(id => ({
+      id,
+      label: game.i18n.localize(`YAUS.Npc.${id}`),
+      total: npcPoolTotal(definitions, id, offsets),
+      selected: preset === id
+    }));
+    const eligibleNpc = definitions.filter(definition => {
+      return definition.kind === "base" || !definition.excludeFromNpc;
+    });
+    const npcPool = npcPoolTotal(definitions, preset, offsets);
+    const npcMin = eligibleNpc.reduce((sum, definition) => sum + parameterMinimum(definition), 0);
+    const npcMax = eligibleNpc.reduce((sum, definition) => sum + parameterMaximum(definition), 0);
+    const npcRandomDisabled = !isEditable || npcPool < npcMin || npcPool > npcMax;
+
+    const derived = system.derived ?? {
+      healthMax: system.resources.health.max,
+      stressMax: system.resources.stress.max,
+      defense: system.resources.defense.total,
+      initiative: system.resources.initiative.total
+    };
+    const theme = effectiveTheme(system.theme);
+
+    return {
+      ...context,
+      actor,
+      system,
+      isNpc,
+      isCharacter: !isNpc,
+      isEditable,
+      isGM: game.user.isGM,
+      typeLabel: game.i18n.localize(`TYPES.Actor.${actor.type}`),
+      phase,
+      isCreation: phase === PHASES.CREATION,
+      multiplier,
+      parameters,
+      skills,
+      skillCount: skills.length,
+      professionalTotal,
+      professionalLimit: PROFESSIONAL_CREATION_LIMIT,
+      features: Array.from(system.features ?? []).map(feature => ({
+        ...feature,
+        kindLabel: game.i18n.localize(`YAUS.FeatureKind.${feature.kind}`)
+      })),
+      equipment: Array.from(system.equipment ?? []),
+      hasFeatures: (system.features ?? []).length > 0,
+      hasEquipment: (system.equipment ?? []).length > 0,
+      creation: {
+        parameterPoints,
+        skillPoints,
+        experience,
+        canConfirm,
+        confirmHint
+      },
+      derived,
+      theme,
+      themeStyle: `--yaus-font:${theme.fontFamily};--yaus-ink:${theme.textColor};--yaus-surface:${theme.backgroundColor};`,
+      fonts: fontOptionsContext(theme.font),
+      tokenImg: actor.prototypeToken?.texture?.src || actor.img,
+      npcPresets,
+      npcPool,
+      npcRandomDisabled,
+      npcRandomHint: npcRandomDisabled
+        ? game.i18n.localize("YAUS.Errors.invalidNpcPool")
+        : game.i18n.localize("YAUS.Npc.RandomHint"),
+      labels
+    };
+  }
+
+  static async _onIncreaseParameter(event, target) {
+    try {
+      await increaseParameter(this.actor, target.dataset.parameterId);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onDecreaseParameter(event, target) {
+    try {
+      await decreaseParameter(this.actor, target.dataset.parameterId);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onRollParameter(event, target) {
+    try {
+      const parameterId = target.dataset.parameterId;
+      new YausRollDialog({ actor: this.actor, parameterId }).render({ force: true });
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onRollSkill(event, target) {
+    try {
+      const skillId = target.dataset.skillId;
+      new YausRollDialog({ actor: this.actor, skillId }).render({ force: true });
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onAddSkill() {
+    try {
+      const data = await openSkillDialog();
+      if (!data) return;
+      await addSkill(this.actor, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onEditSkill(event, target) {
+    try {
+      const skill = this.actor.system.skills.find(entry => entry.id === target.dataset.skillId);
+      if (!skill) return;
+      const data = await openSkillDialog(skill);
+      if (!data) return;
+      await updateSkill(this.actor, skill.id, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onDeleteSkill(event, target) {
+    try {
+      const skill = this.actor.system.skills.find(entry => entry.id === target.dataset.skillId);
+      if (!skill) return;
+      const confirmed = await confirmDelete(
+        game.i18n.localize("YAUS.Skill.DeleteTitle"),
+        game.i18n.format("YAUS.Skill.DeleteMessage", { name: skill.name })
+      );
+      if (!confirmed) return;
+      await deleteSkill(this.actor, skill.id);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onIncreaseSkill(event, target) {
+    try {
+      await increaseSkill(this.actor, target.dataset.skillId);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onDecreaseSkill(event, target) {
+    try {
+      await decreaseSkill(this.actor, target.dataset.skillId);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onAddFeature() {
+    try {
+      const data = await openFeatureDialog();
+      if (!data) return;
+      await addFeature(this.actor, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onEditFeature(event, target) {
+    try {
+      const feature = this.actor.system.features.find(entry => entry.id === target.dataset.featureId);
+      if (!feature) return;
+      const data = await openFeatureDialog(feature);
+      if (!data) return;
+      await updateFeature(this.actor, feature.id, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onDeleteFeature(event, target) {
+    try {
+      const feature = this.actor.system.features.find(entry => entry.id === target.dataset.featureId);
+      if (!feature) return;
+      const confirmed = await confirmDelete(
+        game.i18n.localize("YAUS.Feature.DeleteTitle"),
+        game.i18n.format("YAUS.Feature.DeleteMessage", { name: feature.name })
+      );
+      if (!confirmed) return;
+      await deleteFeature(this.actor, feature.id);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onAddEquipment() {
+    try {
+      const data = await openEquipmentDialog();
+      if (!data) return;
+      await addEquipment(this.actor, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onEditEquipment(event, target) {
+    try {
+      const entry = this.actor.system.equipment.find(item => item.id === target.dataset.equipmentId);
+      if (!entry) return;
+      const data = await openEquipmentDialog(entry);
+      if (!data) return;
+      await updateEquipment(this.actor, entry.id, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onDeleteEquipment(event, target) {
+    try {
+      const entry = this.actor.system.equipment.find(item => item.id === target.dataset.equipmentId);
+      if (!entry) return;
+      const confirmed = await confirmDelete(
+        game.i18n.localize("YAUS.Equipment.DeleteTitle"),
+        game.i18n.format("YAUS.Equipment.DeleteMessage", { name: entry.name })
+      );
+      if (!confirmed) return;
+      await deleteEquipment(this.actor, entry.id);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onConfirmCreation() {
+    try {
+      const confirmed = await foundry.applications.api.DialogV2.confirm({
+        window: { title: game.i18n.localize("YAUS.Creation.ConfirmTitle") },
+        content: `<p>${foundry.utils.escapeHTML(game.i18n.localize("YAUS.Creation.ConfirmMessage"))}</p>`
+      });
+      if (!confirmed) return;
+      await confirmCreation(this.actor);
+      ui.notifications.info(game.i18n.localize("YAUS.Notifications.creationConfirmed"));
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onRandomizeNpc(event, target) {
+    try {
+      const select = this.form?.elements.namedItem("system.npc.randomPreset");
+      const preset = select?.value || this.actor.system.npc.randomPreset || "normal";
+      const generated = randomizeNpcParameters({
+        definitions: getParameterDefinitions(),
+        preset,
+        offsets: getNpcPoolOffsets()
+      });
+      await applyNpcRandomization(this.actor, preset, generated.values);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onApplyTheme() {
+    try {
+      const font = this.element.querySelector("[data-theme-field='font']")?.value;
+      const textColor = this.element.querySelector("[data-theme-field='textColor']")?.value;
+      const backgroundColor = this.element.querySelector("[data-theme-field='backgroundColor']")?.value;
+      await this.actor.update({
+        "system.theme": themeFromForm(font, textColor, backgroundColor)
+      });
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onResetTheme() {
+    try {
+      await this.actor.update({
+        "system.theme.customized": false
+      });
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onEditPortrait() {
+    try {
+      const picker = new FilePicker.implementation({
+        type: "image",
+        current: this.actor.img,
+        callback: path => this.actor.update({ img: path })
+      });
+      await picker.browse();
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onEditToken() {
+    try {
+      const current = this.actor.prototypeToken?.texture?.src;
+      const picker = new FilePicker.implementation({
+        type: "image",
+        current,
+        callback: path => this.actor.update({ prototypeToken: { texture: { src: path } } })
+      });
+      await picker.browse();
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onOpenGmEditor() {
+    if (!game.user.isGM) return;
+    new YausGmEditor({ actor: this.actor }).render({ force: true });
+  }
+
+  static async _onOpenSettings() {
+    if (!game.user.isGM) return;
+    new YausSettingsApp().render({ force: true });
+  }
+}

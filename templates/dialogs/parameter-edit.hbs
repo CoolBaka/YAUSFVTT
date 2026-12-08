@@ -1,0 +1,22 @@
+<div class="yaus-dialog-body">
+  {{#if isBase}}<p class="hint-line">{{labels.baseHint}}</p>{{/if}}
+  <label class="form-field">
+    <span>{{labels.label}}</span>
+    <input type="text" name="label" value="{{label}}" autofocus />
+  </label>
+  <label class="form-field">
+    <span>{{labels.abbreviation}}</span>
+    <input type="text" name="abbreviation" value="{{abbreviation}}" maxlength="16" />
+  </label>
+  {{#if showMax}}
+    <label class="form-field">
+      <span>{{labels.max}}</span>
+      <input type="number" name="max" value="{{max}}" min="1" max="6" step="1" />
+      <small>{{labels.maxHint}}</small>
+    </label>
+    <label class="checkbox-field">
+      <input type="checkbox" name="excludeFromNpc" {{#if excludeFromNpc}}checked{{/if}} />
+      <span>{{labels.excludeFromNpc}}</span>
+    </label>
+  {{/if}}
+</div>
