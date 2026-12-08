@@ -44,6 +44,7 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
           initial: { str: 1, agi: 1, will: 1, mind: 1 }
         }
       ),
+      playerName: new fields.StringField({ required: true, blank: true, initial: "" }),
       skills: new fields.ArrayField(skillSchema(), { required: true, initial: [] }),
       resources: new fields.SchemaField({
         health: new fields.SchemaField({

@@ -116,11 +116,9 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       initial: "main",
       labelPrefix: "YAUS.Tabs",
       tabs: [
-        { id: "main", icon: "fa-solid fa-dice-d6" },
-        { id: "skills", icon: "fa-solid fa-list-check" },
-        { id: "features", icon: "fa-solid fa-star" },
-        { id: "equipment", icon: "fa-solid fa-suitcase" },
-        { id: "appearance", icon: "fa-solid fa-palette" }
+        { id: "main", icon: "fa-solid fa-house" },
+        { id: "inventory", icon: "fa-solid fa-suitcase" },
+        { id: "settings", icon: "fa-solid fa-gear" }
       ]
     }
   };
@@ -212,6 +210,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         excludeFromNpc: definition.excludeFromNpc,
         canIncrease,
         canDecrease,
+        showControls: isEditable && (isNpc || phase === PHASES.CREATION || funds >= nextCost),
         increaseHint,
         decreaseHint: canDecrease
           ? (isNpc

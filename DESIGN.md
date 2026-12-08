@@ -243,6 +243,8 @@ Do not store parameter values as hard-coded named properties such as
     str: 1, agi: 1, will: 1, mind: 1
   },
 
+  playerName: "",
+
   skills: [{
     id: "generated-id",
     name: "Free-form skill",
@@ -361,15 +363,17 @@ from UI and call a single `actor.update()`.
 
 ### 9.1 Shared sheet layout
 
-- **UI-001:** Header: actor name, actor type label, main artwork slot, token artwork slot, image-edit actions, and a summary of Health, Stress, Defense, Initiative, EXP, and Fate.
-- **UI-002:** Main/Attributes tab: parameters with increment/decrement controls, remaining creation points or EXP, secondary attributes with manual modifiers, conditionally NPC preset/random controls, and features.
-- **UI-003:** Skills tab: add skill, list of skills, level controls, professional marker, roll-by-name, edit action, and delete action. While character creation is unconfirmed, the remaining skill-point balance is displayed in this tab. Skill level `0` displays an invested cost of `0`.
-- **UI-004:** Equipment tab: free-form name and description entries; add/edit/delete.
-- **UI-005:** Notes/Appearance tab: biography, actor theme controls, and reset-to-global-theme action.
-- **UI-006:** Show creation state prominently: unconfirmed character creation shows point balances and Confirm; confirmed characters show EXP spending. EXP uses a compact header control with `+1` and `−1` buttons and a small editable value, without explanatory copy.
+- **UI-001:** Header: actor name, player name, main artwork on the right, a compact row of Health, Stress, Defense, Initiative, and EXP, followed by a compact parameter strip directly under the stats. Parameters display only their abbreviations and values. EXP uses a small editable value with `−1`/`+1` buttons.
+- **UI-002:** The main page is a dashboard. Features occupy two columns, the token artwork sits in the right column, and skills span the full width in four columns. Character creation/NPC quick-generation controls appear as a compact status strip above the dashboard.
+- **UI-003:** Skills: add skill, level controls, professional marker, roll-by-name, edit action, and delete action. While character creation is unconfirmed, the remaining skill-point balance is displayed in the Skills section. Skill level `0` displays an invested cost of `0`.
+- **UI-004:** Inventory tab: free-form equipment name and description entries; add/edit/delete.
+- **UI-005:** Settings tab: actor tools for GMs, Fate, manual attribute modifiers, appearance controls, and biography.
+- **UI-006:** Navigation has three buttons: Main, Inventory, and Settings, with Settings aligned to the right. EXP uses the compact header control without explanatory copy.
 - **UI-007:** Apply disabled state and explanatory tooltips to normal purchase/downgrade controls. GM users have a separate override/direct-edit action.
 - **UI-008:** All controls need accessible labels and keyboard-focus behavior. Do not use color alone to indicate affordability.
 - **UI-009:** All visible system strings MUST use localization keys. User-entered names and descriptions remain in the language entered.
+- **UI-010:** Character and NPC sheets share this dashboard structure. NPC quick-generation controls appear in the compact status strip above the dashboard.
+- **UI-011:** Parameter `−`/`+` controls are rendered only when the actor is an NPC, character creation is unconfirmed, or the actor has enough EXP for the next level. During creation they remain visible even if the current point balance is insufficient, but disabled.
 
 ### 9.2 Portrait and token artwork
 
@@ -587,6 +591,9 @@ Implement milestones in this order. Do not skip ahead to excluded features.
 ### 13.2 Manual Foundry acceptance checks
 
 - Launch on Foundry 14.371 with no modules enabled.
+- Verify the character and NPC sheets use the dashboard layout: name/player name, stat strip, abbreviation-only parameters beneath the stats, portrait on the right, two-column features, token image on the right, and four-column skills.
+- Verify Main, Inventory, and Settings navigation; Settings is aligned right. Fate and attribute modifiers are available on Settings.
+- Verify parameter `−`/`+` controls are visible during creation and for NPCs, and for confirmed characters only when enough EXP exists for the next level.
 - Create a character: base parameters are 1, pools are 12/24; Confirm stays disabled until both are exactly spent.
 - Add a skill at level 0: no skill points are spent, the skill shows an invested cost of 0, and remaining skill points are visible in the Skills tab until creation is confirmed.
 - Confirm creation, then verify the Skills-tab creation balance disappears and EXP is shown in the compact header control with working `+1`/`−1` buttons.
@@ -616,6 +623,7 @@ Implement milestones in this order. Do not skip ahead to excluded features.
 | NPC Weak/Normal/Strong and Random | NPC-001–NPC-014 |
 | Point totals and per-parameter 6 cap for random NPCs | NPC-006–NPC-014 |
 | Main and token image slots using vanilla behavior | IMG-001–IMG-005 |
+| Draft dashboard layout, player name, Main/Inventory/Settings navigation | UI-001–UI-011, DATA-001–DATA-010 |
 | EN/RU localization | L10N-001–L10N-004, CHAT-001 |
 | Correct EXP costs, refunds, gray-out controls, GM multipliers | EXP-001–EXP-013, CREATE-007–CREATE-014 |
 | Customizable fonts, text color, background, skills | THEME-001–THEME-006, SKILL-001–SKILL-008 |
