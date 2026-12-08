@@ -58,6 +58,13 @@ test("skill decrement refunds only the current level step", () => {
   assert.equal(skillStepRefund(4, { phase: "creation", professional: true }), 8);
 });
 
+test("skill level 0 costs zero in both phases", () => {
+  assert.equal(skillTotalCost(0, { phase: "creation" }), 0);
+  assert.equal(skillTotalCost(0, { phase: "creation", professional: true }), 0);
+  assert.equal(skillTotalCost(0, { phase: "advancement", multiplier: 3 }), 0);
+  assert.equal(skillStepCost(1, { phase: "creation" }), 1);
+});
+
 test("invalid levels, phases and multipliers are rejected", () => {
   assert.throws(() => parameterStepCost(0, { phase: "advancement" }), YausRuleError);
   assert.throws(() => skillStepCost(1, { phase: "advancement", multiplier: 4 }), YausRuleError);

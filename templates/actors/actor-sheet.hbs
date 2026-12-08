@@ -47,7 +47,15 @@
         </div>
         <div class="mini-stat experience">
           <span>{{labels.experience}}</span>
-          <strong>{{creation.experience}}</strong>
+          <div class="exp-controls">
+            <button type="button" class="exp-button" data-action="decreaseExperience" title="{{localize 'YAUS.Experience.RemoveOne'}}" {{#unless creation.canDecreaseExperience}}disabled{{/unless}}>
+              <i class="fa-solid fa-minus"></i>
+            </button>
+            <input class="exp-value" type="number" name="system.experience" value="{{creation.experience}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} aria-label="{{labels.experience}}" />
+            <button type="button" class="exp-button" data-action="increaseExperience" title="{{localize 'YAUS.Experience.AddOne'}}" {{#unless isEditable}}disabled{{/unless}}>
+              <i class="fa-solid fa-plus"></i>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -105,18 +113,6 @@
               </button>
             </div>
             {{#if creation.confirmHint}}<p class="hint-line">{{creation.confirmHint}}</p>{{/if}}
-          </section>
-        {{else}}
-          <section class="panel experience-panel">
-            <div class="panel-heading">
-              <h3>{{localize "YAUS.Advancement.Title"}}</h3>
-              <span class="subtle">{{localize "YAUS.Advancement.Multiplier"}}: ×{{multiplier}}</span>
-            </div>
-            <label class="inline-field">
-              <span>{{labels.experience}}</span>
-              <input type="number" name="system.experience" value="{{system.experience}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} />
-            </label>
-            <p class="hint-line">{{localize "YAUS.Advancement.ExpHint"}}</p>
           </section>
         {{/if}}
       {{/if}}
@@ -219,9 +215,17 @@
             <h3>{{localize "YAUS.Skills.Title"}}</h3>
             <span class="subtle">{{localize "YAUS.Skills.Hint"}}</span>
           </div>
-          <button type="button" class="primary-button" data-action="addSkill" {{#unless isEditable}}disabled{{/unless}}>
-            <i class="fa-solid fa-plus"></i> {{localize "YAUS.Skills.Add"}}
-          </button>
+          <div class="skills-heading-actions">
+            {{#if isCreation}}
+              <div class="creation-points-chip">
+                <span>{{labels.skillPoints}}</span>
+                <strong>{{creation.skillPoints}}</strong>
+              </div>
+            {{/if}}
+            <button type="button" class="primary-button" data-action="addSkill" {{#unless isEditable}}disabled{{/unless}}>
+              <i class="fa-solid fa-plus"></i> {{localize "YAUS.Skills.Add"}}
+            </button>
+          </div>
         </div>
         {{#if skillCount}}
           <p class="hint-line">{{localize "YAUS.Skills.ProfessionalCounter"}}: {{professionalTotal}} / {{professionalLimit}}</p>
@@ -250,7 +254,7 @@
                   </div>
                 </div>
                 <div class="skill-meta">
-                  <span>{{skill.costText}}</span>
+                  <span>{{skill.investedText}}</span>
                   {{#if skill.description}}<button type="button" class="text-button" data-action="editSkill" data-skill-id="{{skill.id}}"><i class="fa-solid fa-book-open"></i> {{localize "YAUS.Skill.Description"}}</button>{{/if}}
                 </div>
                 {{#if skill.description}}<div class="skill-description">{{skill.description}}</div>{{/if}}

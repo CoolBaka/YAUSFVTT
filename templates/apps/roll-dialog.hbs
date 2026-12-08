@@ -21,17 +21,18 @@
     <input type="number" name="modifier" value="0" step="1" />
     <small>{{labels.modifierHint}}</small>
   </label>
-  <label class="form-field">
-    <span>{{labels.difficulty}}</span>
-    <select name="difficulty">
-      <option value="none">{{labels.noDifficulty}}</option>
-      {{#each difficulties as |difficulty|}}
-        <option value="{{difficulty.value}}" {{#if difficulty.selected}}selected{{/if}}>{{difficulty.label}}</option>
+  <fieldset class="form-field difficulty-fieldset">
+    <legend>{{labels.difficulty}}</legend>
+    <div class="difficulty-buttons">
+      {{#each difficultyButtons as |difficulty|}}
+        <label class="difficulty-button">
+          <input type="radio" name="difficultyMode" value="{{difficulty.value}}" {{#if difficulty.selected}}checked{{/if}} />
+          <span>{{difficulty.label}}</span>
+        </label>
       {{/each}}
-      <option value="custom">{{labels.custom}}</option>
-    </select>
-  </label>
-  <label class="form-field">
+    </div>
+  </fieldset>
+  <label class="form-field" data-custom-difficulty>
     <span>{{labels.customDifficulty}}</span>
     <input type="number" name="customDifficulty" value="10" min="0" step="1" />
   </label>

@@ -116,3 +116,8 @@ export const DIFFICULTY_PRESETS = Object.freeze([
   { id: "veryHard", value: 21 },
   { id: "impossible", value: 23 }
 ]);
+
+/** Default target numbers keyed by preset ID. */
+export const DEFAULT_DIFFICULTY_VALUES = Object.freeze(
+  Object.fromEntries(DIFFICULTY_PRESETS.map(preset => [preset.id, preset.value]))
+);

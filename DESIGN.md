@@ -102,7 +102,7 @@ Base parameters are always present and have stable internal IDs:
 
 - **SKILL-001:** Skills are actor-owned, free-form records with exactly these core fields: stable ID, name, level, professional flag, and description.
 - **SKILL-002:** A skill is not linked to a parameter. Any skill can be rolled with any parameter.
-- **SKILL-003:** Both ordinary and professional skills have level range `0–6` under normal controls. Newly added skills begin at level `0`.
+- **SKILL-003:** Both ordinary and professional skills have level range `0–6` under normal controls. Newly added skills begin at level `0` and cost `0` points/EXP at that level.
 - **SKILL-004:** Skills can be added, renamed, edited, leveled up, leveled down, and deleted. No skill names are hard-coded.
 - **SKILL-005:** Clicking a skill's name opens the roll dialog with that skill preselected.
 - **SKILL-006:** Clicking a skill's edit button opens its name, professional flag, level, and description for editing. Descriptions are free-form multiline text.
@@ -114,8 +114,8 @@ Base parameters are always present and have stable internal IDs:
 - **CREATE-001:** A new player character starts with `12` parameter points and `24` skill points by default. Character-creation parameters are separate from EXP.
 - **CREATE-002:** GMs can alter the default starting point values in global settings. Settings affect newly created characters only; they do not retroactively change existing actors.
 - **CREATE-003:** Base parameters begin at 1. Additional parameters begin at 0. Increasing any parameter by one level during creation costs exactly `1` creation point. Decreasing by one refunds `1` creation point, except that a base parameter cannot go below 1.
-- **CREATE-004:** Ordinary skill creation cost to increase from level `N−1` to `N` is `N` skill points.
-- **CREATE-005:** Professional skill creation cost to increase from level `N−1` to `N` is `2 × N` skill points.
+- **CREATE-004:** Ordinary skill creation cost to increase from level `N−1` to `N` is `N` skill points. Level `0` always costs `0`.
+- **CREATE-005:** Professional skill creation cost to increase from level `N−1` to `N` is `2 × N` skill points. Level `0` always costs `0`.
 - **CREATE-006:** Skill creation cost from level 0 to level `L` is therefore:
   - Ordinary: `L × (L + 1) / 2`.
   - Professional: `L × (L + 1)`.
@@ -174,16 +174,17 @@ manual modifier, and an optional difficulty.
 - **ROLL-005:** Raw `6,6` is a critical success and automatically succeeds even if the numerical total is below difficulty.
 - **ROLL-006:** If no difficulty is supplied, the card reports the total and any critical outcome but MUST NOT declare ordinary success or failure.
 - **ROLL-007:** If a difficulty is supplied and no critical applies, total `>=` difficulty is success and total `<` difficulty is failure. Equality succeeds.
-- **ROLL-008:** The standard difficulty presets are Easy `9`, Medium `14`, Hard `18`, Very Hard `21`, and Impossible `23`. A custom nonnegative integer difficulty and “No difficulty” are also available.
-- **ROLL-009:** The manual modifier is a finite integer and may be negative. Do not evaluate user text as a roll expression.
-- **ROLL-010:** Clicking a skill opens a roll dialog with that skill fixed and a parameter selector. A skill can be rolled with any parameter.
-- **ROLL-011:** Clicking a parameter SHOULD open the same dialog with that parameter preselected and no skill. The user can optionally select a skill.
-- **ROLL-012:** The roll dialog MUST show: source skill (or none), parameter dropdown, signed modifier field, optional difficulty selector, and a Roll button. It MUST display the computed formula preview.
-- **ROLL-013:** The chat card MUST display raw dice, mapped dice, parameter name/value, skill name/level, manual modifier, total, difficulty when present, and outcome: `criticalSuccess`, `success`, `failure`, `criticalFailure`, or `noDifficulty`.
-- **ROLL-014:** Do not rely on the stock `Roll.total` display, because it shows the unconverted 2d6 total. Create a custom localized chat card while retaining the evaluated Foundry `Roll` for dice integration.
-- **ROLL-015:** Persist structured roll metadata in the chat message flags under `flags.yaus.roll` for future phases, including raw faces, mapped faces, actor ID, parameter ID/value, skill ID/name/level, modifier, total, difficulty, and outcome.
-- **ROLL-016:** Only users who can update the actor may initiate its rolls. Observers cannot roll from a sheet.
-- **ROLL-017:** The critical check uses raw faces, never the mapped total and never the final total.
+- **ROLL-008:** The standard difficulty buttons are Easy, Medium, Hard, Very Hard, and Impossible. Their target numbers are GM-configurable global settings with defaults `9`, `14`, `18`, `21`, and `23`. The dialog also offers No Difficulty and Custom.
+- **ROLL-009:** Difficulty selection uses a button/radio group rather than a dropdown. Custom is selected by default, and the custom numeric field is visible only while Custom is selected.
+- **ROLL-010:** The manual modifier is a finite integer and may be negative. Do not evaluate user text as a roll expression.
+- **ROLL-011:** Clicking a skill opens a roll dialog with that skill fixed and a parameter selector. A skill can be rolled with any parameter.
+- **ROLL-012:** Clicking a parameter SHOULD open the same dialog with that parameter preselected and no skill. The user can optionally select a skill.
+- **ROLL-013:** The roll dialog MUST show: source skill (or none), parameter dropdown, signed modifier field, difficulty button group, conditional custom difficulty field, and a Roll button. It MUST display the computed formula preview.
+- **ROLL-014:** The chat card MUST display raw dice, mapped dice, parameter name/value, skill name/level, manual modifier, total, difficulty when present, and outcome: `criticalSuccess`, `success`, `failure`, `criticalFailure`, or `noDifficulty`.
+- **ROLL-015:** Do not rely on the stock `Roll.total` display, because it shows the unconverted 2d6 total. Create a custom localized chat card while retaining the evaluated Foundry `Roll` for dice integration.
+- **ROLL-016:** Persist structured roll metadata in the chat message flags under `flags.yaus.roll` for future phases, including raw faces, mapped faces, actor ID, parameter ID/value, skill ID/name/level, modifier, total, difficulty, and outcome.
+- **ROLL-017:** Only users who can update the actor may initiate its rolls. Observers cannot roll from a sheet.
+- **ROLL-018:** The critical check uses raw faces, never the mapped total and never the final total.
 
 ## 5. Global settings and parameter administration
 
@@ -199,6 +200,7 @@ global settings or parameter definitions.
 | `startingParameterPoints` | number | `12` | Default for new characters |
 | `startingSkillPoints` | number | `24` | Default for new characters |
 | `defaultTheme` | object | `{font: "default", textColor: "#191813", background: "#f5efe0"}` | Applied to actors without customization |
+| `difficultyPresets` | object | `{easy: 9, medium: 14, hard: 18, veryHard: 21, impossible: 23}` | Target numbers for roll-dialog difficulty buttons |
 
 - **SETTINGS-001:** Register these with native Foundry world-scoped settings. The custom GM settings application handles edits; do not rely on Foundry's generic settings form alone for parameter definitions.
 - **SETTINGS-002:** Only a GM may open or submit the YAUS settings application. Re-check `game.user.isGM` in every mutating handler.
@@ -221,7 +223,7 @@ global settings or parameter definitions.
 - **SETTINGS-009:** Reducing an additional parameter's maximum below the highest current value on any character/NPC MUST be blocked with a localized explanation. Raising a maximum is allowed.
 - **SETTINGS-010:** Renaming or changing a maximum MUST NOT alter formulas for base parameters. Only display metadata changes.
 - **SETTINGS-011:** When parameter definitions or default theme change, re-render open YAUS actor sheets. Existing actor values stay intact.
-- **SETTINGS-012:** Validate settings server-side/client-side before persistence: unique IDs, valid kind, readily bounded max, nonnegative integer point defaults, multiplier in `{1,2,3}`, offsets `0–999`, defense base `0–99`, and valid theme values.
+- **SETTINGS-012:** Validate settings server-side/client-side before persistence: unique IDs, valid kind, readily bounded max, nonnegative integer point defaults, multiplier in `{1,2,3}`, offsets `0–999`, defense base `0–99`, difficulty targets `0–999`, and valid theme values.
 - **SETTINGS-013:** The NPC pool total is computed as: `number of base parameters + selected offset` (`4 + offset` with defaults). Additional parameters may receive points from that pool but do not increase it.
 
 ## 6. Actor data model
@@ -361,10 +363,10 @@ from UI and call a single `actor.update()`.
 
 - **UI-001:** Header: actor name, actor type label, main artwork slot, token artwork slot, image-edit actions, and a summary of Health, Stress, Defense, Initiative, EXP, and Fate.
 - **UI-002:** Main/Attributes tab: parameters with increment/decrement controls, remaining creation points or EXP, secondary attributes with manual modifiers, conditionally NPC preset/random controls, and features.
-- **UI-003:** Skills tab: add skill, list of skills, level controls, professional marker, roll-by-name, edit action, and delete action.
+- **UI-003:** Skills tab: add skill, list of skills, level controls, professional marker, roll-by-name, edit action, and delete action. While character creation is unconfirmed, the remaining skill-point balance is displayed in this tab. Skill level `0` displays an invested cost of `0`.
 - **UI-004:** Equipment tab: free-form name and description entries; add/edit/delete.
 - **UI-005:** Notes/Appearance tab: biography, actor theme controls, and reset-to-global-theme action.
-- **UI-006:** Show creation state prominently: unconfirmed character creation shows point balances and Confirm; confirmed characters show EXP spending.
+- **UI-006:** Show creation state prominently: unconfirmed character creation shows point balances and Confirm; confirmed characters show EXP spending. EXP uses a compact header control with `+1` and `−1` buttons and a small editable value, without explanatory copy.
 - **UI-007:** Apply disabled state and explanatory tooltips to normal purchase/downgrade controls. GM users have a separate override/direct-edit action.
 - **UI-008:** All controls need accessible labels and keyboard-focus behavior. Do not use color alone to indicate affordability.
 - **UI-009:** All visible system strings MUST use localization keys. User-entered names and descriptions remain in the language entered.
@@ -586,6 +588,8 @@ Implement milestones in this order. Do not skip ahead to excluded features.
 
 - Launch on Foundry 14.371 with no modules enabled.
 - Create a character: base parameters are 1, pools are 12/24; Confirm stays disabled until both are exactly spent.
+- Add a skill at level 0: no skill points are spent, the skill shows an invested cost of 0, and remaining skill points are visible in the Skills tab until creation is confirmed.
+- Confirm creation, then verify the Skills-tab creation balance disappears and EXP is shown in the compact header control with working `+1`/`−1` buttons.
 - Complete creation, confirm, then verify further upgrades cost EXP at multiplier 1/2/3.
 - Rename a base parameter in GM settings: labels change, actor values and formulas do not.
 - Add Abyss with max 1 and NPC exclusion: existing actors show 0; PCs can level it within normal creation/EXP rules; NPC randomizer preserves its current value and does not count it.
@@ -596,6 +600,8 @@ Implement milestones in this order. Do not skip ahead to excluded features.
 - Global theme changes affect uncustomized sheets but not customized ones; reset restores defaults.
 - Set portrait and token art through native FilePicker; verify both appear correctly in sheet and token configuration.
 - Roll from a skill with each parameter in turn; verify dialog fields, mapping, criticals, difficulty equality, chat breakdown, and flags.
+- Open the roll dialog: Custom is selected by default and the custom number field is visible. Choosing a preset difficulty hides the custom field; choosing Custom shows it again.
+- Change each difficulty preset's target number in GM settings and verify the roll-dialog button labels and calculated outcomes use the configured values.
 - Switch Foundry UI to Russian: all system UI is Russian; custom content is untouched.
 - NPC Weak/Normal/Strong display computed totals 13/16/19 by default; Random assigns exact eligible total without exceeding caps.
 - Reload the world; all values, phases, themes, images, and settings persist.
@@ -604,9 +610,9 @@ Implement milestones in this order. Do not skip ahead to excluded features.
 
 | Project requirement | Primary requirements |
 | --- | --- |
-| Automatic 2d6 rules; 1→0, 6→8; 1,1 crit fail; 6,6 crit | ROLL-001–ROLL-017 |
+| Automatic 2d6 rules; 1→0, 6→8; 1,1 crit fail; 6,6 crit | ROLL-001–ROLL-018 |
 | Global parameters rename/add; permissions | SETTINGS-001–SETTINGS-013, PARAM-001–PARAM-009 |
-| Free-form skills; any skill with any parameter | SKILL-001–SKILL-008, ROLL-010 |
+| Free-form skills; any skill with any parameter | SKILL-001–SKILL-008, ROLL-011 |
 | NPC Weak/Normal/Strong and Random | NPC-001–NPC-014 |
 | Point totals and per-parameter 6 cap for random NPCs | NPC-006–NPC-014 |
 | Main and token image slots using vanilla behavior | IMG-001–IMG-005 |
@@ -615,6 +621,8 @@ Implement milestones in this order. Do not skip ahead to excluded features.
 | Customizable fonts, text color, background, skills | THEME-001–THEME-006, SKILL-001–SKILL-008 |
 | Character creation and confirmation | CREATE-001–CREATE-014 |
 | Derived stats and mutable defense base | DERIVE-001–DERIVE-009, SETTINGS table |
+| Level 0 skill cost, visible creation skill balance, compact EXP controls | SKILL-003, CREATE-004/CREATE-005, UI-003, UI-006 |
+| Difficulty buttons, custom default, configurable targets | ROLL-008/ROLL-009, SETTINGS table, SETTINGS-012 |
 | Setting-specific Abyss parameter | PARAM-004, PARAM-007, SETTINGS-006–SETTINGS-010 |
 | Content descriptions and free-form features/equipment | SKILL-006, DATA-006, UI-004, UI-005 |
 

@@ -102,6 +102,33 @@
         <input type="number" name="startingSkillPoints" value="{{startingSkillPoints}}" min="0" max="999" step="1" />
         <small>{{labels.startingSkillPointsHint}}</small>
       </label>
+
+      <fieldset class="settings-fieldset difficulty-settings">
+        <legend>{{labels.difficultyPresets}}</legend>
+        <small>{{labels.difficultyPresetsHint}}</small>
+        <div class="pool-fields">
+          <label>
+            <span>{{labels.difficultyEasy}}</span>
+            <input type="number" name="difficultyEasy" value="{{difficulties.easy}}" min="0" max="999" step="1" />
+          </label>
+          <label>
+            <span>{{labels.difficultyMedium}}</span>
+            <input type="number" name="difficultyMedium" value="{{difficulties.medium}}" min="0" max="999" step="1" />
+          </label>
+          <label>
+            <span>{{labels.difficultyHard}}</span>
+            <input type="number" name="difficultyHard" value="{{difficulties.hard}}" min="0" max="999" step="1" />
+          </label>
+          <label>
+            <span>{{labels.difficultyVeryHard}}</span>
+            <input type="number" name="difficultyVeryHard" value="{{difficulties.veryHard}}" min="0" max="999" step="1" />
+          </label>
+          <label>
+            <span>{{labels.difficultyImpossible}}</span>
+            <input type="number" name="difficultyImpossible" value="{{difficulties.impossible}}" min="0" max="999" step="1" />
+          </label>
+        </div>
+      </fieldset>
     </div>
   </section>
 

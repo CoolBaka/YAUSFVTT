@@ -102,6 +102,13 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         startingParameterPointsHint: game.i18n.localize("YAUS.Settings.StartingParameterPoints.Hint"),
         startingSkillPoints: game.i18n.localize("YAUS.Settings.StartingSkillPoints.Name"),
         startingSkillPointsHint: game.i18n.localize("YAUS.Settings.StartingSkillPoints.Hint"),
+        difficultyPresets: game.i18n.localize("YAUS.Settings.DifficultyPresets.Name"),
+        difficultyPresetsHint: game.i18n.localize("YAUS.Settings.DifficultyPresets.Hint"),
+        difficultyEasy: game.i18n.localize("YAUS.Difficulty.easy"),
+        difficultyMedium: game.i18n.localize("YAUS.Difficulty.medium"),
+        difficultyHard: game.i18n.localize("YAUS.Difficulty.hard"),
+        difficultyVeryHard: game.i18n.localize("YAUS.Difficulty.veryHard"),
+        difficultyImpossible: game.i18n.localize("YAUS.Difficulty.impossible"),
         defaultTheme: game.i18n.localize("YAUS.Settings.DefaultTheme.Name"),
         defaultThemeHint: game.i18n.localize("YAUS.Settings.DefaultTheme.Hint"),
         font: game.i18n.localize("YAUS.Theme.Font"),
@@ -123,6 +130,13 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         defenseBase: raw.defenseBase,
         startingParameterPoints: raw.startingParameterPoints,
         startingSkillPoints: raw.startingSkillPoints,
+        difficulties: {
+          easy: raw.difficultyEasy,
+          medium: raw.difficultyMedium,
+          hard: raw.difficultyHard,
+          veryHard: raw.difficultyVeryHard,
+          impossible: raw.difficultyImpossible
+        },
         font: raw.font,
         textColor: raw.textColor,
         backgroundColor: raw.backgroundColor

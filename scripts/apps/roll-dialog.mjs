@@ -1,6 +1,6 @@
 import { SYSTEM_ID } from "../config.mjs";
 import { DIFFICULTY_PRESETS } from "../rules/dice.mjs";
-import { getParameterDefinitions, getAdvancementMultiplier } from "../settings.mjs";
+import { getParameterDefinitions, getDifficultyPresets } from "../settings.mjs";
 import { parameterLabel, parameterAbbreviation } from "../helpers/parameters.mjs";
 import { executeRoll } from "../services/rolls.mjs";
 import { notifyError } from "../services/actor-state.mjs";
@@ -64,6 +64,27 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       label: `${skill.name} (${skill.level})`,
       selected: skill.id === this.initialSkillId
     }));
+    const difficultyValues = getDifficultyPresets();
+    const difficultyButtons = [
+      {
+        id: "none",
+        value: "none",
+        label: game.i18n.localize("YAUS.Roll.NoDifficulty"),
+        selected: false
+      },
+      ...DIFFICULTY_PRESETS.map(preset => ({
+        id: preset.id,
+        value: String(difficultyValues[preset.id]),
+        label: `${game.i18n.localize(`YAUS.Difficulty.${preset.id}`)} (${difficultyValues[preset.id]})`,
+        selected: false
+      })),
+      {
+        id: "custom",
+        value: "custom",
+        label: game.i18n.localize("YAUS.Roll.Custom"),
+        selected: true
+      }
+    ];
 
     return {
       ...context,
@@ -71,13 +92,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       parameters,
       skills,
       hasSkills: skills.length > 0,
-      multiplier: getAdvancementMultiplier(),
-      difficulties: DIFFICULTY_PRESETS.map(preset => ({
-        id: preset.id,
-        value: preset.value,
-        label: `${game.i18n.localize(`YAUS.Difficulty.${preset.id}`)} (${preset.value})`,
-        selected: preset.value === 14
-      })),
+      difficultyButtons,
       labels: {
         title: game.i18n.localize("YAUS.Roll.Title"),
         parameter: game.i18n.localize("YAUS.Roll.Parameter"),
@@ -101,7 +116,16 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!this.form) return;
     this.form.addEventListener("input", this._updatePreview.bind(this));
     this.form.addEventListener("change", this._updatePreview.bind(this));
+    this.form.addEventListener("change", this._updateDifficultyVisibility.bind(this));
     this._updatePreview();
+    this._updateDifficultyVisibility();
+  }
+
+  _updateDifficultyVisibility() {
+    if (!this.form) return;
+    const mode = this.form.elements.namedItem("difficultyMode")?.value ?? "custom";
+    const custom = this.element?.querySelector("[data-custom-difficulty]");
+    if (custom) custom.hidden = mode !== "custom";
   }
 
   _updatePreview() {
@@ -128,8 +152,8 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async _onSubmit(event, form, formData) {
     const data = formData.object;
+    const mode = String(data.difficultyMode ?? "custom");
     let difficulty = null;
-    const mode = String(data.difficulty ?? "none");
     if (mode === "custom") {
       difficulty = Number(data.customDifficulty);
     } else if (mode !== "none") {

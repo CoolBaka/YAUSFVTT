@@ -14,6 +14,7 @@ import {
   getAdvancementMultiplier,
   getDefaultTheme,
   getDefenseBase,
+  getDifficultyPresets,
   getNpcPoolOffsets,
   getParameterDefinitions,
   getStartingParameterPoints,
@@ -174,6 +175,13 @@ export async function saveGeneralSettings(values) {
   const defenseBase = clampInt(values.defenseBase, 0, 99);
   const startingParameterPoints = clampInt(values.startingParameterPoints, 0, 999);
   const startingSkillPoints = clampInt(values.startingSkillPoints, 0, 999);
+  const currentDifficulties = getDifficultyPresets();
+  const difficulties = Object.fromEntries(
+    Object.entries(currentDifficulties).map(([id, fallback]) => [
+      id,
+      clampInt(values.difficulties?.[id] ?? fallback, 0, 999)
+    ])
+  );
 
   const font = isValidFont(values.font) ? values.font : DEFAULT_THEME.font;
   const color = /^#[0-9a-f]{6}$/i;
@@ -187,6 +195,7 @@ export async function saveGeneralSettings(values) {
   await game.settings.set("yaus", SETTING_KEYS.DEFENSE_BASE, defenseBase);
   await game.settings.set("yaus", SETTING_KEYS.STARTING_PARAMETER_POINTS, startingParameterPoints);
   await game.settings.set("yaus", SETTING_KEYS.STARTING_SKILL_POINTS, startingSkillPoints);
+  await game.settings.set("yaus", SETTING_KEYS.DIFFICULTY_PRESETS, difficulties);
   await game.settings.set("yaus", SETTING_KEYS.DEFAULT_THEME, {
     font,
     textColor,
@@ -207,6 +216,7 @@ export function settingsSnapshot() {
     defenseBase: getDefenseBase(),
     startingParameterPoints: getStartingParameterPoints(),
     startingSkillPoints: getStartingSkillPoints(),
+    difficulties: getDifficultyPresets(),
     font: theme.font,
     textColor: theme.textColor,
     backgroundColor: theme.backgroundColor

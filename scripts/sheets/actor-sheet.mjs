@@ -13,6 +13,7 @@ import {
   parameterStepRefund,
   skillStepCost,
   skillStepRefund,
+  skillTotalCost,
   PHASES
 } from "../rules/advancement.mjs";
 import {
@@ -103,6 +104,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       resetTheme: YausActorSheet._onResetTheme,
       editPortrait: YausActorSheet._onEditPortrait,
       editToken: YausActorSheet._onEditToken,
+      increaseExperience: YausActorSheet._onIncreaseExperience,
+      decreaseExperience: YausActorSheet._onDecreaseExperience,
       openGmEditor: YausActorSheet._onOpenGmEditor,
       openSettings: YausActorSheet._onOpenSettings
     }
@@ -238,6 +241,11 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
           multiplier
         })
         : 0;
+      const investedCost = skillTotalCost(skill.level, {
+        phase,
+        professional: isProfessional,
+        multiplier
+      });
       const funds = fundsFor("skill");
       const professionalBlocked = phase === PHASES.CREATION
         && isProfessional
@@ -277,6 +285,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
             : game.i18n.format("YAUS.Hints.refund", { refund, currency: skillCurrency }))
           : game.i18n.localize("YAUS.Hints.atMinimum"),
         costText: isNpc ? "—" : `${nextCost} ${skillCurrency}`,
+        investedText: isNpc ? "—" : `${investedCost} ${skillCurrency}`,
         refundText: isNpc ? "—" : `${refund} ${skillCurrency}`,
         professionalLabel: game.i18n.localize("YAUS.Skill.Professional"),
         ordinaryLabel: game.i18n.localize("YAUS.Skill.Ordinary")
@@ -358,7 +367,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         skillPoints,
         experience,
         canConfirm,
-        confirmHint
+        confirmHint,
+        canDecreaseExperience: isEditable && experience > 0
       },
       derived,
       theme,
@@ -610,6 +620,28 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         callback: path => this.actor.update({ prototypeToken: { texture: { src: path } } })
       });
       await picker.browse();
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onIncreaseExperience() {
+    try {
+      if (!this.isEditable) return;
+      await this.actor.update({
+        "system.experience": Number(this.actor.system.experience) + 1
+      });
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onDecreaseExperience() {
+    try {
+      if (!this.isEditable) return;
+      const value = Number(this.actor.system.experience);
+      if (value <= 0) return;
+      await this.actor.update({ "system.experience": value - 1 });
     } catch (error) {
       notifyError(error);
     }

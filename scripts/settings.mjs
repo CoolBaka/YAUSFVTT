@@ -5,6 +5,10 @@ import {
   defaultParameterDefinitions,
   normalizeParameterDefinitions
 } from "./rules/parameters.mjs";
+import {
+  DEFAULT_DIFFICULTY_VALUES,
+  DIFFICULTY_PRESETS
+} from "./rules/dice.mjs";
 
 export const SETTING_KEYS = Object.freeze({
   PARAMETER_DEFINITIONS: "parameterDefinitions",
@@ -13,7 +17,8 @@ export const SETTING_KEYS = Object.freeze({
   DEFENSE_BASE: "defenseBase",
   STARTING_PARAMETER_POINTS: "startingParameterPoints",
   STARTING_SKILL_POINTS: "startingSkillPoints",
-  DEFAULT_THEME: "defaultTheme"
+  DEFAULT_THEME: "defaultTheme",
+  DIFFICULTY_PRESETS: "difficultyPresets"
 });
 
 export const SETTINGS_MENU_ID = "configuration";
@@ -83,6 +88,15 @@ export function registerSettings() {
     type: Object,
     default: { ...DEFAULT_THEME }
   });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.DIFFICULTY_PRESETS, {
+    name: "YAUS.Settings.DifficultyPresets.Name",
+    hint: "YAUS.Settings.DifficultyPresets.Hint",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: { ...DEFAULT_DIFFICULTY_VALUES }
+  });
 }
 
 function numberSetting(key, fallback, { min = 0, max = Number.MAX_SAFE_INTEGER } = {}) {
@@ -140,4 +154,13 @@ function clampInteger(value, fallback, min, max) {
   const number = Number(value);
   if (!Number.isFinite(number)) return fallback;
   return Math.min(max, Math.max(min, Math.trunc(number)));
+}
+
+/** @returns {{easy:number, medium:number, hard:number, veryHard:number, impossible:number}} */
+export function getDifficultyPresets() {
+  const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.DIFFICULTY_PRESETS);
+  return Object.fromEntries(DIFFICULTY_PRESETS.map(preset => [
+    preset.id,
+    clampInteger(raw?.[preset.id], preset.value, 0, 999)
+  ]));
 }
