@@ -26,7 +26,7 @@ async function inputDialog({
   const contentElement = document.createElement("div");
   contentElement.innerHTML = content;
   return foundry.applications.api.DialogV2.input({
-    classes: ["yaus-input-dialog"],
+    classes: ["dialog", "yaus-input-dialog"],
     window: { title },
     position: { width },
     content: contentElement,

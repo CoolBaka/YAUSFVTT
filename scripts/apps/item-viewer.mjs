@@ -60,7 +60,7 @@ export async function openItemViewer(actor, itemId) {
   contentElement.innerHTML = content;
 
   return foundry.applications.api.DialogV2.prompt({
-    classes: ["yaus-input-dialog"],
+    classes: ["dialog", "yaus-input-dialog"],
     window: { title: item.name },
     position: { width: 720 },
     content: contentElement,
