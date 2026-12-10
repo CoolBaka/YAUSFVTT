@@ -5,7 +5,11 @@ import {
   isValidFont,
   isValidItemIcon
 } from "../config.mjs";
-import { DEFAULT_THEME } from "../rules/parameters.mjs";
+import {
+  DEFAULT_ACTION_OVERLAY_THEME,
+  DEFAULT_DIALOG_THEME,
+  DEFAULT_THEME
+} from "../rules/parameters.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
 import {
   parameterRemovalRefund,
@@ -17,9 +21,11 @@ import {
 } from "../rules/parameters.mjs";
 import {
   SETTING_KEYS,
+  getActionOverlayTheme,
   getAdvancementMultiplier,
   getDefaultTheme,
   getDefaultSkills,
+  getDialogTheme,
   getDefenseBase,
   getFistsDamageFormula,
   getMaxEquippedArmor,
@@ -260,6 +266,20 @@ export async function saveGeneralSettings(values) {
       isValidItemIcon(type, candidate) ? candidate : DEFAULT_ITEM_TYPE_ICONS[type]
     ];
   }));
+  const currentOverlay = getActionOverlayTheme();
+  const overlayTheme = Object.fromEntries(
+    Object.entries(DEFAULT_ACTION_OVERLAY_THEME).map(([key, fallback]) => [
+      key,
+      color.test(values.overlayTheme?.[key]) ? values.overlayTheme[key] : currentOverlay[key] ?? fallback
+    ])
+  );
+  const currentDialog = getDialogTheme();
+  const dialogTheme = Object.fromEntries(
+    Object.entries(DEFAULT_DIALOG_THEME).map(([key, fallback]) => [
+      key,
+      color.test(values.dialogTheme?.[key]) ? values.dialogTheme[key] : currentDialog[key] ?? fallback
+    ])
+  );
 
   await game.settings.set("yaus", SETTING_KEYS.ADVANCEMENT_MULTIPLIER, multiplier);
   await game.settings.set("yaus", SETTING_KEYS.NPC_POOL_OFFSETS, { weak, normal, strong });
@@ -270,6 +290,8 @@ export async function saveGeneralSettings(values) {
   await game.settings.set("yaus", SETTING_KEYS.FISTS_DAMAGE_FORMULA, fistsDamageFormula);
   await game.settings.set("yaus", SETTING_KEYS.DIFFICULTY_PRESETS, difficulties);
   await game.settings.set("yaus", SETTING_KEYS.ITEM_TYPE_ICONS, itemIcons);
+  await game.settings.set("yaus", SETTING_KEYS.ACTION_OVERLAY_THEME, overlayTheme);
+  await game.settings.set("yaus", SETTING_KEYS.DIALOG_THEME, dialogTheme);
   await game.settings.set("yaus", SETTING_KEYS.DEFAULT_THEME, {
     font,
     textColor,
@@ -316,6 +338,8 @@ export function settingsSnapshot() {
     positiveColor: theme.positiveColor,
     negativeColor: theme.negativeColor,
     stressColor: theme.stressColor,
+    overlayTheme: getActionOverlayTheme(),
+    dialogTheme: getDialogTheme(),
     defaultSkills: getDefaultSkills(),
     itemIcons: getItemTypeIcons()
   };

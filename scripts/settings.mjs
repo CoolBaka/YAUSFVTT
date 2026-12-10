@@ -7,6 +7,8 @@ import {
   isValidItemIcon
 } from "./config.mjs";
 import {
+  DEFAULT_ACTION_OVERLAY_THEME,
+  DEFAULT_DIALOG_THEME,
   DEFAULT_NPC_POOL_OFFSETS,
   DEFAULT_THEME,
   defaultParameterDefinitions,
@@ -33,7 +35,9 @@ export const SETTING_KEYS = Object.freeze({
   ITEM_TYPE_ICONS: "itemTypeIcons",
   DIFFICULTY_PRESETS: "difficultyPresets",
   MAX_EQUIPPED_ARMOR: "maxEquippedArmor",
-  FISTS_DAMAGE_FORMULA: "fistsDamageFormula"
+  FISTS_DAMAGE_FORMULA: "fistsDamageFormula",
+  ACTION_OVERLAY_THEME: "actionOverlayTheme",
+  DIALOG_THEME: "dialogTheme"
 });
 
 export const DEFAULT_FISTS_DAMAGE_FORMULA = "{parameter} + {skill}";
@@ -150,6 +154,24 @@ export function registerSettings() {
     type: String,
     default: DEFAULT_FISTS_DAMAGE_FORMULA
   });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.ACTION_OVERLAY_THEME, {
+    name: "YAUS.Settings.ActionOverlayTheme.Name",
+    hint: "YAUS.Settings.ActionOverlayTheme.Hint",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: { ...DEFAULT_ACTION_OVERLAY_THEME }
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.DIALOG_THEME, {
+    name: "YAUS.Settings.DialogTheme.Name",
+    hint: "YAUS.Settings.DialogTheme.Hint",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: { ...DEFAULT_DIALOG_THEME }
+  });
 }
 
 function numberSetting(key, fallback, { min = 0, max = Number.MAX_SAFE_INTEGER } = {}) {
@@ -246,6 +268,46 @@ export function getDefaultTheme() {
     stressColor: color.test(raw?.stressColor)
       ? raw.stressColor
       : DEFAULT_THEME.stressColor
+  };
+}
+
+/** @returns {{background: string, fieldBackground: string, barColor: string, iconColor: string, iconTextColor: string, buttonColor: string}} */
+export function getActionOverlayTheme() {
+  const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.ACTION_OVERLAY_THEME);
+  const color = /^#[0-9a-f]{6}$/i;
+  return {
+    background: color.test(raw?.background)
+      ? raw.background
+      : DEFAULT_ACTION_OVERLAY_THEME.background,
+    fieldBackground: color.test(raw?.fieldBackground)
+      ? raw.fieldBackground
+      : DEFAULT_ACTION_OVERLAY_THEME.fieldBackground,
+    barColor: color.test(raw?.barColor)
+      ? raw.barColor
+      : DEFAULT_ACTION_OVERLAY_THEME.barColor,
+    iconColor: color.test(raw?.iconColor)
+      ? raw.iconColor
+      : DEFAULT_ACTION_OVERLAY_THEME.iconColor,
+    iconTextColor: color.test(raw?.iconTextColor)
+      ? raw.iconTextColor
+      : DEFAULT_ACTION_OVERLAY_THEME.iconTextColor,
+    buttonColor: color.test(raw?.buttonColor)
+      ? raw.buttonColor
+      : DEFAULT_ACTION_OVERLAY_THEME.buttonColor
+  };
+}
+
+/** @returns {{background: string, fieldBackground: string}} */
+export function getDialogTheme() {
+  const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.DIALOG_THEME);
+  const color = /^#[0-9a-f]{6}$/i;
+  return {
+    background: color.test(raw?.background)
+      ? raw.background
+      : DEFAULT_DIALOG_THEME.background,
+    fieldBackground: color.test(raw?.fieldBackground)
+      ? raw.fieldBackground
+      : DEFAULT_DIALOG_THEME.fieldBackground
   };
 }
 

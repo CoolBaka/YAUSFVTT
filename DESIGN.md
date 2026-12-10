@@ -857,3 +857,35 @@ contracts except where stated.
   They toggle Foundry targets only while the Select Targets tool is active.
 - **ACTION-009:** The HP and Stress bars share the same fixed width, so they line
   up vertically. The width steps down at narrower viewport breakpoints.
+
+## 20. Sheet, inventory, and dialog refinements
+
+- **ACTION-010:** The first attack button in the action overlay is always the
+  built-in Fists attack, followed by up to three custom attacks and equipped
+  weapon attacks.
+- **ACTION-011:** A Select Tokens button sits immediately left of Select Targets
+  and activates the vanilla token-select tool.
+- **ACTION-012:** The GM can set the overlay background, editable-field
+  background, bar, icon, icon-number, and button colors in global settings.
+- **ACTION-013:** The GM can set a shared background for custom dialogs/menus and
+  a shared background for their editable fields.
+- **SHEET-001:** Temporary feature cards and dialogs label the removal field
+  **To remove**.
+- **SHEET-002:** Custom attack and weapon dialogs omit the damage-formula and
+  resource-cost helper text while keeping the `1d4+1` damage placeholder.
+- **SHEET-003:** The inventory Name column is 0.6 times the Description column
+  width, and Description content is centered.
+- **SHEET-004:** Items with mechanical changes show a cogwheel after their name.
+  Inventory attack/edit buttons are compact and right-aligned.
+- **SHEET-005:** The header shows up to three custom resources, natural resources
+  first, in a compact row directly beneath the HP/Stress stats.
+- **SHEET-006:** Clothing items no longer expose an Armor/Defense field.
+- **SHEET-007:** NPCs receive the same default skills as characters.
+- **SHEET-008:** NPC quick generation has a Confirm button that hides the
+  generator for that actor.
+- **SHEET-009:** The biography tab is read-only until Edit is pressed. Confirm
+  saves the text. The duplicate biography button under the token is removed.
+- **SHEET-010:** Portrait and token labels are hidden once a non-default image is
+  selected.
+- **CHAT-001:** Attack chat results show the hit damage as a large
+  **Damage: N** line, matching the Total emphasis.

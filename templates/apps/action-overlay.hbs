@@ -71,6 +71,9 @@
           </label>
         {{/if}}
 
+        <button type="button" class="action-select-button" data-action="selectTokens" title="{{labels.selectTokens}}" aria-label="{{labels.selectTokens}}">
+          <i class="fa-solid fa-expand"></i>
+        </button>
         <button type="button" class="action-target-button" data-action="selectTargets" title="{{labels.selectTargets}}" aria-label="{{labels.selectTargets}}">
           <i class="fa-solid fa-bullseye"></i>
         </button>
@@ -88,6 +91,7 @@
       <strong>{{initiative}}</strong>
     </span>
     <div class="action-attacks">
+      <button type="button" class="action-attack-button" data-action="rollFists">{{labels.fists}}</button>
       {{#each naturalAttacks as |attack|}}
         <button type="button" class="action-attack-button" data-action="rollAttack" data-attack-id="{{attack.id}}">{{attack.name}}</button>
       {{/each}}

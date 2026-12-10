@@ -26,6 +26,7 @@ async function inputDialog({
   const contentElement = document.createElement("div");
   contentElement.innerHTML = content;
   return foundry.applications.api.DialogV2.input({
+    classes: ["yaus-input-dialog"],
     window: { title },
     position: { width },
     content: contentElement,
@@ -162,7 +163,7 @@ function bindItemEditor(root) {
     root.querySelectorAll("[data-item-section]").forEach(section => {
       const sectionType = section.dataset.itemSection;
       const visible = sectionType === type
-        || (sectionType === "defense" && (type === "armor" || type === "clothing"));
+        || (sectionType === "defense" && type === "armor");
       section.hidden = !visible;
     });
     if (specialFields) {

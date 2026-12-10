@@ -45,21 +45,20 @@
                 </button>
               </div>
             </div>
+            {{#if headerResources.length}}
+              <div class="natural-resources header-resources">
+                {{#each headerResources as |resource|}}
+                  <label class="natural-resource header-resource {{resource.type}}">
+                    <span class="natural-resource-name header-resource-name">{{resource.name}}</span>
+                    <span class="stat-value-line">
+                      <input type="number" name="system.customResources.{{resource.index}}.value" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} aria-label="{{resource.name}}" />
+                      {{#if resource.hasMax}}<em>/ {{resource.max}}</em>{{/if}}
+                    </span>
+                  </label>
+                {{/each}}
+              </div>
+            {{/if}}
           </div>
-
-          {{#if headerResources.length}}
-            <div class="natural-resources">
-              {{#each headerResources as |resource|}}
-                <label class="natural-resource">
-                  <span class="natural-resource-name">{{resource.name}}</span>
-                  <span class="stat-value-line">
-                    <input type="number" name="system.customResources.{{resource.index}}.value" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} aria-label="{{resource.name}}" />
-                    {{#if resource.hasMax}}<em>/ {{resource.max}}</em>{{/if}}
-                  </span>
-                </label>
-              {{/each}}
-            </div>
-          {{/if}}
 
           <div class="compact-parameters">
             {{#each parameters as |parameter|}}
@@ -96,9 +95,9 @@
       </nav>
     </div>
 
-    <button type="button" class="character-art-slot" data-action="editPortrait" title="{{localize 'YAUS.Header.EditPortrait'}}">
+    <button type="button" class="character-art-slot {{#if portraitCustom}}has-custom-art{{/if}}" data-action="editPortrait" title="{{localize 'YAUS.Header.EditPortrait'}}">
       <img src="{{actor.img}}" alt="{{localize 'YAUS.Header.Portrait'}}" />
-      <span>{{localize "YAUS.Header.Portrait"}}</span>
+      {{#unless portraitCustom}}<span>{{localize "YAUS.Header.Portrait"}}</span>{{/unless}}
     </button>
   </div>
 
@@ -124,18 +123,23 @@
       {{/if}}
 
       {{#if isNpc}}
-        <section class="sheet-status-bar npc-status">
-          <span class="status-label">{{localize "YAUS.Npc.RandomGeneration"}}</span>
-          <select name="system.npc.randomPreset" {{#unless isEditable}}disabled{{/unless}}>
-            {{#each npcPresets as |preset|}}
-              <option value="{{preset.id}}" {{#if preset.selected}}selected{{/if}}>{{preset.label}} ({{preset.total}})</option>
-            {{/each}}
-          </select>
-          <button type="button" class="primary-button" data-action="randomizeNpc" {{#if npcRandomDisabled}}disabled{{/if}} title="{{npcRandomHint}}">
-            <i class="fa-solid fa-dice"></i> {{localize "YAUS.Npc.Random"}}
-          </button>
-          <span class="status-hint">{{npcRandomHint}}</span>
-        </section>
+        {{#unless npcRandomConfirmed}}
+          <section class="sheet-status-bar npc-status">
+            <span class="status-label">{{localize "YAUS.Npc.RandomGeneration"}}</span>
+            <select name="system.npc.randomPreset" {{#unless isEditable}}disabled{{/unless}}>
+              {{#each npcPresets as |preset|}}
+                <option value="{{preset.id}}" {{#if preset.selected}}selected{{/if}}>{{preset.label}} ({{preset.total}})</option>
+              {{/each}}
+            </select>
+            <button type="button" class="primary-button" data-action="randomizeNpc" {{#if npcRandomDisabled}}disabled{{/if}} title="{{npcRandomHint}}">
+              <i class="fa-solid fa-dice"></i> {{localize "YAUS.Npc.Random"}}
+            </button>
+            <button type="button" class="secondary-button" data-action="confirmNpcRandom">
+              <i class="fa-solid fa-check"></i> {{localize "YAUS.Npc.ConfirmRandom"}}
+            </button>
+            <span class="status-hint">{{npcRandomHint}}</span>
+          </section>
+        {{/unless}}
       {{/if}}
 
       <div class="dashboard-grid">
@@ -252,9 +256,9 @@
 
         <section class="panel token-panel dashboard-token">
           <div class="token-art-wrap">
-            <button type="button" class="token-art-slot" data-action="editToken" title="{{localize 'YAUS.Header.EditToken'}}">
+            <button type="button" class="token-art-slot {{#if tokenCustom}}has-custom-art{{/if}}" data-action="editToken" title="{{localize 'YAUS.Header.EditToken'}}">
               <img src="{{tokenImg}}" alt="{{localize 'YAUS.Header.Token'}}" />
-              <span>{{localize "YAUS.Header.Token"}}</span>
+              {{#unless tokenCustom}}<span>{{localize "YAUS.Header.Token"}}</span>{{/unless}}
             </button>
             {{#if isEditable}}
               {{#unless actor.isToken}}
@@ -264,9 +268,6 @@
               {{/unless}}
             {{/if}}
           </div>
-          <button type="button" class="secondary-button token-biography-button" data-action="showBiography">
-            <i class="fa-solid fa-book-open"></i> {{localize "YAUS.Biography.Open"}}
-          </button>
         </section>
 
         <section class="panel skills-panel dashboard-skills">
@@ -354,12 +355,20 @@
         {{#if hasItems}}
           <div class="inventory-table-wrap">
             <table class="inventory-table">
+              <colgroup>
+                <col class="inventory-name-col" />
+                <col class="inventory-type-col" />
+                <col class="inventory-qty-col" />
+                <col class="inventory-description-col" />
+                <col class="inventory-equip-col" />
+                <col class="inventory-actions-col" />
+              </colgroup>
               <thead>
                 <tr>
-                  <th>{{localize "YAUS.Inventory.Item"}}</th>
+                  <th class="inventory-name-col">{{localize "YAUS.Inventory.Item"}}</th>
                   <th class="inventory-type-col" title="{{localize 'YAUS.Inventory.Type'}}">{{localize "YAUS.Inventory.TypeShort"}}</th>
                   <th class="inventory-qty-col" title="{{localize 'YAUS.Inventory.Quantity'}}">{{localize "YAUS.Inventory.QuantityShort"}}</th>
-                  <th>{{localize "YAUS.Inventory.Description"}}</th>
+                  <th class="inventory-description-col">{{localize "YAUS.Inventory.Description"}}</th>
                   <th class="inventory-equip-col" title="{{localize 'YAUS.Inventory.Equip'}}">{{localize "YAUS.Inventory.Equip"}}</th>
                   <th class="inventory-actions-col"><i class="fa-solid fa-pen"></i></th>
                 </tr>
@@ -368,9 +377,14 @@
                 {{#each items as |item|}}
                   <tr class="inventory-row {{#if item.equipped}}equipped{{/if}}">
                     <td class="inventory-name-cell">
-                      <button type="button" class="inventory-name-button" data-action="viewItem" data-item-id="{{item.id}}" title="{{localize 'YAUS.Inventory.View'}}">
-                        {{item.name}}
-                      </button>
+                      <div class="inventory-name-wrap">
+                        <button type="button" class="inventory-name-button" data-action="viewItem" data-item-id="{{item.id}}" title="{{localize 'YAUS.Inventory.View'}}">
+                          {{item.name}}
+                        </button>
+                        {{#if item.hasEffects}}
+                          <i class="effect-indicator inventory-effect-indicator fa-solid fa-gear" title="{{localize 'YAUS.Effects.Indicator'}}: {{item.effectSummary}}"></i>
+                        {{/if}}
+                      </div>
                     </td>
                     <td class="inventory-type-cell">
                       <i class="{{item.typeIcon}}" title="{{item.typeLabel}}"></i>
@@ -391,14 +405,16 @@
                       </button>
                     </td>
                     <td class="inventory-actions-cell">
-                      {{#if item.attack}}
-                        <button type="button" class="icon-button" data-action="rollWeapon" data-item-id="{{item.id}}" title="{{localize 'YAUS.Equipped.Attack'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
-                          <i class="fa-solid fa-dice"></i>
+                      <div class="inventory-row-actions">
+                        {{#if item.attack}}
+                          <button type="button" class="icon-button inventory-attack-button" data-action="rollWeapon" data-item-id="{{item.id}}" title="{{localize 'YAUS.Equipped.Attack'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                            <i class="fa-solid fa-dice"></i>
+                          </button>
+                        {{/if}}
+                        <button type="button" class="icon-button inventory-edit-button" data-action="editItem" data-item-id="{{item.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                          <i class="fa-solid fa-pen"></i>
                         </button>
-                      {{/if}}
-                      <button type="button" class="icon-button" data-action="editItem" data-item-id="{{item.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
-                        <i class="fa-solid fa-pen"></i>
-                      </button>
+                      </div>
                     </td>
                   </tr>
                 {{/each}}
@@ -491,8 +507,24 @@
       <section class="panel biography-panel">
         <div class="panel-heading">
           <h3>{{localize "YAUS.Biography.Title"}}</h3>
+          {{#if isEditable}}
+            {{#unless biographyEditing}}
+              <button type="button" class="icon-button" data-action="editBiography" title="{{localize 'YAUS.Common.Edit'}}">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+            {{/unless}}
+          {{/if}}
         </div>
-        <textarea name="system.biography" rows="18" {{#unless isEditable}}disabled{{/unless}} placeholder="{{localize 'YAUS.Biography.Placeholder'}}">{{system.biography}}</textarea>
+        {{#if biographyEditing}}
+          <textarea data-biography-input rows="18" placeholder="{{localize 'YAUS.Biography.Placeholder'}}">{{system.biography}}</textarea>
+          <div class="biography-actions">
+            <button type="button" class="primary-button" data-action="confirmBiography">
+              <i class="fa-solid fa-check"></i> {{localize "YAUS.Common.Confirm"}}
+            </button>
+          </div>
+        {{else}}
+          <div class="biography-content">{{#if system.biography}}{{system.biography}}{{else}}<span class="empty-state">{{localize "YAUS.Biography.Placeholder"}}</span>{{/if}}</div>
+        {{/if}}
       </section>
     </div>
 

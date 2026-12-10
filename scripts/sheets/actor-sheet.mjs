@@ -153,6 +153,9 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollFists: YausActorSheet._onRollFists,
       confirmCreation: YausActorSheet._onConfirmCreation,
       randomizeNpc: YausActorSheet._onRandomizeNpc,
+      confirmNpcRandom: YausActorSheet._onConfirmNpcRandom,
+      editBiography: YausActorSheet._onEditBiography,
+      confirmBiography: YausActorSheet._onConfirmBiography,
       applyTheme: YausActorSheet._onApplyTheme,
       resetTheme: YausActorSheet._onResetTheme,
       editPortrait: YausActorSheet._onEditPortrait,
@@ -161,8 +164,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       increaseExperience: YausActorSheet._onIncreaseExperience,
       decreaseExperience: YausActorSheet._onDecreaseExperience,
       openGmEditor: YausActorSheet._onOpenGmEditor,
-      openSettings: YausActorSheet._onOpenSettings,
-      showBiography: YausActorSheet._onShowBiography
+      openSettings: YausActorSheet._onOpenSettings
     }
   };
 
@@ -450,7 +452,10 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const resources = sortedResourceEntries(system.customResources ?? []);
     const naturalResources = resources.filter(resource => resource.type === "natural");
     const ordinaryResources = resources.filter(resource => resource.type !== "natural");
-    const headerResources = naturalResources.slice(0, 2);
+    const headerResources = resources.slice(0, 3);
+    const tokenImg = actor.prototypeToken?.texture?.src || actor.img;
+    const defaultIcon = CONST.DEFAULT_TOKEN;
+    const biographyEditing = this._biographyEditing === true;
 
     return {
       ...context,
@@ -504,8 +509,12 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       themeStyle: `--yaus-font:${theme.fontFamily};--yaus-ink:${theme.textColor};--yaus-surface:${theme.backgroundColor};--yaus-card-border:${cardBorder};--yaus-card-border-width:${theme.borderWidth}px;--yaus-panel-border:${panelBorder};--yaus-panel-border-width:${theme.borderWidth}px;--yaus-inventory-bg:${theme.inventoryBackground};--yaus-inventory-header-bg:${theme.inventoryHeaderBackground};--yaus-inventory-border:${theme.inventoryBorderColor};--yaus-positive:${theme.positiveColor};--yaus-negative:${theme.negativeColor};--yaus-stress:${theme.stressColor};`,
       maxBorderWidth: MAX_BORDER_WIDTH,
       fonts: fontOptionsContext(theme.font),
-      tokenImg: actor.prototypeToken?.texture?.src || actor.img,
+      tokenImg,
+      portraitCustom: actor.img !== defaultIcon,
+      tokenCustom: tokenImg !== defaultIcon,
+      biographyEditing,
       npcPresets,
+      npcRandomConfirmed: Boolean(system.npc?.randomConfirmed),
       npcPool,
       npcRandomDisabled,
       npcRandomHint: npcRandomDisabled
@@ -518,6 +527,9 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   _onRender(context, options) {
     super._onRender(context, options);
     actionOverlay.noteActor(this.actor);
+    const biographyInput = this.element?.querySelector("[data-biography-input]");
+    biographyInput?.addEventListener("change", event => event.stopPropagation());
+    biographyInput?.addEventListener("input", event => event.stopPropagation());
     for (const row of this.element?.querySelectorAll(".feature-row") ?? []) {
       row.addEventListener("keydown", event => {
         if (event.target !== row) return;
@@ -881,8 +893,22 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     }
   }
 
-  static async _onShowBiography() {
-    this.changeTab("biography", "primary", { force: true });
+  static async _onEditBiography() {
+    this._biographyEditing = true;
+    await this.render();
+  }
+
+  static async _onConfirmBiography() {
+    try {
+      const textarea = this.element?.querySelector("[data-biography-input]");
+      this._biographyEditing = false;
+      if (textarea && this.isEditable) {
+        await this.actor.update({ "system.biography": textarea.value });
+      }
+      await this.render();
+    } catch (error) {
+      notifyError(error);
+    }
   }
 
   static async _onRollFists() {
@@ -928,6 +954,15 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         offsets: getNpcPoolOffsets()
       });
       await applyNpcRandomization(this.actor, preset, generated.values);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onConfirmNpcRandom() {
+    try {
+      if (!this.isEditable) return;
+      await this.actor.update({ "system.npc.randomConfirmed": true });
     } catch (error) {
       notifyError(error);
     }

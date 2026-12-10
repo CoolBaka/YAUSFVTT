@@ -270,6 +270,52 @@
     <p class="hint-line">{{labels.borderHint}}</p>
   </section>
 
+  <section class="settings-section">
+    <h2>{{labels.overlayTheme}}</h2>
+    <p class="hint-line">{{labels.overlayThemeHint}}</p>
+    <div class="theme-grid">
+      <label class="theme-field">
+        <span>{{labels.overlayBackground}}</span>
+        <input type="color" name="overlayBackground" value="{{overlayTheme.background}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.overlayFieldBackground}}</span>
+        <input type="color" name="overlayFieldBackground" value="{{overlayTheme.fieldBackground}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.overlayBarColor}}</span>
+        <input type="color" name="overlayBarColor" value="{{overlayTheme.barColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.overlayIconColor}}</span>
+        <input type="color" name="overlayIconColor" value="{{overlayTheme.iconColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.overlayIconTextColor}}</span>
+        <input type="color" name="overlayIconTextColor" value="{{overlayTheme.iconTextColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.overlayButtonColor}}</span>
+        <input type="color" name="overlayButtonColor" value="{{overlayTheme.buttonColor}}" />
+      </label>
+    </div>
+  </section>
+
+  <section class="settings-section">
+    <h2>{{labels.dialogTheme}}</h2>
+    <p class="hint-line">{{labels.dialogThemeHint}}</p>
+    <div class="theme-grid">
+      <label class="theme-field">
+        <span>{{labels.dialogBackground}}</span>
+        <input type="color" name="dialogBackground" value="{{dialogTheme.background}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.dialogFieldBackground}}</span>
+        <input type="color" name="dialogFieldBackground" value="{{dialogTheme.fieldBackground}}" />
+      </label>
+    </div>
+  </section>
+
   <footer class="settings-footer">
     <button type="submit" class="primary-button">
       <i class="fa-solid fa-floppy-disk"></i> {{labels.save}}

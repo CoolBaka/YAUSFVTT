@@ -121,6 +121,11 @@
   text-transform: uppercase;
 }
 
+.character-art-slot.has-custom-art > span,
+.token-art-slot.has-custom-art > span {
+  display: none;
+}
+
 .character-art-slot:hover,
 .character-art-slot:focus-visible,
 .token-art-slot:hover,
@@ -338,25 +343,35 @@
 .natural-resources {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 7px;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.header-stats .natural-resources {
+  grid-column: 1 / -1;
+  margin-top: 0;
 }
 
 .natural-resource {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   align-items: center;
-  padding: 4px 7px;
+  padding: 2px 5px;
   border: 1px dashed color-mix(in srgb, var(--yaus-positive) 45%, var(--yaus-border));
   border-radius: 5px;
   background: var(--yaus-panel-alt);
 }
 
+.header-resource.ordinary {
+  border-style: solid;
+  border-color: var(--yaus-border);
+}
+
 .natural-resource-name {
-  max-width: 120px;
+  max-width: 82px;
   overflow: hidden;
   color: var(--yaus-muted);
-  font-size: 10px;
+  font-size: 9px;
   letter-spacing: 0.03em;
   text-overflow: ellipsis;
   text-transform: uppercase;
@@ -364,9 +379,9 @@
 }
 
 .natural-resource .stat-value-line input {
-  width: 42px;
-  height: 21px;
-  font-size: 13px;
+  width: 36px;
+  height: 19px;
+  font-size: 12px;
 }
 
 .mini-stat.experience {
@@ -737,8 +752,31 @@
 .yaus-settings-body select {
   border: 1px solid var(--yaus-border);
   border-radius: 5px;
-  background: color-mix(in srgb, var(--yaus-surface) 94%, white);
-  color: var(--yaus-ink);
+  background: var(--yaus-dialog-field-bg, color-mix(in srgb, var(--yaus-surface) 94%, white));
+  color: var(--yaus-dialog-text, var(--yaus-ink));
+}
+
+.yaus-input-dialog .window-content,
+.yaus.roll-dialog .window-content,
+.yaus.settings-app .window-content,
+.yaus.gm-editor .window-content {
+  background: var(--yaus-dialog-bg, #f5efe0);
+}
+
+.yaus-input-dialog .yaus-dialog-body,
+.yaus.roll-dialog .yaus-dialog-body,
+.yaus.settings-app .yaus-settings-body,
+.yaus.gm-editor .yaus-dialog-body {
+  background: var(--yaus-dialog-bg, transparent);
+}
+
+.yaus-input-dialog .form-field input,
+.yaus-input-dialog .form-field select,
+.yaus-input-dialog .form-field textarea,
+.yaus.roll-dialog .form-field input,
+.yaus.roll-dialog .form-field select,
+.yaus.roll-dialog .form-field textarea {
+  background: var(--yaus-dialog-field-bg, #fffdf7);
 }
 
 .yaus-sheet input:focus,
@@ -903,11 +941,6 @@
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
-}
-
-.token-biography-button {
-  width: 100%;
-  text-align: center;
 }
 
 .token-art-wrap {
@@ -1317,6 +1350,13 @@
   pointer-events: none;
 }
 
+.inventory-effect-indicator {
+  position: static;
+  flex: 0 0 auto;
+  font-size: 10px;
+  pointer-events: auto;
+}
+
 .skill-default-lock {
   flex: 0 0 auto;
   color: var(--yaus-muted);
@@ -1628,6 +1668,14 @@
   text-transform: uppercase;
 }
 
+.inventory-name-col {
+  width: 23.4375%;
+}
+
+.inventory-description-col {
+  width: 39.0625%;
+}
+
 .inventory-type-col,
 .inventory-type-cell {
   width: 34px;
@@ -1648,17 +1696,37 @@
 
 .inventory-actions-col,
 .inventory-actions-cell {
-  width: 62px;
+  width: 66px;
   text-align: right;
   white-space: nowrap;
 }
 
-.inventory-actions-cell .icon-button + .icon-button {
-  margin-left: 2px;
+.inventory-row-actions {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.inventory-row-actions .icon-button {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+
+.inventory-edit-button {
+  margin-left: auto;
 }
 
 .inventory-row.equipped {
   background: color-mix(in srgb, var(--yaus-accent) 8%, transparent);
+}
+
+.inventory-name-wrap {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
 }
 
 .inventory-name-button,
@@ -1676,9 +1744,26 @@
   white-space: nowrap;
 }
 
+.inventory-name-button {
+  flex: 1;
+  min-width: 0;
+}
+
+.inventory-description-cell,
+.inventory-table th.inventory-description-col {
+  text-align: center;
+}
+
 .inventory-description-button {
   color: var(--yaus-muted);
   font-weight: 400;
+  text-align: center;
+}
+
+.inventory-effect-indicator {
+  flex: 0 0 auto;
+  color: var(--yaus-muted);
+  font-size: 10px;
 }
 
 .inventory-name-button:hover:not(:disabled),
@@ -1702,9 +1787,9 @@
   color: var(--yaus-accent);
 }
 
-.inventory-actions-cell .icon-button {
-  width: 26px;
-  height: 26px;
+.inventory-row-actions .icon-button {
+  width: 22px;
+  height: 22px;
 }
 
 .effect-summary-cell {
@@ -2114,11 +2199,26 @@
   resize: vertical;
 }
 
+.biography-content {
+  min-height: 320px;
+  padding: 8px 10px;
+  border: 1px solid var(--yaus-border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--yaus-surface) 94%, white);
+  white-space: pre-wrap;
+}
+
+.biography-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
 /* Forms, dialogs and settings -------------------------------------------- */
 
 .yaus-dialog-body,
 .yaus-settings-body {
-  color: var(--color-text-primary, #191813);
+  color: var(--yaus-dialog-text, var(--color-text-primary, #191813));
 }
 
 .yaus-dialog-body {
@@ -2720,9 +2820,15 @@
   color: #8b2727;
 }
 
-.attack-target-name,
-.attack-damage {
+.attack-target-name {
   color: #765c51;
+}
+
+.attack-damage {
+  flex-basis: 100%;
+  color: #201b18;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .roll-outcome {
@@ -3233,15 +3339,15 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   padding: 0;
   border: 1px solid rgba(247, 239, 226, 0.3);
   border-radius: 6px;
-  background: rgba(24, 20, 16, 0.82);
-  color: #f5efe0;
+  background: var(--action-button-color, #8b3434);
+  color: var(--action-icon-text, #f5efe0);
   font-size: 11px;
   font-weight: 700;
 }
 
 .action-mode-toggle:hover {
-  border-color: #e7c873;
-  color: #e7c873;
+  border-color: var(--action-icon-color, #e7c873);
+  color: var(--action-icon-color, #e7c873);
 }
 
 .action-panel {
@@ -3253,7 +3359,7 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   padding: 8px;
   border: 1px solid rgba(247, 239, 226, 0.25);
   border-radius: 10px;
-  background: rgba(24, 20, 16, 0.82);
+  background: var(--action-bg, #181410);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(2px);
 }
@@ -3296,14 +3402,14 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   padding: 0;
   border: 1px solid rgba(247, 239, 226, 0.35);
   border-radius: 5px;
-  background: rgba(24, 20, 16, 0.8);
-  color: #f5efe0;
+  background: var(--action-button-color, #8b3434);
+  color: var(--action-icon-color, #e7c873);
   font-size: 10px;
 }
 
 .action-actor-gear:hover {
-  border-color: #e7c873;
-  color: #e7c873;
+  border-color: var(--action-icon-color, #e7c873);
+  color: var(--action-icon-color, #e7c873);
 }
 
 .action-top-rows {
@@ -3359,18 +3465,14 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   overflow: hidden;
   border: 1px solid rgba(247, 239, 226, 0.25);
   border-radius: 6px;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--action-field-bg, #2a231b);
 }
 
 .action-bar-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  background: #8f2727;
+  background: var(--action-bar-color, #8f2727);
   opacity: 0.7;
-}
-
-.action-bar-stat.stress .action-bar-fill {
-  background: #3f6fae;
 }
 
 .action-bar-input {
@@ -3381,7 +3483,7 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   padding: 0 2px;
   border: 0;
   background: transparent;
-  color: #fff;
+  color: var(--action-icon-text, #f5efe0);
   font-size: 14px;
   font-weight: 700;
   text-align: center;
@@ -3411,7 +3513,7 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   padding: 4px 7px;
   border: 1px solid rgba(247, 239, 226, 0.25);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--action-field-bg, #2a231b);
 }
 
 .action-resource-stat input {
@@ -3420,7 +3522,7 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   padding: 0 2px;
   border: 0;
   background: transparent;
-  color: #fff;
+  color: var(--action-icon-text, #f5efe0);
   font-size: 14px;
   font-weight: 700;
   text-align: center;
@@ -3449,24 +3551,29 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   white-space: nowrap;
 }
 
-.action-target-button {
+.action-target-button,
+.action-select-button {
   display: inline-grid;
   flex: 0 0 auto;
   place-items: center;
   width: 34px;
   height: 34px;
-  margin-left: auto;
   padding: 0;
   border: 1px solid rgba(247, 239, 226, 0.3);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #e7c873;
+  background: var(--action-button-color, #8b3434);
+  color: var(--action-icon-color, #e7c873);
   font-size: 14px;
 }
 
-.action-target-button:hover {
-  border-color: #e7c873;
-  background: rgba(231, 200, 115, 0.12);
+.action-select-button {
+  margin-left: auto;
+}
+
+.action-target-button:hover,
+.action-select-button:hover {
+  border-color: var(--action-icon-color, #e7c873);
+  filter: brightness(1.18);
 }
 
 .action-row-bottom {
@@ -3484,8 +3591,8 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   height: 34px;
   border: 1px solid rgba(247, 239, 226, 0.25);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #e7c873;
+  background: var(--action-field-bg, #2a231b);
+  color: var(--action-icon-color, #e7c873);
   font-size: 16px;
 }
 
@@ -3495,7 +3602,7 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   inset: 0;
   display: grid;
   place-items: center;
-  color: #f5efe0;
+  color: var(--action-icon-text, #f5efe0);
   font-size: 12px;
   text-shadow: 0 1px 2px #000, 0 0 4px #000;
 }
@@ -3514,16 +3621,16 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   padding: 5px 8px;
   border: 1px solid rgba(247, 239, 226, 0.3);
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #f5efe0;
+  background: var(--action-button-color, #8b3434);
+  color: var(--action-icon-text, #f5efe0);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .action-attack-button:hover {
-  border-color: #e7c873;
-  color: #e7c873;
+  border-color: var(--action-icon-color, #e7c873);
+  color: var(--action-icon-color, #e7c873);
 }
 
 .action-roll-button {
@@ -3535,13 +3642,13 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   padding: 0;
   border: 1px solid rgba(247, 239, 226, 0.3);
   border-radius: 8px;
-  background: #8b3434;
-  color: #fff;
+  background: var(--action-button-color, #8b3434);
+  color: var(--action-icon-color, #e7c873);
   font-size: 19px;
 }
 
 .action-roll-button:hover {
-  background: #a34444;
+  filter: brightness(1.18);
 }
 
 .action-empty-panel {

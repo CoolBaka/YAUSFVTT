@@ -20,6 +20,7 @@ import {
 import { computeDerived } from "./rules/derived.mjs";
 import { collectEffectTotals } from "./rules/effects.mjs";
 import { actorSkillsFromDefaults } from "./rules/default-skills.mjs";
+import { applyGlobalAppearance } from "./helpers/theme.mjs";
 import { YausActorSheet } from "./sheets/actor-sheet.mjs";
 import { YausSettingsApp } from "./apps/settings-app.mjs";
 import { YausCombat } from "./documents/combat.mjs";
@@ -145,7 +146,7 @@ Hooks.on("preCreateActor", (actor, data) => {
   const isCharacter = actor.type === "character";
   const update = { "system.parameters": parameters };
   const providedSkills = foundry.utils.getProperty(data, "system.skills") !== undefined;
-  const defaultSkills = isCharacter && !providedSkills && !(actor.system.skills?.length)
+  const defaultSkills = !providedSkills && !(actor.system.skills?.length)
     ? actorSkillsFromDefaults(getDefaultSkills())
     : [];
   if (defaultSkills.length) {
@@ -191,6 +192,8 @@ Hooks.on("preCreateActor", (actor, data) => {
 
 Hooks.on("updateSetting", setting => {
   if (setting?.key?.startsWith(`${SYSTEM_ID}.`)) {
+    applyGlobalAppearance();
+    actionOverlay.applyTheme();
     for (const actor of game.actors) {
       if (!["character", "npc"].includes(actor.type)) continue;
       actor.prepareData();
@@ -200,6 +203,7 @@ Hooks.on("updateSetting", setting => {
 });
 
 Hooks.once("ready", () => {
+  applyGlobalAppearance();
   actionOverlay.initialize();
   const definitions = getParameterDefinitions();
   const missing = [...game.actors].filter(actor => {

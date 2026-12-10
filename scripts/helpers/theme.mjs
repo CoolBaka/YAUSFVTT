@@ -1,5 +1,9 @@
 import { FONT_OPTIONS, MAX_BORDER_WIDTH, fontFamilyFor, isValidFont } from "../config.mjs";
-import { getDefaultTheme } from "../settings.mjs";
+import {
+  getActionOverlayTheme,
+  getDefaultTheme,
+  getDialogTheme
+} from "../settings.mjs";
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
@@ -125,4 +129,30 @@ export function fontOptionsContext(selected) {
     selected: option.id === selected,
     label: game.i18n.localize(`YAUS.Theme.Fonts.${option.id}`)
   }));
+}
+
+function readableTextColor(background) {
+  const color = safeColor(background, "#f5efe0");
+  const red = Number.parseInt(color.slice(1, 3), 16);
+  const green = Number.parseInt(color.slice(3, 5), 16);
+  const blue = Number.parseInt(color.slice(5, 7), 16);
+  const luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
+  return luminance > 0.58 ? "#191813" : "#f5efe0";
+}
+
+/** Publish the global action-overlay and dialog colors as CSS variables. */
+export function applyGlobalAppearance() {
+  if (typeof document === "undefined") return;
+  const overlay = getActionOverlayTheme();
+  const dialog = getDialogTheme();
+  const root = document.documentElement;
+  root.style.setProperty("--action-bg", overlay.background);
+  root.style.setProperty("--action-field-bg", overlay.fieldBackground);
+  root.style.setProperty("--action-bar-color", overlay.barColor);
+  root.style.setProperty("--action-icon-color", overlay.iconColor);
+  root.style.setProperty("--action-icon-text", overlay.iconTextColor);
+  root.style.setProperty("--action-button-color", overlay.buttonColor);
+  root.style.setProperty("--yaus-dialog-bg", dialog.background);
+  root.style.setProperty("--yaus-dialog-field-bg", dialog.fieldBackground);
+  root.style.setProperty("--yaus-dialog-text", readableTextColor(dialog.background));
 }

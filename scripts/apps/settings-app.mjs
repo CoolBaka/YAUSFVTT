@@ -166,6 +166,18 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         positiveColor: game.i18n.localize("YAUS.Theme.PositiveColor"),
         negativeColor: game.i18n.localize("YAUS.Theme.NegativeColor"),
         stressColor: game.i18n.localize("YAUS.Theme.StressColor"),
+        overlayTheme: game.i18n.localize("YAUS.Settings.ActionOverlayTheme.Name"),
+        overlayThemeHint: game.i18n.localize("YAUS.Settings.ActionOverlayTheme.Hint"),
+        overlayBackground: game.i18n.localize("YAUS.Theme.OverlayBackground"),
+        overlayFieldBackground: game.i18n.localize("YAUS.Theme.OverlayFieldBackground"),
+        overlayBarColor: game.i18n.localize("YAUS.Theme.OverlayBarColor"),
+        overlayIconColor: game.i18n.localize("YAUS.Theme.OverlayIconColor"),
+        overlayIconTextColor: game.i18n.localize("YAUS.Theme.OverlayIconTextColor"),
+        overlayButtonColor: game.i18n.localize("YAUS.Theme.OverlayButtonColor"),
+        dialogTheme: game.i18n.localize("YAUS.Settings.DialogTheme.Name"),
+        dialogThemeHint: game.i18n.localize("YAUS.Settings.DialogTheme.Hint"),
+        dialogBackground: game.i18n.localize("YAUS.Theme.DialogBackground"),
+        dialogFieldBackground: game.i18n.localize("YAUS.Theme.DialogFieldBackground"),
         save: game.i18n.localize("YAUS.Common.Save")
       }
     };
@@ -204,6 +216,18 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         positiveColor: raw.positiveColor,
         negativeColor: raw.negativeColor,
         stressColor: raw.stressColor,
+        overlayTheme: {
+          background: raw.overlayBackground,
+          fieldBackground: raw.overlayFieldBackground,
+          barColor: raw.overlayBarColor,
+          iconColor: raw.overlayIconColor,
+          iconTextColor: raw.overlayIconTextColor,
+          buttonColor: raw.overlayButtonColor
+        },
+        dialogTheme: {
+          background: raw.dialogBackground,
+          fieldBackground: raw.dialogFieldBackground
+        },
         itemIcons: {
           weapon: raw.itemIconWeapon,
           armor: raw.itemIconArmor,

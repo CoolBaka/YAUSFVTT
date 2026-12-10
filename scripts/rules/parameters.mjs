@@ -21,6 +21,22 @@ export const DEFAULT_THEME = Object.freeze({
   stressColor: "#3f6fae"
 });
 
+/** Global colors for the bottom character action overlay. */
+export const DEFAULT_ACTION_OVERLAY_THEME = Object.freeze({
+  background: "#181410",
+  fieldBackground: "#2a231b",
+  barColor: "#8f2727",
+  iconColor: "#e7c873",
+  iconTextColor: "#f5efe0",
+  buttonColor: "#8b3434"
+});
+
+/** Global colors for editable dialogs and menus. */
+export const DEFAULT_DIALOG_THEME = Object.freeze({
+  background: "#f5efe0",
+  fieldBackground: "#fffdf7"
+});
+
 /** Default NPC point offsets added to the number of base parameters. */
 export const DEFAULT_NPC_POOL_OFFSETS = Object.freeze({
   weak: 9,

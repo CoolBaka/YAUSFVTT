@@ -1,6 +1,11 @@
 import { SYSTEM_ID } from "../config.mjs";
 import { sortedResourceEntries } from "../helpers/resources.mjs";
-import { customAttackData, weaponAttackData } from "../helpers/items.mjs";
+import {
+  customAttackData,
+  fistsAttackData,
+  weaponAttackData
+} from "../helpers/items.mjs";
+import { getActionOverlayTheme } from "../settings.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 import { YausRollDialog } from "./roll-dialog.mjs";
 
@@ -157,6 +162,18 @@ class ActionOverlay {
     window.addEventListener("resize", () => {
       if (this.mode === "scripts") this.alignToggleToHotbar();
     });
+    this.applyTheme();
+  }
+
+  applyTheme() {
+    if (!this.element) return;
+    const theme = getActionOverlayTheme();
+    this.element.style.setProperty("--action-bg", theme.background);
+    this.element.style.setProperty("--action-field-bg", theme.fieldBackground);
+    this.element.style.setProperty("--action-bar-color", theme.barColor);
+    this.element.style.setProperty("--action-icon-color", theme.iconColor);
+    this.element.style.setProperty("--action-icon-text", theme.iconTextColor);
+    this.element.style.setProperty("--action-button-color", theme.buttonColor);
   }
 
   applyMode() {
@@ -214,6 +231,8 @@ class ActionOverlay {
       defense: game.i18n.localize("YAUS.Stats.Defense"),
       initiative: game.i18n.localize("YAUS.Stats.Initiative"),
       selectTargets: game.i18n.localize("YAUS.ActionOverlay.SelectTargets"),
+      selectTokens: game.i18n.localize("YAUS.ActionOverlay.SelectTokens"),
+      fists: game.i18n.localize("YAUS.Equipped.Fists"),
       defaultRoll: game.i18n.localize("YAUS.ActionOverlay.DefaultRoll"),
       selectCharacter: game.i18n.localize("YAUS.ActionOverlay.SelectCharacter"),
       chooseCharacter: game.i18n.localize("YAUS.ActionOverlay.ChooseCharacter"),
@@ -310,8 +329,14 @@ class ActionOverlay {
       case "selectTargets":
         await this.activateTargets();
         break;
+      case "selectTokens":
+        await this.activateTokens();
+        break;
       case "defaultRoll":
         this.openDefaultRoll();
+        break;
+      case "rollFists":
+        this.openFistsRoll();
         break;
       case "rollAttack":
         this.openAttackRoll(target.dataset.attackId);
@@ -393,9 +418,33 @@ class ActionOverlay {
     }
   }
 
+  async activateTokens() {
+    try {
+      await ui.controls.activate({ control: "tokens", tool: "select" });
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
   openDefaultRoll() {
     if (!this.actor) return;
     new YausRollDialog({ actor: this.actor }).render({ force: true });
+  }
+
+  openFistsRoll() {
+    if (!this.actor) return;
+    const data = fistsAttackData(this.actor);
+    if (!data) return;
+    new YausRollDialog({
+      actor: this.actor,
+      parameterId: data.parameterId,
+      skillId: data.skillId,
+      modifier: data.modifier,
+      damageMode: "fists",
+      parameterIds: ["agi", "str"],
+      melee: true,
+      attack: true
+    }).render({ force: true });
   }
 
   openAttackRoll(attackId) {

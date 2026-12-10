@@ -24,7 +24,7 @@ export async function openItemViewer(actor, itemId) {
   const definitions = getParameterDefinitions();
   const effects = effectRows(item.effects, definitions);
   const attack = weaponAttackData(item, actor);
-  const showDefense = item.type === "armor" || item.type === "clothing";
+  const showDefense = item.type === "armor";
   const damage = String(item.damage ?? "").trim();
   const context = {
     item,
@@ -60,6 +60,7 @@ export async function openItemViewer(actor, itemId) {
   contentElement.innerHTML = content;
 
   return foundry.applications.api.DialogV2.prompt({
+    classes: ["yaus-input-dialog"],
     window: { title: item.name },
     position: { width: 720 },
     content: contentElement,
