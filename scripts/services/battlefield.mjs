@@ -1,0 +1,247 @@
+import {
+  BATTLEFIELD_DISTANCE_FIELDS,
+  BATTLEFIELD_FIELDS,
+  BATTLEFIELD_FLAG,
+  SYSTEM_ID
+} from "../config.mjs";
+import { YausRuleError } from "../rules/errors.mjs";
+import { adjacentBattlefieldField } from "../rules/battlefield.mjs";
+import {
+  findTokenBattlefieldField,
+  getBattlefieldState
+} from "../helpers/battlefield.mjs";
+import { assertGM } from "./actor-state.mjs";
+
+function battleTokens(scene, state) {
+  const ids = new Set(
+    BATTLEFIELD_DISTANCE_FIELDS.flatMap(field => state.slots[field] ?? [])
+  );
+  return [...ids]
+    .map(id => scene.tokens.get(id))
+    .filter(Boolean);
+}
+
+function tokenInitiative(token) {
+  const actor = token?.actor;
+  const value = Number(
+    actor?.system?.derived?.initiative
+    ?? actor?.system?.resources?.initiative?.total
+    ?? 0
+  );
+  return Number.isFinite(value) ? value : 0;
+}
+
+function existingCombat(state, scene) {
+  const combat = state.combatId ? game.combats.get(state.combatId) : null;
+  if (combat && (!combat.scene || combat.scene.id === scene.id)) return combat;
+  return game.combats.find(entry => {
+    return entry.active && entry.scene?.id === scene.id;
+  }) ?? null;
+}
+
+async function ensureCombat(state, scene) {
+  let combat = existingCombat(state, scene);
+  if (!combat) {
+    combat = await Combat.create({
+      name: game.i18n.localize("YAUS.Battle.CombatName"),
+      scene: scene.id,
+      active: true
+    });
+  }
+  if (!combat.active) await combat.activate();
+  if (!combat.started) await combat.startCombat();
+  state.combatId = combat.id;
+  return combat;
+}
+
+async function syncCombat(state, scene, {
+  resetTokenIds = [],
+  removedTokenIds = []
+} = {}) {
+  const desired = battleTokens(scene, state);
+  const reset = new Set(resetTokenIds);
+  const removed = new Set(removedTokenIds);
+  let combat = existingCombat(state, scene);
+  if (!combat && desired.length === 0) return null;
+  if (!combat) combat = await ensureCombat(state, scene);
+  if (desired.length > 0) {
+    if (!combat.active) await combat.activate();
+    if (!combat.started) await combat.startCombat();
+  }
+  state.combatId = combat.id;
+
+  const existingByToken = new Map(
+    combat.combatants.map(combatant => [combatant.tokenId, combatant])
+  );
+  const createData = desired
+    .filter(token => !existingByToken.has(token.id))
+    .map(token => ({
+      tokenId: token.id,
+      sceneId: scene.id,
+      actorId: token.actorId,
+      hidden: token.hidden,
+      initiative: tokenInitiative(token)
+    }));
+  if (createData.length) {
+    const created = await combat.createEmbeddedDocuments("Combatant", createData);
+    for (const combatant of created) existingByToken.set(combatant.tokenId, combatant);
+  }
+
+  const updates = [];
+  for (const tokenId of reset) {
+    const combatant = existingByToken.get(tokenId);
+    if (!combatant) continue;
+    const token = scene.tokens.get(tokenId);
+    if (!token) continue;
+    updates.push({ _id: combatant.id, initiative: tokenInitiative(token) });
+  }
+  if (updates.length) await combat.updateEmbeddedDocuments("Combatant", updates);
+
+  const deleteIds = combat.combatants
+    .filter(combatant => removed.has(combatant.tokenId))
+    .map(combatant => combatant.id);
+  if (deleteIds.length) await combat.deleteEmbeddedDocuments("Combatant", deleteIds);
+
+  combat.setupTurns();
+  return combat;
+}
+
+async function persist(state, scene) {
+  await scene.setFlag(SYSTEM_ID, BATTLEFIELD_FLAG, state);
+}
+
+function initializeBattlefieldSlots(state, scene) {
+  const occupied = new Set(
+    BATTLEFIELD_DISTANCE_FIELDS.flatMap(field => state.slots[field] ?? [])
+  );
+  state.slots.notInBattle = scene.tokens.contents
+    .filter(token => !token.hidden && !occupied.has(token.id))
+    .map(token => token.id);
+  state.initialized = true;
+}
+
+export async function startBattlefield(scene = canvas.scene) {
+  assertGM();
+  const state = getBattlefieldState(scene);
+  state.active = true;
+  if (!state.initialized) initializeBattlefieldSlots(state, scene);
+  await ensureCombat(state, scene);
+  await syncCombat(state, scene);
+  await persist(state, scene);
+  return state;
+}
+
+export async function showBattlefieldForAll(scene = canvas.scene) {
+  assertGM();
+  const state = getBattlefieldState(scene);
+  state.active = true;
+  state.showAllNonce = Number(state.showAllNonce || 0) + 1;
+  if (!state.initialized) initializeBattlefieldSlots(state, scene);
+  await ensureCombat(state, scene);
+  await syncCombat(state, scene);
+  await persist(state, scene);
+  return state;
+}
+
+export async function moveTokenInBattlefield(scene, tokenId, direction) {
+  assertGM();
+  const state = getBattlefieldState(scene);
+  const currentField = findTokenBattlefieldField(state, tokenId);
+  if (!currentField) return state;
+  const nextField = adjacentBattlefieldField(currentField, direction);
+  if (!nextField) return state;
+  return placeTokensInBattlefield(scene, nextField, [tokenId]);
+}
+
+export async function stopBattlefield(scene = canvas.scene) {
+  assertGM();
+  const state = getBattlefieldState(scene);
+  state.active = false;
+  await persist(state, scene);
+  return state;
+}
+
+export async function saveBattlefieldPosition(scene, position) {
+  assertGM();
+  const state = getBattlefieldState(scene);
+  state.position = {
+    left: Number(position?.left) || 0,
+    top: Number(position?.top) || 0
+  };
+  await persist(state, scene);
+  return state;
+}
+
+export async function placeTokensInBattlefield(scene, field, tokenIds = []) {
+  assertGM();
+  if (!BATTLEFIELD_FIELDS.some(entry => entry.id === field)) {
+    throw new YausRuleError("invalidBattlefieldField");
+  }
+  const state = getBattlefieldState(scene);
+  const tokens = [...new Set(tokenIds)]
+    .map(id => scene.tokens.get(id))
+    .filter(Boolean);
+  if (!tokens.length) return state;
+
+  const tokenIdSet = new Set(tokens.map(token => token.id));
+  const wasInBattle = new Set(
+    BATTLEFIELD_DISTANCE_FIELDS.filter(distanceField => {
+      return state.slots[distanceField].some(id => tokenIdSet.has(id));
+    }).flatMap(distanceField => {
+      return state.slots[distanceField].filter(id => tokenIdSet.has(id));
+    })
+  );
+
+  for (const entry of BATTLEFIELD_FIELDS) {
+    state.slots[entry.id] = state.slots[entry.id].filter(id => !tokenIdSet.has(id));
+  }
+  state.slots[field].push(...tokens.map(token => token.id));
+
+  const isDistanceField = BATTLEFIELD_DISTANCE_FIELDS.includes(field);
+  const enteringBattle = isDistanceField
+    ? tokens.map(token => token.id).filter(id => !wasInBattle.has(id))
+    : [];
+  const leavingBattle = isDistanceField
+    ? []
+    : tokens.map(token => token.id).filter(id => wasInBattle.has(id));
+
+  if (
+    isDistanceField
+    || leavingBattle.length
+    || battleTokens(scene, state).length
+  ) {
+    await syncCombat(state, scene, {
+      resetTokenIds: enteringBattle,
+      removedTokenIds: leavingBattle
+    });
+  }
+  await persist(state, scene);
+  return state;
+}
+
+export async function removeTokensFromBattlefield(scene, tokenIds = []) {
+  assertGM();
+  const state = getBattlefieldState(scene);
+  const removedIds = new Set(tokenIds);
+  const removedFromBattle = new Set();
+  for (const entry of BATTLEFIELD_FIELDS) {
+    state.slots[entry.id] = state.slots[entry.id].filter(id => {
+      if (!removedIds.has(id)) return true;
+      if (BATTLEFIELD_DISTANCE_FIELDS.includes(entry.id)) removedFromBattle.add(id);
+      return false;
+    });
+  }
+  if (removedFromBattle.size) {
+    await syncCombat(state, scene, {
+      removedTokenIds: [...removedFromBattle]
+    });
+  }
+  await persist(state, scene);
+  return state;
+}
+
+/** Clean up tokens which were deleted from the scene. */
+export async function forgetBattlefieldTokens(scene, tokenIds) {
+  if (!game.user.isGM) return;
+  await removeTokensFromBattlefield(scene, tokenIds);
+}

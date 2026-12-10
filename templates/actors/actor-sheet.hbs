@@ -47,6 +47,20 @@
             </div>
           </div>
 
+          {{#if headerResources.length}}
+            <div class="natural-resources">
+              {{#each headerResources as |resource|}}
+                <label class="natural-resource">
+                  <span class="natural-resource-name">{{resource.name}}</span>
+                  <span class="stat-value-line">
+                    <input type="number" name="system.customResources.{{resource.index}}.value" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} aria-label="{{resource.name}}" />
+                    {{#if resource.hasMax}}<em>/ {{resource.max}}</em>{{/if}}
+                  </span>
+                </label>
+              {{/each}}
+            </div>
+          {{/if}}
+
           <div class="compact-parameters">
             {{#each parameters as |parameter|}}
               <div class="compact-parameter {{#if parameter.isAdditional}}additional{{/if}}">
@@ -56,10 +70,12 @@
                 <strong>{{parameter.value}}</strong>
                 {{#if parameter.showControls}}
                   <div class="compact-parameter-controls">
-                    <button type="button" class="compact-level-button" data-action="decreaseParameter" data-parameter-id="{{parameter.id}}" {{#unless parameter.canDecrease}}disabled{{/unless}} title="{{parameter.decreaseHint}}">
-                      <i class="fa-solid fa-minus"></i>
-                    </button>
-                    <button type="button" class="compact-level-button" data-action="increaseParameter" data-parameter-id="{{parameter.id}}" {{#unless parameter.canIncrease}}disabled{{/unless}} title="{{parameter.increaseHint}}">
+                    {{#if parameter.showDecreaseControl}}
+                      <button type="button" class="compact-level-button decrease-button" data-action="decreaseParameter" data-parameter-id="{{parameter.id}}" {{#unless parameter.canDecrease}}disabled{{/unless}} title="{{parameter.decreaseHint}}">
+                        <i class="fa-solid fa-minus"></i>
+                      </button>
+                    {{/if}}
+                    <button type="button" class="compact-level-button increase-button" data-action="increaseParameter" data-parameter-id="{{parameter.id}}" {{#unless parameter.canIncrease}}disabled{{/unless}} title="{{parameter.increaseHint}}">
                       <i class="fa-solid fa-plus"></i>
                     </button>
                   </div>
@@ -127,7 +143,6 @@
           <div class="panel-heading">
             <div>
               <h3>{{localize "YAUS.Features.Title"}}</h3>
-              <span class="subtle">{{localize "YAUS.Features.Hint"}}</span>
             </div>
             <button type="button" class="primary-button" data-action="addFeature" {{#unless isEditable}}disabled{{/unless}}>
               <i class="fa-solid fa-plus"></i> {{localize "YAUS.Features.Add"}}
@@ -136,16 +151,24 @@
           {{#if hasFeatures}}
             <div class="content-list feature-grid">
               {{#each features as |feature|}}
-                <article class="content-row">
+                <article class="content-row feature-row {{#if feature.hasEffects}}has-effects{{/if}}" data-action="showFeatureDescription" data-feature-id="{{feature.id}}" tabindex="0" role="button" title="{{localize 'YAUS.Feature.Open'}}">
+                  {{#if feature.hasEffects}}
+                    <i class="effect-indicator fa-solid fa-gear" title="{{localize 'YAUS.Effects.Indicator'}}: {{feature.effectSummary}}"></i>
+                  {{/if}}
                   <div class="content-main">
-                    <span class="feature-kind-badge {{feature.kind}}">{{feature.kindLabel}}</span>
-                    <strong>{{feature.name}}</strong>
-                    <div class="content-actions">
+                    <span class="feature-title">
+                      <strong>{{feature.name}}</strong>
+                    </span>
+                    <div class="content-actions feature-actions">
                       <button type="button" class="icon-button" data-action="editFeature" data-feature-id="{{feature.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}><i class="fa-solid fa-pen"></i></button>
                       <button type="button" class="icon-button danger" data-action="deleteFeature" data-feature-id="{{feature.id}}" title="{{localize 'YAUS.Common.Delete'}}" {{#unless @root.isEditable}}disabled{{/unless}}><i class="fa-solid fa-trash"></i></button>
                     </div>
+                    <i class="{{feature.kindIcon}} feature-kind-icon {{feature.kind}}" title="{{feature.kindLabel}}" aria-label="{{feature.kindLabel}}"></i>
                   </div>
-                  {{#if feature.description}}<div class="content-description">{{feature.description}}</div>{{/if}}
+                  {{#if feature.description}}<div class="content-description feature-description">{{feature.description}}</div>{{/if}}
+                  {{#if feature.showRemovedOn}}
+                    <div class="feature-removed-on">{{localize "YAUS.Feature.RemovedOn"}}: {{feature.removedOn}}</div>
+                  {{/if}}
                 </article>
               {{/each}}
             </div>
@@ -154,10 +177,95 @@
           {{/if}}
         </section>
 
+        <section class="panel equipped-panel dashboard-equipped">
+          <div class="panel-heading">
+            <div>
+              <h3>{{localize "YAUS.Equipped.Title"}}</h3>
+            </div>
+            <button type="button" class="primary-button" data-action="addAttack" {{#unless isEditable}}disabled{{/unless}}>
+              <i class="fa-solid fa-plus"></i> {{localize "YAUS.Equipped.Add"}}
+            </button>
+          </div>
+          <div class="content-list equipped-list">
+            <article class="content-row equipped-row equipped-fists">
+              <i class="fa-solid fa-hand-fist equipped-type-icon" aria-hidden="true"></i>
+              <div class="content-main">
+                <strong>{{localize "YAUS.Equipped.Fists"}}</strong>
+                <button type="button" class="secondary-button equipped-attack-button" data-action="rollFists" {{#unless isEditable}}disabled{{/unless}}>
+                  <i class="fa-solid fa-dice"></i> {{localize "YAUS.Equipped.Attack"}}
+                </button>
+              </div>
+            </article>
+
+            {{#each customAttacks as |attack|}}
+              <article class="content-row equipped-row custom-attack">
+                <i class="{{attack.typeIcon}} equipped-type-icon" title="{{attack.typeLabel}}" aria-hidden="true"></i>
+                <div class="content-main">
+                  <button type="button" class="inventory-name-button" data-action="editAttack" data-attack-id="{{attack.id}}">
+                    {{attack.name}}
+                  </button>
+                  {{#if attack.resourceText}}<span class="equipped-resource">{{attack.resourceText}}</span>{{/if}}
+                  <button type="button" class="secondary-button equipped-attack-button" data-action="rollCustomAttack" data-attack-id="{{attack.id}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                    <i class="fa-solid fa-dice"></i> {{localize "YAUS.Equipped.Attack"}}
+                  </button>
+                </div>
+                <div class="equipped-row-actions">
+                  <button type="button" class="icon-button" data-action="editAttack" data-attack-id="{{attack.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                    <i class="fa-solid fa-pen"></i>
+                  </button>
+                  <button type="button" class="icon-button danger" data-action="deleteAttack" data-attack-id="{{attack.id}}" title="{{localize 'YAUS.Common.Delete'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </div>
+              </article>
+            {{/each}}
+
+            {{#each equippedItems as |item|}}
+              <article class="content-row equipped-row {{#if item.overLimit}}over-limit{{/if}}">
+                {{#if item.overLimit}}
+                  <span class="equipped-warning" title="{{item.overLimitHint}}">!</span>
+                {{/if}}
+                <i class="{{item.typeIcon}} equipped-type-icon" title="{{item.typeLabel}}" aria-hidden="true"></i>
+                <div class="content-main">
+                  <button type="button" class="inventory-name-button" data-action="viewItem" data-item-id="{{item.id}}">
+                    {{item.name}}
+                  </button>
+                  {{#if item.armorBonus}}
+                    <span class="equipped-armor-bonus">{{localize "YAUS.Equipped.Defense"}} {{item.armorBonus}}</span>
+                  {{/if}}
+                  {{#if item.attack.resourceText}}<span class="equipped-resource">{{item.attack.resourceText}}</span>{{/if}}
+                  {{#if item.isWeapon}}
+                    <button type="button" class="secondary-button equipped-attack-button" data-action="rollWeapon" data-item-id="{{item.id}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                      <i class="fa-solid fa-dice"></i> {{localize "YAUS.Equipped.Attack"}}
+                    </button>
+                  {{/if}}
+                </div>
+                <div class="equipped-row-actions">
+                  <button type="button" class="icon-button" data-action="toggleItemEquipped" data-item-id="{{item.id}}" title="{{localize 'YAUS.Equipped.Unequip'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+              </article>
+            {{/each}}
+          </div>
+        </section>
+
         <section class="panel token-panel dashboard-token">
-          <button type="button" class="token-art-slot" data-action="editToken" title="{{localize 'YAUS.Header.EditToken'}}">
-            <img src="{{tokenImg}}" alt="{{localize 'YAUS.Header.Token'}}" />
-            <span>{{localize "YAUS.Header.Token"}}</span>
+          <div class="token-art-wrap">
+            <button type="button" class="token-art-slot" data-action="editToken" title="{{localize 'YAUS.Header.EditToken'}}">
+              <img src="{{tokenImg}}" alt="{{localize 'YAUS.Header.Token'}}" />
+              <span>{{localize "YAUS.Header.Token"}}</span>
+            </button>
+            {{#if isEditable}}
+              {{#unless actor.isToken}}
+                <button type="button" class="token-config-button" data-action="configurePrototypeToken" title="{{localize 'YAUS.Header.ConfigureToken'}}">
+                  <i class="fa-solid fa-gear"></i>
+                </button>
+              {{/unless}}
+            {{/if}}
+          </div>
+          <button type="button" class="secondary-button token-biography-button" data-action="showBiography">
+            <i class="fa-solid fa-book-open"></i> {{localize "YAUS.Biography.Open"}}
           </button>
         </section>
 
@@ -183,33 +291,45 @@
             <p class="hint-line">{{localize "YAUS.Skills.ProfessionalCounter"}}: {{professionalTotal}} / {{professionalLimit}}</p>
             <div class="skills-list">
               {{#each skills as |skill|}}
-                <article class="skill-row">
+                <article class="skill-row {{#if skill.hasEffects}}has-effects{{/if}}">
+                  {{#if skill.hasEffects}}
+                    <i class="effect-indicator fa-solid fa-gear" title="{{localize 'YAUS.Effects.Indicator'}}: {{skill.effectSummary}}"></i>
+                  {{/if}}
                   <div class="skill-main">
-                    <button type="button" class="skill-name" data-action="rollSkill" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Roll.RollSkill'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
-                      <span>{{skill.name}}</span>
-                    </button>
-                    <span class="skill-level" aria-label="{{localize 'YAUS.Skill.Level'}}">{{skill.level}}</span>
-                    <span class="skill-type {{#if skill.professional}}professional{{/if}}">{{#if skill.professional}}{{skill.professionalLabel}}{{else}}{{skill.ordinaryLabel}}{{/if}}</span>
+                    <div class="skill-title-row">
+                      <button type="button" class="skill-name" data-action="rollSkill" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Roll.RollSkill'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                        <span>{{skill.name}}</span>
+                      </button>
+                      {{#if skill.isDefault}}
+                        <i class="fa-solid fa-lock skill-default-lock" title="{{localize 'YAUS.Skill.DefaultLocked'}}"></i>
+                      {{/if}}
+                      {{#if skill.professional}}
+                        <span class="skill-type professional">{{localize "YAUS.Skill.ProfessionalShort"}}</span>
+                      {{/if}}
+                    </div>
                     <div class="skill-controls">
-                      <button type="button" class="level-button" data-action="decreaseSkill" data-skill-id="{{skill.id}}" title="{{skill.decreaseHint}}" {{#unless skill.canDecrease}}disabled{{/unless}}>
+                      {{#unless skill.isDefault}}
+                        <button type="button" class="icon-button" data-action="editSkill" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                          <i class="fa-solid fa-pen"></i>
+                        </button>
+                      {{/unless}}
+                      <button type="button" class="level-button decrease-button" data-action="decreaseSkill" data-skill-id="{{skill.id}}" title="{{skill.decreaseHint}}" {{#unless skill.canDecrease}}disabled{{/unless}}>
                         <i class="fa-solid fa-minus"></i>
                       </button>
-                      <button type="button" class="level-button" data-action="increaseSkill" data-skill-id="{{skill.id}}" title="{{skill.increaseHint}}" {{#unless skill.canIncrease}}disabled{{/unless}}>
+                      <button type="button" class="level-button increase-button" data-action="increaseSkill" data-skill-id="{{skill.id}}" title="{{skill.increaseHint}}" {{#unless skill.canIncrease}}disabled{{/unless}}>
                         <i class="fa-solid fa-plus"></i>
                       </button>
-                      <button type="button" class="icon-button" data-action="editSkill" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
-                        <i class="fa-solid fa-pen"></i>
+                      <button type="button" class="icon-button" data-action="showSkillDescription" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Skill.Description'}}">
+                        <i class="fa-solid fa-book-open"></i>
                       </button>
-                      <button type="button" class="icon-button danger" data-action="deleteSkill" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Common.Delete'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
-                        <i class="fa-solid fa-trash"></i>
-                      </button>
+                      {{#unless skill.isDefault}}
+                        <button type="button" class="icon-button danger" data-action="deleteSkill" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Common.Delete'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                          <i class="fa-solid fa-trash"></i>
+                        </button>
+                      {{/unless}}
                     </div>
                   </div>
-                  <div class="skill-meta">
-                    <span>{{skill.investedText}}</span>
-                    {{#if skill.description}}<button type="button" class="text-button" data-action="editSkill" data-skill-id="{{skill.id}}"><i class="fa-solid fa-book-open"></i> {{localize "YAUS.Skill.Description"}}</button>{{/if}}
-                  </div>
-                  {{#if skill.description}}<div class="skill-description">{{skill.description}}</div>{{/if}}
+                  <div class="skill-level" aria-label="{{localize 'YAUS.Skill.Level'}}">{{skill.level}}</div>
                 </article>
               {{/each}}
             </div>
@@ -221,35 +341,158 @@
     </div>
 
     <div class="tab {{tabs.inventory.cssClass}}" data-group="primary" data-tab="inventory">
-      <section class="panel">
+      <section class="panel inventory-panel">
         <div class="panel-heading">
           <div>
-            <h3>{{localize "YAUS.Equipment.Title"}}</h3>
-            <span class="subtle">{{localize "YAUS.Equipment.Hint"}}</span>
+            <h3>{{localize "YAUS.Inventory.Title"}}</h3>
+            <span class="subtle">{{localize "YAUS.Inventory.Hint"}}</span>
           </div>
-          <button type="button" class="primary-button" data-action="addEquipment" {{#unless isEditable}}disabled{{/unless}}>
-            <i class="fa-solid fa-plus"></i> {{localize "YAUS.Equipment.Add"}}
+          <button type="button" class="primary-button" data-action="addItem" {{#unless isEditable}}disabled{{/unless}}>
+            <i class="fa-solid fa-plus"></i> {{localize "YAUS.Inventory.Add"}}
           </button>
         </div>
-        {{#if hasEquipment}}
-          <div class="content-list">
-            {{#each equipment as |entry|}}
-              <article class="content-row">
-                <div class="content-main">
-                  <i class="fa-solid fa-suitcase"></i>
-                  <strong>{{entry.name}}</strong>
-                  <div class="content-actions">
-                    <button type="button" class="icon-button" data-action="editEquipment" data-equipment-id="{{entry.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}><i class="fa-solid fa-pen"></i></button>
-                    <button type="button" class="icon-button danger" data-action="deleteEquipment" data-equipment-id="{{entry.id}}" title="{{localize 'YAUS.Common.Delete'}}" {{#unless @root.isEditable}}disabled{{/unless}}><i class="fa-solid fa-trash"></i></button>
-                  </div>
-                </div>
-                {{#if entry.description}}<div class="content-description">{{entry.description}}</div>{{/if}}
-              </article>
-            {{/each}}
+        {{#if hasItems}}
+          <div class="inventory-table-wrap">
+            <table class="inventory-table">
+              <thead>
+                <tr>
+                  <th>{{localize "YAUS.Inventory.Item"}}</th>
+                  <th class="inventory-type-col" title="{{localize 'YAUS.Inventory.Type'}}">{{localize "YAUS.Inventory.TypeShort"}}</th>
+                  <th class="inventory-qty-col" title="{{localize 'YAUS.Inventory.Quantity'}}">{{localize "YAUS.Inventory.QuantityShort"}}</th>
+                  <th>{{localize "YAUS.Inventory.Description"}}</th>
+                  <th class="inventory-equip-col" title="{{localize 'YAUS.Inventory.Equip'}}">{{localize "YAUS.Inventory.Equip"}}</th>
+                  <th class="inventory-actions-col"><i class="fa-solid fa-pen"></i></th>
+                </tr>
+              </thead>
+              <tbody>
+                {{#each items as |item|}}
+                  <tr class="inventory-row {{#if item.equipped}}equipped{{/if}}">
+                    <td class="inventory-name-cell">
+                      <button type="button" class="inventory-name-button" data-action="viewItem" data-item-id="{{item.id}}" title="{{localize 'YAUS.Inventory.View'}}">
+                        {{item.name}}
+                      </button>
+                    </td>
+                    <td class="inventory-type-cell">
+                      <i class="{{item.typeIcon}}" title="{{item.typeLabel}}"></i>
+                    </td>
+                    <td class="inventory-qty-cell">{{item.quantity}}</td>
+                    <td class="inventory-description-cell">
+                      <button type="button" class="inventory-description-button" data-action="viewItem" data-item-id="{{item.id}}" title="{{localize 'YAUS.Inventory.View'}}">
+                        {{#if item.description}}{{item.description}}{{else}}—{{/if}}
+                      </button>
+                    </td>
+                    <td class="inventory-equip-cell">
+                      <button type="button" class="inventory-equip-button" data-action="toggleItemEquipped" data-item-id="{{item.id}}" title="{{item.equipTitle}}">
+                        {{#if item.equipped}}
+                          <i class="fa-solid fa-xmark"></i>
+                        {{else}}
+                          <i class="fa-regular fa-circle"></i>
+                        {{/if}}
+                      </button>
+                    </td>
+                    <td class="inventory-actions-cell">
+                      {{#if item.attack}}
+                        <button type="button" class="icon-button" data-action="rollWeapon" data-item-id="{{item.id}}" title="{{localize 'YAUS.Equipped.Attack'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                          <i class="fa-solid fa-dice"></i>
+                        </button>
+                      {{/if}}
+                      <button type="button" class="icon-button" data-action="editItem" data-item-id="{{item.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                        <i class="fa-solid fa-pen"></i>
+                      </button>
+                    </td>
+                  </tr>
+                {{/each}}
+              </tbody>
+            </table>
           </div>
         {{else}}
-          <p class="empty-state">{{localize "YAUS.Equipment.Empty"}}</p>
+          <p class="empty-state">{{localize "YAUS.Inventory.Empty"}}</p>
         {{/if}}
+      </section>
+    </div>
+
+    <div class="tab {{tabs.resources.cssClass}}" data-group="primary" data-tab="resources">
+      <section class="panel resources-panel">
+        <div class="panel-heading">
+          <div>
+            <h3>{{localize "YAUS.Resources.Title"}}</h3>
+            <span class="subtle">{{localize "YAUS.Resources.Hint"}}</span>
+          </div>
+          <button type="button" class="primary-button" data-action="addResource" {{#unless isEditable}}disabled{{/unless}}>
+            <i class="fa-solid fa-plus"></i> {{localize "YAUS.Resources.Add"}}
+          </button>
+        </div>
+        {{#if hasResources}}
+          {{#if naturalResources.length}}
+            <h4 class="resource-group-title">{{localize "YAUS.ResourceType.natural"}}</h4>
+            <div class="resource-list">
+              {{#each naturalResources as |resource|}}
+                <article class="content-row resource-row">
+                  <div class="resource-main">
+                    <strong>{{resource.name}}</strong>
+                    <span class="resource-type-badge {{resource.type}}">{{resource.typeLabel}}</span>
+                  </div>
+                  <label class="resource-value-field">
+                    <span>{{localize "YAUS.Resource.Value"}}</span>
+                    <input type="number" name="system.customResources.{{resource.index}}.value" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} />
+                  </label>
+                  <label class="resource-value-field">
+                    <span>{{localize "YAUS.Resource.Max"}}</span>
+                    <input type="number" name="system.customResources.{{resource.index}}.max" value="{{#if resource.hasMax}}{{resource.max}}{{/if}}" min="0" step="1" placeholder="—" {{#unless @root.isEditable}}disabled{{/unless}} />
+                  </label>
+                  <div class="content-actions">
+                    <button type="button" class="icon-button" data-action="editResource" data-resource-id="{{resource.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                      <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button type="button" class="icon-button danger" data-action="deleteResource" data-resource-id="{{resource.id}}" title="{{localize 'YAUS.Common.Delete'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                      <i class="fa-solid fa-trash"></i>
+                    </button>
+                  </div>
+                </article>
+              {{/each}}
+            </div>
+          {{/if}}
+          {{#if ordinaryResources.length}}
+            <h4 class="resource-group-title">{{localize "YAUS.ResourceType.ordinary"}}</h4>
+            <div class="resource-list">
+              {{#each ordinaryResources as |resource|}}
+                <article class="content-row resource-row">
+                  <div class="resource-main">
+                    <strong>{{resource.name}}</strong>
+                    <span class="resource-type-badge {{resource.type}}">{{resource.typeLabel}}</span>
+                  </div>
+                  <label class="resource-value-field">
+                    <span>{{localize "YAUS.Resource.Value"}}</span>
+                    <input type="number" name="system.customResources.{{resource.index}}.value" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} />
+                  </label>
+                  <label class="resource-value-field">
+                    <span>{{localize "YAUS.Resource.Max"}}</span>
+                    <input type="number" name="system.customResources.{{resource.index}}.max" value="{{#if resource.hasMax}}{{resource.max}}{{/if}}" min="0" step="1" placeholder="—" {{#unless @root.isEditable}}disabled{{/unless}} />
+                  </label>
+                  <div class="content-actions">
+                    <button type="button" class="icon-button" data-action="editResource" data-resource-id="{{resource.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                      <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button type="button" class="icon-button danger" data-action="deleteResource" data-resource-id="{{resource.id}}" title="{{localize 'YAUS.Common.Delete'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                      <i class="fa-solid fa-trash"></i>
+                    </button>
+                  </div>
+                </article>
+              {{/each}}
+            </div>
+          {{/if}}
+        {{else}}
+          <p class="empty-state">{{localize "YAUS.Resources.Empty"}}</p>
+        {{/if}}
+      </section>
+    </div>
+
+    <div class="tab {{tabs.biography.cssClass}}" data-group="primary" data-tab="biography">
+      <section class="panel biography-panel">
+        <div class="panel-heading">
+          <h3>{{localize "YAUS.Biography.Title"}}</h3>
+        </div>
+        <textarea name="system.biography" rows="18" {{#unless isEditable}}disabled{{/unless}} placeholder="{{localize 'YAUS.Biography.Placeholder'}}">{{system.biography}}</textarea>
       </section>
     </div>
 
@@ -325,19 +568,54 @@
             <span>{{localize "YAUS.Theme.BackgroundColor"}}</span>
             <input type="color" data-theme-field="backgroundColor" value="{{theme.backgroundColor}}" {{#unless isEditable}}disabled{{/unless}} />
           </label>
+          <label class="theme-field">
+            <span>{{localize "YAUS.Theme.BorderColor"}}</span>
+            <input type="color" data-theme-field="borderColor" value="{{theme.borderColor}}" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="theme-field">
+            <span>{{localize "YAUS.Theme.BorderWidth"}}</span>
+            <input type="number" data-theme-field="borderWidth" value="{{theme.borderWidth}}" min="0" max="{{maxBorderWidth}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="theme-field">
+            <span>{{localize "YAUS.Theme.BorderOpacity"}}</span>
+            <input type="number" data-theme-field="borderOpacity" value="{{theme.borderOpacity}}" min="0" max="100" step="1" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="checkbox-field theme-checkbox-field">
+            <input type="checkbox" data-theme-field="panelBorders" {{#if theme.panelBorders}}checked{{/if}} {{#unless isEditable}}disabled{{/unless}} />
+            <span>{{localize "YAUS.Theme.PanelBorders"}}</span>
+          </label>
+          <label class="theme-field">
+            <span>{{localize "YAUS.Theme.InventoryBackground"}}</span>
+            <input type="color" data-theme-field="inventoryBackground" value="{{theme.inventoryBackground}}" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="theme-field">
+            <span>{{localize "YAUS.Theme.InventoryHeaderBackground"}}</span>
+            <input type="color" data-theme-field="inventoryHeaderBackground" value="{{theme.inventoryHeaderBackground}}" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="theme-field">
+            <span>{{localize "YAUS.Theme.InventoryBorderColor"}}</span>
+            <input type="color" data-theme-field="inventoryBorderColor" value="{{theme.inventoryBorderColor}}" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="theme-field">
+            <span>{{localize "YAUS.Theme.PositiveColor"}}</span>
+            <input type="color" data-theme-field="positiveColor" value="{{theme.positiveColor}}" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="theme-field">
+            <span>{{localize "YAUS.Theme.NegativeColor"}}</span>
+            <input type="color" data-theme-field="negativeColor" value="{{theme.negativeColor}}" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="theme-field">
+            <span>{{localize "YAUS.Theme.StressColor"}}</span>
+            <input type="color" data-theme-field="stressColor" value="{{theme.stressColor}}" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
         </div>
+        <p class="hint-line">{{localize "YAUS.Theme.BorderHint"}}</p>
         <div class="theme-actions">
           <button type="button" class="primary-button" data-action="applyTheme" {{#unless isEditable}}disabled{{/unless}}>{{localize "YAUS.Theme.Apply"}}</button>
           <button type="button" class="secondary-button" data-action="resetTheme" {{#unless isEditable}}disabled{{/unless}}>{{localize "YAUS.Theme.Reset"}}</button>
         </div>
       </section>
 
-      <section class="panel biography-panel">
-        <div class="panel-heading">
-          <h3>{{localize "YAUS.Biography.Title"}}</h3>
-        </div>
-        <textarea name="system.biography" rows="10" {{#unless isEditable}}disabled{{/unless}} placeholder="{{localize 'YAUS.Biography.Placeholder'}}">{{system.biography}}</textarea>
-      </section>
     </div>
   </section>
 </div>

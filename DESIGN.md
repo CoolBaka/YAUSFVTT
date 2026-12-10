@@ -250,7 +250,9 @@ Do not store parameter values as hard-coded named properties such as
     name: "Free-form skill",
     level: 0,
     professional: false,
-    description: ""
+    default: false,                       // default skills cannot be renamed or removed
+    description: "",
+    effects: [{ category: "stat", target: "stat.healthMax", value: 1 }]
   }],
 
   resources: {
@@ -274,20 +276,46 @@ Do not store parameter values as hard-coded named properties such as
     id: "generated-id",
     name: "",
     kind: "positive",                     // "positive" | "negative" | "temporary"
-    description: ""
+    description: "",
+    effects: [{ category: "parameter", target: "parameter.str", value: 1 }]
   }],
 
   equipment: [{
     id: "generated-id",
     name: "",
-    description: ""
+    description: "",
+    type: "misc",                         // "weapon" | "armor" | "clothing" | "misc"
+    quantity: 1,
+    img: "",
+    equipped: false,
+    defense: 0,
+    weaponType: "meleeAgi",               // "meleeAgi" | "meleeStr" | "rangedAgi" | "rangedStr" | "special"
+    attackBonus: 0,
+    damage: "",                            // optional Roll formula, e.g. "1d4+1"
+    specialParameter: "",
+    specialSkill: "",
+    effects: []
+  }],
+
+  attacks: [{                               // Equipment-free special attacks
+    id: "generated-id",
+    name: "",
+    description: "",
+    attackBonus: 0,
+    damage: "",                            // optional Roll formula, e.g. "1d4+1"
+    specialParameter: "",
+    specialSkill: ""
   }],
 
   theme: {
     customized: false,
     font: "default",
     textColor: "#191813",
-    backgroundColor: "#f5efe0"
+    backgroundColor: "#f5efe0",
+    borderColor: "#8b3434",
+    borderWidth: 1,
+    borderOpacity: 100,
+    panelBorders: true
   },
 
   biography: ""
@@ -387,9 +415,9 @@ from UI and call a single `actor.update()`.
 
 - **THEME-001:** Global defaults live in `defaultTheme` and apply to all actors whose `theme.customized` is false.
 - **THEME-002:** Changing global defaults immediately changes effective appearance for uncustomized actors, including existing actors, and MUST NOT affect customized actors.
-- **THEME-003:** An actor owner or GM can set a font from a safe predefined list, text color, and background color for that actor. Saving any override sets `theme.customized = true`.
+- **THEME-003:** An actor owner or GM can set a font from a safe predefined list, text color, background color, skill/feature border color, and border width for that actor. Saving any override sets `theme.customized = true`.
 - **THEME-004:** `Reset to global theme` sets `customized = false` and restores effective defaults without destroying other actor data.
-- **THEME-005:** Validate colors as hex colors and fonts against the allowlist. Never inject arbitrary CSS, font URLs, or user HTML.
+- **THEME-005:** Validate colors as hex colors, border width as a bounded integer, and fonts against the allowlist. Never inject arbitrary CSS, font URLs, or user HTML.
 - **THEME-006:** Scope CSS variables to the actor sheet so each actor can render an independent theme.
 
 ## 10. Chat card and localization
@@ -646,3 +674,154 @@ Implement milestones in this order. Do not skip ahead to excluded features.
 
 No design questions remain open for the initial phase. Implement against the
 requirement IDs above and add tests before wiring UI where practical.
+
+## 16. Post-initial extension: resources, attack costs, and role colors
+
+This section records the approved extension implemented after the initial
+dashboard phase. It does not change the existing advancement, roll, or settings
+contracts except where stated.
+
+### 16.1 Actor resources
+
+- **RESOURCE-001:** Actors store free-form resources in
+  `system.customResources`:
+  ```js
+  [{
+    id: "generated-id",
+    name: "Mana",
+    type: "natural",      // "natural" | "ordinary"
+    value: 3,
+    max: 10               // null or omitted = no maximum
+  }]
+  ```
+- **RESOURCE-002:** `natural` resources are always displayed before `ordinary`
+  resources. Natural resources are shown in the sheet header below Health and
+  Stress; only the first two natural resources appear there. The Resources tab
+  lists both groups, with Natural first.
+- **RESOURCE-003:** Current value and optional maximum are editable integers.
+  Empty maximum means no maximum.
+- **RESOURCE-004:** Deleting a resource removes references to it from custom
+  attacks and equipment attacks in the same actor update.
+
+### 16.2 Attack resource costs and roll resource use
+
+- **RESOURCE-005:** Custom attacks and equipment attacks store
+  `resourceId` and `resourceCost`. The attack editor offers a resource dropdown
+  and a numeric amount.
+- **RESOURCE-006:** The roll dialog offers an optional resource-use checkbox.
+  It is off by default for ordinary rolls and preselected for attacks that have
+  a configured resource. Resource details are hidden until the checkbox is on.
+- **RESOURCE-007:** A roll with resource use validates that the resource exists
+  and has enough value, then deducts the amount in one actor update. Chat cards
+  and flags record the resource name, spent amount, and remaining value.
+
+### 16.3 Feature presentation
+
+- **FEATURE-001:** Main-tab feature cards display the feature name followed by
+  its type icon (`+`, `−`, or clock). The description is clamped to three lines.
+- **FEATURE-002:** Clicking a feature card opens the full description in a
+  dialog. Edit and delete controls remain separate actions.
+
+### 16.4 Role colors
+
+- **THEME-007:** Global appearance and per-actor appearance include
+  `positiveColor`, `negativeColor`, and `stressColor`.
+- **THEME-008:** Positive color applies to Health, positive features, parameter
+  increase controls, and skill increase controls. Negative color applies to
+  negative features, parameter decrease controls, and skill decrease controls.
+  Stress uses the stress color, which defaults to blue.
+- **THEME-009:** Existing theme validation rules apply: colors are hex values,
+  and actor customization continues to override global defaults until reset.
+
+## 17. Battlefield system
+
+- **BATTLE-001:** A **Battle** scene-control button with a sword icon is added
+  at the bottom of the left scene-control menu. It does not toggle the battlefield
+  itself; its tool palette contains **Open / Close Battlefield** and
+  **Show Battlefield to All Players**. The control and toggle tool use a dark
+  yellow background while the battlefield is active. The battlefield is
+  GM-managed; other users see it read-only.
+- **BATTLE-002:** Battlefield state is stored in the current scene's
+  `flags.yaus.battlefield`:
+  ```js
+  {
+    active: true,
+    initialized: true,
+    showAllNonce: 0,
+    combatId: "combat-id",
+    position: { left: 120, top: 90 },
+    slots: {
+      notInBattle: ["token-id"],
+      cqb: ["token-id"],
+      close: [],
+      normal: [],
+      far: []
+    }
+  }
+  ```
+- **BATTLE-003:** The overlay is a semi-transparent, draggable HTML panel over
+  the map. It contains **Not in Battle** (8 slots per row) and the **Distance**
+  fields **CQB**, **Close**, **Normal**, and **Far** (2 slots per row). A new row
+  is added whenever the current row is full.
+- **BATTLE-004:** The GM adds tokens by selecting canvas tokens and clicking an
+  empty slot, by dragging canvas tokens onto a slot, by dragging actor entries
+  from the Actors sidebar, or by dragging between overlay slots. Dragging an
+  actor creates or reuses a token on the scene. Removing a token or moving it to
+  Not in Battle removes it from the battle.
+- **BATTLE-004a:** Clicking a token in the battlefield toggles its Foundry target
+  state, matching the normal Select Targets behavior. Shift-click keeps other
+  targets. The chip shows a targeted highlight.
+- **BATTLE-004b:** Each GM-visible token chip has small left/right arrow buttons
+  for moving it to the adjacent battlefield field, plus an HP bar and a shield
+  Defense value between the arrows.
+- **BATTLE-004c:** The first time a battlefield is created, all non-hidden
+  tokens on the current scene are placed in Not in Battle. Reopening an
+  initialized battlefield preserves the existing slots.
+- **BATTLE-005:** Starting the battlefield creates or reactivates a Foundry
+  Combat for the scene. Tokens in distance fields become Combatants and receive
+  their derived Initiative once, when first added to battle.
+- **BATTLE-006:** Combatant sorting uses Initiative first, then effective AGI
+  (higher first), then player characters before NPCs. A GM can edit initiative
+  values in the normal combat tracker; existing combatants are not automatically
+  updated when actor statistics change.
+- **BATTLE-007:** Weapon items store `rangeEnabled` (used by special weapons),
+  `rangeModifiers` per distance band, and `rangeDisabled` per distance band.
+  Ranged weapons always use their range table; special weapons opt in with the
+  checkbox; melee weapons do not use range tables.
+- **BATTLE-008:** Attack roll dialogs show a distance selector outside battle.
+  Inside battle, when the attacker and all selected targets have battlefield
+  slots in distance fields, the distance is derived from the slot gap: same
+  field = CQB, one field apart = Close, two = Normal, three or more = Far.
+  The selector becomes read-only and shows the derived distance.
+- **BATTLE-009:** The selected distance's modifier is added to the attack total
+  and recorded in chat and message flags. A distance marked disabled by the
+  weapon cannot be attacked; the roll dialog blocks it and the service
+  revalidates it.
+- **BATTLE-010:** The overlay close button hides the battlefield only for the
+  current user. The GM's **Show Battlefield to All Players** action activates the
+  battlefield, increments `showAllNonce`, and clears all clients' local hidden
+  state so every user sees it again.
+- **BATTLE-011:** The Add Item and Add Custom Attack dialogs are scrollable so
+  their lower fields and footer remain reachable on small screens.
+- **BATTLE-012:** Token chips show the current HP number over the HP bar. Not in
+  Battle starts with two centered slots and always keeps one empty slot; slots
+  grow one at a time up to eight in the top row, then continue on the next row.
+
+## 18. Sheet, roll, and feature refinements
+
+- **SHEET-001:** The token artwork panel has a top-right cogwheel button which
+  opens Foundry's standard Prototype Token configuration sheet. The button is
+  only shown to users who can edit the actor and only for world actors.
+- **ROLL-019:** Melee attacks made from the battlefield against a target in a
+  different field show a red warning in the roll dialog and chat card:
+  **Not in CQB with target!** The attack is not blocked.
+- **ROLL-020:** Chat cards for rolls with targets show a target summary with a
+  small token image and the target's display name.
+- **ROLL-021:** Non-attack roll dialogs default to **No Difficulty**. Difficulty
+  remains selectable through the normal buttons and custom field.
+- **FEATURE-003:** Feature cards place small edit/delete buttons to the left of
+  the far-right type icon. Feature descriptions remain clamped to three lines.
+- **FEATURE-004:** Temporary features store optional `addedOn` and `removedOn`
+  text fields. `removedOn` is displayed at the bottom-right of the feature card.
+- **EQUIP-001:** Equipped item and attack rows use compact name-button line
+  height so their vertical spacing matches the compact Fists row.

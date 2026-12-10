@@ -1,0 +1,71 @@
+<div class="item-viewer yaus-dialog-body">
+  <header class="item-viewer-header">
+    <div class="item-viewer-heading">
+      <h2>{{item.name}}</h2>
+      <span class="item-viewer-type"><i class="{{typeIcon}}"></i> {{typeLabel}}</span>
+    </div>
+    <div class="item-viewer-header-actions">
+      <span class="item-viewer-quantity">×{{item.quantity}}</span>
+      <button type="button" class="icon-button" data-item-edit title="{{labels.edit}}">
+        <i class="fa-solid fa-pen"></i>
+      </button>
+      <button type="button" class="icon-button danger" data-item-delete title="{{labels.delete}}">
+        <i class="fa-solid fa-trash"></i>
+      </button>
+    </div>
+  </header>
+
+  <div class="item-viewer-body">
+    <div class="item-viewer-image">
+      {{#if item.img}}
+        <img src="{{item.img}}" alt="{{item.name}}" />
+      {{else}}
+        <i class="{{typeIcon}}"></i>
+      {{/if}}
+    </div>
+    <div class="item-viewer-details">
+      {{#if effects.length}}
+        <section>
+          <h3>{{labels.effects}}</h3>
+          <ul class="item-effects-list">
+            {{#each effects as |effect|}}
+              <li>{{effect.valueText}} {{effect.label}}</li>
+            {{/each}}
+          </ul>
+        </section>
+      {{/if}}
+
+      {{#if showDefense}}
+        <section>
+          <h3>{{labels.defense}}</h3>
+          <p>{{defenseText}}</p>
+        </section>
+      {{/if}}
+
+      {{#if attack}}
+        <section>
+          <h3>{{labels.attacks}}</h3>
+          <p class="item-attack-summary">{{attack.summary}}</p>
+          {{#if showDamage}}
+            <p class="item-attack-summary"><strong>{{labels.damage}}:</strong> {{damage}}</p>
+          {{/if}}
+          {{#if attack.resourceText}}
+            <p class="item-attack-summary"><strong>{{labels.resource}}:</strong> {{attack.resourceText}}</p>
+          {{/if}}
+          <button type="button" class="primary-button" data-roll-attack>
+            <i class="fa-solid fa-dice"></i> {{labels.attack}}
+          </button>
+        </section>
+      {{/if}}
+
+      {{#unless hasDetails}}
+        <p class="empty-state">{{labels.noDetails}}</p>
+      {{/unless}}
+    </div>
+  </div>
+
+  <section class="item-viewer-description">
+    <h3>{{labels.description}}</h3>
+    <p class="item-full-description">{{item.description}}</p>
+  </section>
+</div>

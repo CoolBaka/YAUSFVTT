@@ -1,0 +1,60 @@
+<div class="yaus-dialog-body yaus-scrollable-dialog">
+  <label class="form-field">
+    <span>{{labels.name}}</span>
+    <input type="text" name="name" value="{{name}}" autofocus />
+  </label>
+
+  <div class="form-row">
+    <label class="form-field">
+      <span>{{labels.parameter}}</span>
+      <select name="specialParameter">
+        {{#each parameterOptions as |option|}}
+          <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+    <label class="form-field">
+      <span>{{labels.skill}}</span>
+      <select name="specialSkill">
+        <option value="">{{labels.noSkill}}</option>
+        {{#each skillOptions as |skill|}}
+          <option value="{{skill.id}}" {{#if skill.selected}}selected{{/if}}>{{skill.name}}</option>
+        {{/each}}
+      </select>
+    </label>
+  </div>
+
+  <div class="form-row">
+    <label class="form-field">
+      <span>{{labels.attackBonus}}</span>
+      <input type="number" name="attackBonus" value="{{attackBonus}}" step="1" />
+    </label>
+    <label class="form-field">
+      <span>{{labels.damage}}</span>
+      <input type="text" name="damage" value="{{damage}}" placeholder="1d4+1" />
+      <small>{{labels.damageHint}}</small>
+    </label>
+  </div>
+
+  <div class="form-row">
+    <label class="form-field">
+      <span>{{labels.resource}}</span>
+      <select name="resourceId">
+        <option value="">{{labels.noResource}}</option>
+        {{#each resourceOptions as |option|}}
+          <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+    <label class="form-field">
+      <span>{{labels.resourceCost}}</span>
+      <input type="number" name="resourceCost" value="{{resourceCost}}" min="0" step="1" />
+      <small>{{labels.resourceCostHint}}</small>
+    </label>
+  </div>
+
+  <label class="form-field">
+    <span>{{labels.description}}</span>
+    <textarea name="description" rows="4">{{description}}</textarea>
+  </label>
+</div>

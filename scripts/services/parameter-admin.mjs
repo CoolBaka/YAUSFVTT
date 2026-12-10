@@ -1,4 +1,10 @@
-import { isValidFont } from "../config.mjs";
+import {
+  DEFAULT_ITEM_TYPE_ICONS,
+  ITEM_TYPES,
+  MAX_BORDER_WIDTH,
+  isValidFont,
+  isValidItemIcon
+} from "../config.mjs";
 import { DEFAULT_THEME } from "../rules/parameters.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
 import {
@@ -13,12 +19,17 @@ import {
   SETTING_KEYS,
   getAdvancementMultiplier,
   getDefaultTheme,
+  getDefaultSkills,
   getDefenseBase,
+  getFistsDamageFormula,
+  getMaxEquippedArmor,
   getDifficultyPresets,
+  getItemTypeIcons,
   getNpcPoolOffsets,
   getParameterDefinitions,
   getStartingParameterPoints,
-  getStartingSkillPoints
+  getStartingSkillPoints,
+  resolveFistsDamageFormula
 } from "../settings.mjs";
 import {
   assertGM,
@@ -41,6 +52,10 @@ function clampInt(value, min, max, code = "invalidNumber") {
     throw new YausRuleError(code);
   }
   return number;
+}
+
+function checked(value) {
+  return value === true || value === "true" || value === "on" || value === 1;
 }
 
 function validateDefinitionList(definitions) {
@@ -175,6 +190,21 @@ export async function saveGeneralSettings(values) {
   const defenseBase = clampInt(values.defenseBase, 0, 99);
   const startingParameterPoints = clampInt(values.startingParameterPoints, 0, 999);
   const startingSkillPoints = clampInt(values.startingSkillPoints, 0, 999);
+  const maxEquippedArmor = clampInt(
+    values.maxEquippedArmor ?? getMaxEquippedArmor(),
+    0,
+    99
+  );
+  const fistsDamageFormula = String(
+    values.fistsDamageFormula ?? getFistsDamageFormula()
+  ).trim() || getFistsDamageFormula();
+  if (
+    fistsDamageFormula.length > 120
+    || (typeof Roll !== "undefined"
+      && !Roll.validate(resolveFistsDamageFormula(fistsDamageFormula, 1, 1)))
+  ) {
+    throw new YausRuleError("invalidFormula");
+  }
   const currentDifficulties = getDifficultyPresets();
   const difficulties = Object.fromEntries(
     Object.entries(currentDifficulties).map(([id, fallback]) => [
@@ -189,17 +219,71 @@ export async function saveGeneralSettings(values) {
   const backgroundColor = color.test(values.backgroundColor)
     ? values.backgroundColor
     : DEFAULT_THEME.backgroundColor;
+  const borderColor = color.test(values.borderColor)
+    ? values.borderColor
+    : DEFAULT_THEME.borderColor;
+  const borderWidth = clampInt(
+    values.borderWidth ?? DEFAULT_THEME.borderWidth,
+    0,
+    MAX_BORDER_WIDTH
+  );
+  const borderOpacity = clampInt(
+    values.borderOpacity ?? DEFAULT_THEME.borderOpacity,
+    0,
+    100
+  );
+  const inventoryBackground = color.test(values.inventoryBackground)
+    ? values.inventoryBackground
+    : DEFAULT_THEME.inventoryBackground;
+  const inventoryHeaderBackground = color.test(values.inventoryHeaderBackground)
+    ? values.inventoryHeaderBackground
+    : DEFAULT_THEME.inventoryHeaderBackground;
+  const inventoryBorderColor = color.test(values.inventoryBorderColor)
+    ? values.inventoryBorderColor
+    : DEFAULT_THEME.inventoryBorderColor;
+  const positiveColor = color.test(values.positiveColor)
+    ? values.positiveColor
+    : DEFAULT_THEME.positiveColor;
+  const negativeColor = color.test(values.negativeColor)
+    ? values.negativeColor
+    : DEFAULT_THEME.negativeColor;
+  const stressColor = color.test(values.stressColor)
+    ? values.stressColor
+    : DEFAULT_THEME.stressColor;
+  const panelBorders = values.panelBorders === undefined
+    ? DEFAULT_THEME.panelBorders
+    : checked(values.panelBorders);
+  const itemIcons = Object.fromEntries(ITEM_TYPES.map(type => {
+    const candidate = values.itemIcons?.[type];
+    return [
+      type,
+      isValidItemIcon(type, candidate) ? candidate : DEFAULT_ITEM_TYPE_ICONS[type]
+    ];
+  }));
 
   await game.settings.set("yaus", SETTING_KEYS.ADVANCEMENT_MULTIPLIER, multiplier);
   await game.settings.set("yaus", SETTING_KEYS.NPC_POOL_OFFSETS, { weak, normal, strong });
   await game.settings.set("yaus", SETTING_KEYS.DEFENSE_BASE, defenseBase);
   await game.settings.set("yaus", SETTING_KEYS.STARTING_PARAMETER_POINTS, startingParameterPoints);
   await game.settings.set("yaus", SETTING_KEYS.STARTING_SKILL_POINTS, startingSkillPoints);
+  await game.settings.set("yaus", SETTING_KEYS.MAX_EQUIPPED_ARMOR, maxEquippedArmor);
+  await game.settings.set("yaus", SETTING_KEYS.FISTS_DAMAGE_FORMULA, fistsDamageFormula);
   await game.settings.set("yaus", SETTING_KEYS.DIFFICULTY_PRESETS, difficulties);
+  await game.settings.set("yaus", SETTING_KEYS.ITEM_TYPE_ICONS, itemIcons);
   await game.settings.set("yaus", SETTING_KEYS.DEFAULT_THEME, {
     font,
     textColor,
-    backgroundColor
+    backgroundColor,
+    borderColor,
+    borderWidth,
+    borderOpacity,
+    panelBorders,
+    inventoryBackground,
+    inventoryHeaderBackground,
+    inventoryBorderColor,
+    positiveColor,
+    negativeColor,
+    stressColor
   });
 }
 
@@ -216,9 +300,23 @@ export function settingsSnapshot() {
     defenseBase: getDefenseBase(),
     startingParameterPoints: getStartingParameterPoints(),
     startingSkillPoints: getStartingSkillPoints(),
+    maxEquippedArmor: getMaxEquippedArmor(),
+    fistsDamageFormula: getFistsDamageFormula(),
     difficulties: getDifficultyPresets(),
     font: theme.font,
     textColor: theme.textColor,
-    backgroundColor: theme.backgroundColor
+    backgroundColor: theme.backgroundColor,
+    borderColor: theme.borderColor,
+    borderWidth: theme.borderWidth,
+    borderOpacity: theme.borderOpacity,
+    panelBorders: theme.panelBorders,
+    inventoryBackground: theme.inventoryBackground,
+    inventoryHeaderBackground: theme.inventoryHeaderBackground,
+    inventoryBorderColor: theme.inventoryBorderColor,
+    positiveColor: theme.positiveColor,
+    negativeColor: theme.negativeColor,
+    stressColor: theme.stressColor,
+    defaultSkills: getDefaultSkills(),
+    itemIcons: getItemTypeIcons()
   };
 }

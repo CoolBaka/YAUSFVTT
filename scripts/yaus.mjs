@@ -6,6 +6,7 @@ import {
 import {
   SETTINGS_MENU_ID,
   registerSettings,
+  getDefaultSkills,
   getDefaultTheme,
   getParameterDefinitions,
   getStartingParameterPoints,
@@ -17,14 +18,23 @@ import {
   parameterMinimum
 } from "./rules/parameters.mjs";
 import { computeDerived } from "./rules/derived.mjs";
+import { collectEffectTotals } from "./rules/effects.mjs";
+import { actorSkillsFromDefaults } from "./rules/default-skills.mjs";
 import { YausActorSheet } from "./sheets/actor-sheet.mjs";
 import { YausSettingsApp } from "./apps/settings-app.mjs";
+import { YausCombat } from "./documents/combat.mjs";
+import { battlefieldOverlay } from "./apps/battlefield-overlay.mjs";
+import { forgetBattlefieldTokens } from "./services/battlefield.mjs";
 
 Hooks.once("init", () => {
   console.log(`${SYSTEM_TITLE} | Initializing YAUS ${game.system.version}`);
 
   CONFIG.Actor.dataModels.character = CharacterDataModel;
   CONFIG.Actor.dataModels.npc = NpcDataModel;
+  CONFIG.Combat.documentClass = YausCombat;
+  CONFIG.Combat.initiative.formula = "@resources.initiative.total";
+  CONFIG.Combat.initiative.decimals = 0;
+  battlefieldOverlay.installCanvasDropHandler();
 
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, YausActorSheet, {
     types: ["character", "npc"],
@@ -48,6 +58,73 @@ Hooks.once("init", () => {
   };
 });
 
+Hooks.on("getSceneControlButtons", controls => {
+  controls.yausBattle = {
+    name: "yausBattle",
+    order: 1000,
+    title: "YAUS.Battle.Title",
+    icon: "fa-solid fa-sword",
+    visible: true,
+    tools: {
+      toggleBattlefield: {
+        name: "toggleBattlefield",
+        order: 1,
+        title: "YAUS.Battle.Toggle",
+        icon: "fa-solid fa-sword",
+        button: true,
+        onChange: () => battlefieldOverlay.toggle()
+      },
+      showAllPlayers: {
+        name: "showAllPlayers",
+        order: 2,
+        title: "YAUS.Battle.ShowAll",
+        icon: "fa-solid fa-users",
+        button: true,
+        onChange: () => battlefieldOverlay.showAllPlayers()
+      }
+    }
+  };
+});
+
+Hooks.on("canvasReady", () => battlefieldOverlay.refresh());
+Hooks.on("canvasTearDown", () => battlefieldOverlay.hide());
+Hooks.on("renderSceneControls", () => battlefieldOverlay.updateControlState());
+Hooks.on("targetToken", () => battlefieldOverlay.refresh());
+
+Hooks.on("updateScene", scene => {
+  if (scene.id !== canvas.scene?.id) return;
+  battlefieldOverlay.refresh();
+});
+
+Hooks.on("createToken", () => battlefieldOverlay.refresh());
+Hooks.on("updateActor", () => battlefieldOverlay.refresh());
+
+Hooks.on("updateToken", (token, changes) => {
+  if (
+    !("name" in changes)
+    && !("texture" in changes)
+    && !("actorId" in changes)
+    && !("hidden" in changes)
+  ) return;
+  battlefieldOverlay.refresh();
+});
+
+Hooks.on("deleteToken", async token => {
+  if (game.user.isGM) {
+    try {
+      await forgetBattlefieldTokens(token.parent, [token.id]);
+    } catch (error) {
+      console.error("YAUS | Failed to clean up battlefield token", error);
+    }
+  }
+  battlefieldOverlay.refresh();
+});
+
+Hooks.on("createCombat", () => battlefieldOverlay.refresh());
+Hooks.on("updateCombat", () => battlefieldOverlay.refresh());
+Hooks.on("deleteCombat", () => battlefieldOverlay.refresh());
+Hooks.on("combatStart", () => battlefieldOverlay.refresh());
+
 Hooks.on("preCreateActor", (actor, data) => {
   if (!["character", "npc"].includes(actor.type)) return;
 
@@ -56,6 +133,24 @@ Hooks.on("preCreateActor", (actor, data) => {
   const parameters = materializeParameterValues(sourceParameters, definitions);
   const isCharacter = actor.type === "character";
   const update = { "system.parameters": parameters };
+  const providedSkills = foundry.utils.getProperty(data, "system.skills") !== undefined;
+  const defaultSkills = isCharacter && !providedSkills && !(actor.system.skills?.length)
+    ? actorSkillsFromDefaults(getDefaultSkills())
+    : [];
+  if (defaultSkills.length) {
+    update["system.skills"] = defaultSkills;
+  }
+  const effectTotals = collectEffectTotals({
+    skills: defaultSkills.length ? defaultSkills : actor.system.skills ?? [],
+    features: actor.system.features ?? [],
+    equipment: actor.system.equipment ?? []
+  });
+  const effectiveParameters = Object.fromEntries(
+    Object.entries(parameters).map(([id, value]) => [
+      id,
+      Math.max(0, value + Number(effectTotals.parameters[id] ?? 0))
+    ])
+  );
 
   if (isCharacter && foundry.utils.getProperty(data, "system.creation.parameterPoints") === undefined) {
     update["system.creation.parameterPoints"] = getStartingParameterPoints();
@@ -65,7 +160,7 @@ Hooks.on("preCreateActor", (actor, data) => {
   if (foundry.utils.getProperty(data, "system.resources.health.value") === undefined) {
     const derived = computeDerived({
       definitions,
-      parameters,
+      parameters: effectiveParameters,
       defenseBase: 9,
       modifiers: {
         health: actor.system?.resources?.health?.modifier ?? 0,
@@ -74,7 +169,10 @@ Hooks.on("preCreateActor", (actor, data) => {
         initiative: actor.system?.resources?.initiative?.modifier ?? 0
       }
     });
-    update["system.resources.health.value"] = derived.healthMax;
+    update["system.resources.health.value"] = Math.max(
+      0,
+      derived.healthMax + Number(effectTotals.stats.healthMax ?? 0)
+    );
   }
 
   actor.updateSource(update);

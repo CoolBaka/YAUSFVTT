@@ -1,20 +1,200 @@
-import { SYSTEM_ID } from "../config.mjs";
+import {
+  ITEM_TYPES,
+  RANGE_BANDS,
+  RESOURCE_TYPES,
+  SYSTEM_ID,
+  WEAPON_TYPES
+} from "../config.mjs";
+import { getParameterDefinitions } from "../settings.mjs";
+import { normalizeEffects } from "../rules/effects.mjs";
+import { effectCategoryOptions, effectTargetOptions } from "../helpers/effects.mjs";
+import { parameterAbbreviation, parameterLabel } from "../helpers/parameters.mjs";
+import { resourceOptions } from "../helpers/resources.mjs";
 
-async function inputDialog({ title, template, context, width = 480 }) {
+async function inputDialog({
+  title,
+  template,
+  context,
+  width = 480,
+  render = null,
+  collect = null
+}) {
   const content = await foundry.applications.handlebars.renderTemplate(
     `systems/${SYSTEM_ID}/templates/dialogs/${template}`,
     context
   );
+  const contentElement = document.createElement("div");
+  contentElement.innerHTML = content;
   return foundry.applications.api.DialogV2.input({
     window: { title },
     position: { width },
-    content,
-    ok: { label: game.i18n.localize("YAUS.Common.Save") }
+    content: contentElement,
+    ok: {
+      label: game.i18n.localize("YAUS.Common.Save"),
+      ...(collect ? {
+        callback: (event, button) => {
+          const data = new FormDataExtended(button.form).object;
+          return collect(button.form, data);
+        }
+      } : {})
+    },
+    ...(render ? { render: (event, dialog) => render(dialog.element) } : {})
   });
 }
 
 function checked(value) {
   return value === true || value === "true" || value === "on" || value === 1;
+}
+
+function rangeFieldName(bandId, prefix) {
+  return `${prefix}${bandId[0].toUpperCase()}${bandId.slice(1)}`;
+}
+
+function rangeBandsContext(item) {
+  return RANGE_BANDS.map(band => ({
+    id: band.id,
+    label: game.i18n.localize(band.labelKey),
+    modifier: Number(item?.rangeModifiers?.[band.id]) || 0,
+    disabled: Boolean(item?.rangeDisabled?.[band.id]),
+    modifierName: rangeFieldName(band.id, "rangeModifier"),
+    disabledName: rangeFieldName(band.id, "rangeDisabled")
+  }));
+}
+
+function effectContext(effects) {
+  return {
+    effects: normalizeEffects(effects),
+    effectCategories: effectCategoryOptions(),
+    effectTargets: effectTargetOptions()
+  };
+}
+
+function effectLabels() {
+  return {
+    mechanicalChanges: game.i18n.localize("YAUS.Effects.MechanicalChanges"),
+    addEffect: game.i18n.localize("YAUS.Effects.Add"),
+    removeEffect: game.i18n.localize("YAUS.Effects.Remove"),
+    effectValue: game.i18n.localize("YAUS.Effects.Value")
+  };
+}
+
+function collectEffects(form) {
+  return [...form.querySelectorAll("[data-effect-row]")].map(row => ({
+    category: row.querySelector("[data-effect-category]")?.value ?? "stat",
+    target: row.querySelector("[data-effect-target]")?.value ?? "",
+    value: Number(row.querySelector("[data-effect-value]")?.value ?? 0)
+  })).filter(effect => effect.target);
+}
+
+function bindEffectRow(row) {
+  const category = row.querySelector("[data-effect-category]");
+  const target = row.querySelector("[data-effect-target]");
+  if (!category || !target) return;
+
+  const filterTargets = () => {
+    let firstValue = "";
+    for (const option of target.options) {
+      const visible = option.dataset.category === category.value;
+      option.hidden = !visible;
+      option.style.display = visible ? "" : "none";
+      option.disabled = !visible;
+      if (visible && !firstValue) firstValue = option.value;
+    }
+    if (!target.value || target.selectedOptions[0]?.disabled) {
+      target.value = firstValue;
+    }
+  };
+
+  category.addEventListener("change", filterTargets);
+  row.querySelector("[data-remove-effect]")?.addEventListener("click", () => row.remove());
+  filterTargets();
+}
+
+function bindEffectsEditor(root) {
+  const list = root.querySelector("[data-effects-list]");
+  const template = root.querySelector("[data-effect-template]");
+  const addButton = root.querySelector("[data-add-effect]");
+  if (!list || !template || !addButton) return;
+
+  list.querySelectorAll("[data-effect-row]").forEach(bindEffectRow);
+  addButton.addEventListener("click", () => {
+    const clone = template.content.firstElementChild.cloneNode(true);
+    list.append(clone);
+    bindEffectRow(clone);
+  });
+}
+
+function bindFeatureEditor(root) {
+  const kind = root.querySelector("[name='kind']");
+  const fields = root.querySelector("[data-temporary-fields]");
+  if (!kind || !fields) return;
+  const update = () => {
+    fields.hidden = kind.value !== "temporary";
+  };
+  kind.addEventListener("change", update);
+  update();
+}
+
+function bindResourceEditor(root) {
+  const resourceSelect = root.querySelector("[name='resourceId']");
+  const costInput = root.querySelector("[name='resourceCost']");
+  if (!resourceSelect || !costInput) return;
+  resourceSelect.addEventListener("change", () => {
+    if (!resourceSelect.value) return;
+    if (Number(costInput.value) > 0) return;
+    costInput.value = "1";
+  });
+}
+
+function bindItemEditor(root) {
+  const typeSelect = root.querySelector("[data-item-type]");
+  const weaponTypeSelect = root.querySelector("[data-weapon-type]");
+  const specialFields = root.querySelector("[data-special-fields]");
+  const rangeSection = root.querySelector("[data-range-section]");
+  const rangeToggleRow = root.querySelector("[data-range-toggle-row]");
+  const rangeFields = root.querySelector("[data-range-fields]");
+  const rangeEnabled = root.querySelector("[data-range-enabled]");
+  if (!typeSelect || !weaponTypeSelect) return;
+
+  const updateSections = () => {
+    const type = typeSelect.value;
+    const weaponType = weaponTypeSelect.value;
+    root.querySelectorAll("[data-item-section]").forEach(section => {
+      const sectionType = section.dataset.itemSection;
+      const visible = sectionType === type
+        || (sectionType === "defense" && (type === "armor" || type === "clothing"));
+      section.hidden = !visible;
+    });
+    if (specialFields) {
+      specialFields.hidden = !(type === "weapon" && weaponType === "special");
+    }
+    const rangeCapable = type === "weapon"
+      && (weaponType === "rangedAgi" || weaponType === "rangedStr" || weaponType === "special");
+    if (rangeSection) rangeSection.hidden = !rangeCapable;
+    if (rangeToggleRow) rangeToggleRow.hidden = !(rangeCapable && weaponType === "special");
+    if (rangeFields) {
+      rangeFields.hidden = !(rangeCapable
+        && (weaponType !== "special" || Boolean(rangeEnabled?.checked)));
+    }
+  };
+
+  typeSelect.addEventListener("change", updateSections);
+  weaponTypeSelect.addEventListener("change", updateSections);
+  rangeEnabled?.addEventListener("change", updateSections);
+  updateSections();
+
+  const imageInput = root.querySelector("[data-item-image]");
+  root.querySelector("[data-pick-image]")?.addEventListener("click", () => {
+    if (!imageInput) return;
+    const picker = new FilePicker.implementation({
+      type: "image",
+      current: imageInput.value,
+      callback: path => {
+        imageInput.value = path;
+      }
+    });
+    picker.browse();
+  });
 }
 
 export async function openParameterDialog(definition = null) {
@@ -50,33 +230,81 @@ export async function openParameterDialog(definition = null) {
   };
 }
 
-export async function openSkillDialog(skill = null, { allowProfessional = true } = {}) {
+export async function openResourceDialog(resource = null) {
+  const selectedType = RESOURCE_TYPES.includes(resource?.type) ? resource.type : "ordinary";
+  const raw = await inputDialog({
+    title: game.i18n.localize(resource ? "YAUS.ResourceDialog.EditTitle" : "YAUS.ResourceDialog.AddTitle"),
+    template: "resource-edit.hbs",
+    context: {
+      isNew: !resource,
+      name: resource?.name ?? "",
+      type: selectedType,
+      value: resource?.value ?? 0,
+      max: resource?.max ?? "",
+      typeOptions: RESOURCE_TYPES.map(type => ({
+        id: type,
+        label: game.i18n.localize(`YAUS.ResourceType.${type}`),
+        selected: type === selectedType
+      })),
+      labels: {
+        name: game.i18n.localize("YAUS.ResourceDialog.Name"),
+        type: game.i18n.localize("YAUS.ResourceDialog.Type"),
+        value: game.i18n.localize("YAUS.ResourceDialog.Value"),
+        max: game.i18n.localize("YAUS.ResourceDialog.Max"),
+        maxHint: game.i18n.localize("YAUS.ResourceDialog.MaxHint")
+      }
+    },
+    width: 460
+  });
+  if (!raw) return null;
+  const maxText = String(raw.max ?? "").trim();
+  return {
+    name: String(raw.name ?? "").trim(),
+    type: String(raw.type ?? "ordinary"),
+    value: Number(raw.value ?? 0),
+    max: maxText === "" ? null : Number(maxText)
+  };
+}
+
+export async function openSkillDialog(skill = null, {
+  allowProfessional = true,
+  defaultDefinition = false
+} = {}) {
   const raw = await inputDialog({
     title: game.i18n.localize(skill ? "YAUS.SkillDialog.EditTitle" : "YAUS.SkillDialog.AddTitle"),
     template: "skill-edit.hbs",
     context: {
       isNew: !skill,
+      showLevel: Boolean(skill) && !defaultDefinition,
       name: skill?.name ?? "",
       level: skill?.level ?? 0,
       professional: Boolean(skill?.professional),
       description: skill?.description ?? "",
       allowProfessional,
+      ...effectContext(skill?.effects),
       labels: {
         name: game.i18n.localize("YAUS.SkillDialog.Name"),
         level: game.i18n.localize("YAUS.SkillDialog.Level"),
         levelHint: game.i18n.localize("YAUS.SkillDialog.LevelHint"),
         professional: game.i18n.localize("YAUS.SkillDialog.Professional"),
         professionalHint: game.i18n.localize("YAUS.SkillDialog.ProfessionalHint"),
-        description: game.i18n.localize("YAUS.SkillDialog.Description")
+        description: game.i18n.localize("YAUS.SkillDialog.Description"),
+        ...effectLabels()
       }
     },
-    width: 520
+    width: 560,
+    render: bindEffectsEditor,
+    collect: (form, data) => ({
+      ...data,
+      effects: collectEffects(form)
+    })
   });
   if (!raw) return null;
   return {
     name: String(raw.name ?? "").trim(),
     professional: allowProfessional && checked(raw.professional),
-    description: String(raw.description ?? "")
+    description: String(raw.description ?? ""),
+    effects: raw.effects ?? []
   };
 }
 
@@ -88,47 +316,222 @@ export async function openFeatureDialog(feature = null) {
       isNew: !feature,
       name: feature?.name ?? "",
       kind: feature?.kind ?? "positive",
+      isTemporary: (feature?.kind ?? "positive") === "temporary",
       description: feature?.description ?? "",
+      addedOn: feature?.addedOn ?? "",
+      removedOn: feature?.removedOn ?? "",
       kinds: [
         { id: "positive", label: game.i18n.localize("YAUS.FeatureKind.positive"), selected: (feature?.kind ?? "positive") === "positive" },
         { id: "negative", label: game.i18n.localize("YAUS.FeatureKind.negative"), selected: feature?.kind === "negative" },
         { id: "temporary", label: game.i18n.localize("YAUS.FeatureKind.temporary"), selected: feature?.kind === "temporary" }
       ],
+      ...effectContext(feature?.effects),
       labels: {
         name: game.i18n.localize("YAUS.FeatureDialog.Name"),
         kind: game.i18n.localize("YAUS.FeatureDialog.Kind"),
-        description: game.i18n.localize("YAUS.FeatureDialog.Description")
+        description: game.i18n.localize("YAUS.FeatureDialog.Description"),
+        addedOn: game.i18n.localize("YAUS.FeatureDialog.AddedOn"),
+        removedOn: game.i18n.localize("YAUS.FeatureDialog.RemovedOn"),
+        ...effectLabels()
       }
     },
-    width: 520
+    width: 560,
+    render: root => {
+      bindEffectsEditor(root);
+      bindFeatureEditor(root);
+    },
+    collect: (form, data) => ({
+      ...data,
+      effects: collectEffects(form)
+    })
   });
   if (!raw) return null;
   return {
     name: String(raw.name ?? "").trim(),
     kind: String(raw.kind ?? "positive"),
-    description: String(raw.description ?? "")
+    description: String(raw.description ?? ""),
+    addedOn: String(raw.addedOn ?? ""),
+    removedOn: String(raw.removedOn ?? ""),
+    effects: raw.effects ?? []
   };
 }
 
-export async function openEquipmentDialog(entry = null) {
+export async function openItemDialog(item = null, { skills = [], resources = [] } = {}) {
+  const definitions = getParameterDefinitions();
+  const selectedType = item?.type ?? "misc";
+  const selectedWeaponType = item?.weaponType ?? "meleeAgi";
+  const selectedResourceId = String(item?.resourceId ?? "");
   const raw = await inputDialog({
-    title: game.i18n.localize(entry ? "YAUS.EquipmentDialog.EditTitle" : "YAUS.EquipmentDialog.AddTitle"),
-    template: "equipment-edit.hbs",
+    title: game.i18n.localize(item ? "YAUS.ItemDialog.EditTitle" : "YAUS.ItemDialog.AddTitle"),
+    template: "item-edit.hbs",
     context: {
-      isNew: !entry,
-      name: entry?.name ?? "",
-      description: entry?.description ?? "",
+      isNew: !item,
+      name: item?.name ?? "",
+      type: selectedType,
+      quantity: item?.quantity ?? 1,
+      description: item?.description ?? "",
+      img: item?.img ?? "",
+      defense: item?.defense ?? 0,
+      weaponType: selectedWeaponType,
+      attackBonus: item?.attackBonus ?? 0,
+      damage: item?.damage ?? "",
+      specialParameter: item?.specialParameter ?? "",
+      specialSkill: item?.specialSkill ?? "",
+      resourceId: selectedResourceId,
+      resourceCost: item?.resourceCost ?? 0,
+      resourceOptions: resourceOptions(resources).map(option => ({
+        ...option,
+        selected: option.id === selectedResourceId
+      })),
+      rangeEnabled: Boolean(item?.rangeEnabled),
+      rangeBands: rangeBandsContext(item),
+      typeOptions: ITEM_TYPES.map(type => ({
+        id: type,
+        label: game.i18n.localize(`YAUS.ItemType.${type}`),
+        selected: type === selectedType
+      })),
+      weaponTypeOptions: WEAPON_TYPES.map(type => ({
+        id: type,
+        label: game.i18n.localize(`YAUS.WeaponType.${type}`),
+        selected: type === selectedWeaponType
+      })),
+      parameterOptions: definitions.map(definition => ({
+        id: definition.id,
+        label: `${parameterLabel(definition)} (${parameterAbbreviation(definition)})`,
+        selected: definition.id === item?.specialParameter
+      })),
+      skillOptions: skills.map(skill => ({
+        id: skill.id,
+        name: skill.name,
+        selected: skill.id === item?.specialSkill
+      })),
+      ...effectContext(item?.effects),
       labels: {
-        name: game.i18n.localize("YAUS.EquipmentDialog.Name"),
-        description: game.i18n.localize("YAUS.EquipmentDialog.Description")
+        name: game.i18n.localize("YAUS.ItemDialog.Name"),
+        type: game.i18n.localize("YAUS.ItemDialog.Type"),
+        quantity: game.i18n.localize("YAUS.ItemDialog.Quantity"),
+        description: game.i18n.localize("YAUS.ItemDialog.Description"),
+        image: game.i18n.localize("YAUS.ItemDialog.Image"),
+        chooseImage: game.i18n.localize("YAUS.ItemDialog.ChooseImage"),
+        defense: game.i18n.localize("YAUS.ItemDialog.Defense"),
+        defenseHint: game.i18n.localize("YAUS.ItemDialog.DefenseHint"),
+        weaponType: game.i18n.localize("YAUS.ItemDialog.WeaponType"),
+        attackBonus: game.i18n.localize("YAUS.ItemDialog.AttackBonus"),
+        attackBonusHint: game.i18n.localize("YAUS.ItemDialog.AttackBonusHint"),
+        damage: game.i18n.localize("YAUS.ItemDialog.Damage"),
+        damageHint: game.i18n.localize("YAUS.ItemDialog.DamageHint"),
+        specialParameter: game.i18n.localize("YAUS.ItemDialog.SpecialParameter"),
+        specialSkill: game.i18n.localize("YAUS.ItemDialog.SpecialSkill"),
+        noSkill: game.i18n.localize("YAUS.ItemDialog.NoSkill"),
+        resource: game.i18n.localize("YAUS.ItemDialog.Resource"),
+        resourceCost: game.i18n.localize("YAUS.ItemDialog.ResourceCost"),
+        resourceCostHint: game.i18n.localize("YAUS.ItemDialog.ResourceCostHint"),
+        noResource: game.i18n.localize("YAUS.ItemDialog.NoResource"),
+        rangeModifiers: game.i18n.localize("YAUS.ItemDialog.RangeModifiers"),
+        rangeModifiersHint: game.i18n.localize("YAUS.ItemDialog.RangeModifiersHint"),
+        useRange: game.i18n.localize("YAUS.ItemDialog.UseRange"),
+        disableRange: game.i18n.localize("YAUS.ItemDialog.DisableRange"),
+        rangeModifier: game.i18n.localize("YAUS.ItemDialog.RangeModifier"),
+        ...effectLabels()
       }
     },
-    width: 520
+    width: 640,
+    render: root => {
+      bindEffectsEditor(root);
+      bindItemEditor(root);
+      bindResourceEditor(root);
+    },
+    collect: (form, data) => ({
+      ...data,
+      effects: collectEffects(form)
+    })
   });
   if (!raw) return null;
   return {
     name: String(raw.name ?? "").trim(),
-    description: String(raw.description ?? "")
+    type: String(raw.type ?? "misc"),
+    quantity: Number(raw.quantity ?? 1),
+    description: String(raw.description ?? ""),
+    img: String(raw.img ?? ""),
+    defense: Number(raw.defense ?? 0),
+    weaponType: String(raw.weaponType ?? "meleeAgi"),
+    attackBonus: Number(raw.attackBonus ?? 0),
+    damage: String(raw.damage ?? "").trim(),
+    specialParameter: String(raw.specialParameter ?? ""),
+    specialSkill: String(raw.specialSkill ?? ""),
+    resourceId: String(raw.resourceId ?? ""),
+    resourceCost: Number(raw.resourceCost ?? 0),
+    rangeEnabled: checked(raw.rangeEnabled),
+    rangeModifiers: Object.fromEntries(RANGE_BANDS.map(band => [
+      band.id,
+      Number(raw[rangeFieldName(band.id, "rangeModifier")] ?? 0)
+    ])),
+    rangeDisabled: Object.fromEntries(RANGE_BANDS.map(band => [
+      band.id,
+      checked(raw[rangeFieldName(band.id, "rangeDisabled")])
+    ])),
+    effects: raw.effects ?? []
+  };
+}
+
+export async function openAttackDialog(attack = null, { skills = [], resources = [] } = {}) {
+  const definitions = getParameterDefinitions();
+  const selectedResourceId = String(attack?.resourceId ?? "");
+  const raw = await inputDialog({
+    title: game.i18n.localize(attack ? "YAUS.AttackDialog.EditTitle" : "YAUS.AttackDialog.AddTitle"),
+    template: "attack-edit.hbs",
+    context: {
+      isNew: !attack,
+      name: attack?.name ?? "",
+      attackBonus: attack?.attackBonus ?? 0,
+      damage: attack?.damage ?? "",
+      description: attack?.description ?? "",
+      specialParameter: attack?.specialParameter ?? "",
+      specialSkill: attack?.specialSkill ?? "",
+      resourceId: selectedResourceId,
+      resourceCost: attack?.resourceCost ?? 0,
+      resourceOptions: resourceOptions(resources).map(option => ({
+        ...option,
+        selected: option.id === selectedResourceId
+      })),
+      parameterOptions: definitions.map(definition => ({
+        id: definition.id,
+        label: `${parameterLabel(definition)} (${parameterAbbreviation(definition)})`,
+        selected: definition.id === attack?.specialParameter
+      })),
+      skillOptions: skills.map(skill => ({
+        id: skill.id,
+        name: skill.name,
+        selected: skill.id === attack?.specialSkill
+      })),
+      labels: {
+        name: game.i18n.localize("YAUS.ItemDialog.Name"),
+        parameter: game.i18n.localize("YAUS.ItemDialog.SpecialParameter"),
+        skill: game.i18n.localize("YAUS.ItemDialog.SpecialSkill"),
+        noSkill: game.i18n.localize("YAUS.ItemDialog.NoSkill"),
+        attackBonus: game.i18n.localize("YAUS.ItemDialog.AttackBonus"),
+        damage: game.i18n.localize("YAUS.ItemDialog.Damage"),
+        damageHint: game.i18n.localize("YAUS.ItemDialog.DamageHint"),
+        description: game.i18n.localize("YAUS.ItemDialog.Description"),
+        resource: game.i18n.localize("YAUS.AttackDialog.Resource"),
+        resourceCost: game.i18n.localize("YAUS.AttackDialog.ResourceCost"),
+        resourceCostHint: game.i18n.localize("YAUS.AttackDialog.ResourceCostHint"),
+        noResource: game.i18n.localize("YAUS.AttackDialog.NoResource")
+      }
+    },
+    width: 560,
+    render: root => bindResourceEditor(root)
+  });
+  if (!raw) return null;
+  return {
+    name: String(raw.name ?? "").trim(),
+    attackBonus: Number(raw.attackBonus ?? 0),
+    damage: String(raw.damage ?? "").trim(),
+    description: String(raw.description ?? ""),
+    specialParameter: String(raw.specialParameter ?? ""),
+    specialSkill: String(raw.specialSkill ?? ""),
+    resourceId: String(raw.resourceId ?? ""),
+    resourceCost: Number(raw.resourceCost ?? 0)
   };
 }
 

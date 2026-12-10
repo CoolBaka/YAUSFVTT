@@ -1,0 +1,130 @@
+import { SYSTEM_ID } from "../config.mjs";
+import { getParameterDefinitions } from "../settings.mjs";
+import { effectRows } from "../helpers/effects.mjs";
+import { itemTypeIcon, itemTypeLabel, weaponAttackData } from "../helpers/items.mjs";
+import {
+  deleteItem,
+  updateItem
+} from "../services/actor-content.mjs";
+import { notifyError } from "../services/actor-state.mjs";
+import { confirmDelete, openItemDialog } from "./form-dialogs.mjs";
+import { YausRollDialog } from "./roll-dialog.mjs";
+
+function signed(value) {
+  const number = Number(value) || 0;
+  if (number > 0) return `+${number}`;
+  if (number < 0) return `−${Math.abs(number)}`;
+  return "0";
+}
+
+export async function openItemViewer(actor, itemId) {
+  const item = (actor.system.equipment ?? []).find(entry => entry.id === itemId);
+  if (!item) return;
+
+  const definitions = getParameterDefinitions();
+  const effects = effectRows(item.effects, definitions);
+  const attack = weaponAttackData(item, actor);
+  const showDefense = item.type === "armor" || item.type === "clothing";
+  const damage = String(item.damage ?? "").trim();
+  const context = {
+    item,
+    typeIcon: itemTypeIcon(item.type),
+    typeLabel: itemTypeLabel(item.type),
+    effects,
+    attack,
+    damage,
+    showDamage: item.type === "weapon" && Boolean(damage),
+    showDefense,
+    defenseText: signed(item.defense),
+    hasDetails: effects.length > 0 || showDefense || Boolean(attack),
+    labels: {
+      edit: game.i18n.localize("YAUS.Common.Edit"),
+      delete: game.i18n.localize("YAUS.Common.Delete"),
+      effects: game.i18n.localize("YAUS.ItemViewer.Effects"),
+      attacks: game.i18n.localize("YAUS.ItemViewer.Attacks"),
+      attack: game.i18n.localize("YAUS.ItemViewer.Attack"),
+      damage: game.i18n.localize("YAUS.ItemViewer.Damage"),
+      defense: game.i18n.localize("YAUS.ItemViewer.Defense"),
+      resource: game.i18n.localize("YAUS.Roll.Resource"),
+      description: game.i18n.localize("YAUS.ItemDialog.Description"),
+      noDetails: game.i18n.localize("YAUS.ItemViewer.NoDetails"),
+      close: game.i18n.localize("YAUS.Common.Close")
+    }
+  };
+
+  const content = await foundry.applications.handlebars.renderTemplate(
+    `systems/${SYSTEM_ID}/templates/apps/item-viewer.hbs`,
+    context
+  );
+  const contentElement = document.createElement("div");
+  contentElement.innerHTML = content;
+
+  return foundry.applications.api.DialogV2.prompt({
+    window: { title: item.name },
+    position: { width: 720 },
+    content: contentElement,
+    ok: { label: context.labels.close },
+    render: (event, dialog) => {
+      const root = dialog.element;
+      root.querySelector("[data-item-edit]")?.addEventListener("click", async () => {
+        try {
+          const current = (actor.system.equipment ?? []).find(entry => entry.id === itemId);
+          if (!current) return;
+          await dialog.close();
+          const data = await openItemDialog(current, {
+            skills: actor.system.skills ?? [],
+            resources: actor.system.customResources ?? []
+          });
+          if (!data) {
+            openItemViewer(actor, itemId);
+            return;
+          }
+          await updateItem(actor, itemId, data);
+          openItemViewer(actor, itemId);
+        } catch (error) {
+          notifyError(error);
+        }
+      });
+
+      root.querySelector("[data-item-delete]")?.addEventListener("click", async () => {
+        try {
+          const current = (actor.system.equipment ?? []).find(entry => entry.id === itemId);
+          if (!current) return;
+          const confirmed = await confirmDelete(
+            game.i18n.localize("YAUS.Item.DeleteTitle"),
+            game.i18n.format("YAUS.Item.DeleteMessage", { name: current.name })
+          );
+          if (!confirmed) return;
+          await deleteItem(actor, itemId);
+          await dialog.close();
+        } catch (error) {
+          notifyError(error);
+        }
+      });
+
+      root.querySelector("[data-roll-attack]")?.addEventListener("click", () => {
+        try {
+          const current = (actor.system.equipment ?? []).find(entry => entry.id === itemId);
+          if (!current) return;
+          const data = weaponAttackData(current, actor);
+          if (!data) return;
+          new YausRollDialog({
+            actor,
+            parameterId: data.parameterId,
+            skillId: data.skillId,
+            modifier: data.modifier,
+            damageFormula: data.damage,
+            resourceId: data.resourceId,
+            resourceCost: data.resourceCost,
+            useResource: Boolean(data.resourceId && data.resourceCost > 0),
+            range: data.range,
+            melee: data.melee,
+            attack: true
+          }).render({ force: true });
+        } catch (error) {
+          notifyError(error);
+        }
+      });
+    }
+  });
+}

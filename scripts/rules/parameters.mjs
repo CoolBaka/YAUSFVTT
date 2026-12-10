@@ -8,7 +8,17 @@ export const BASE_PARAMETER_MAX = 6;
 export const DEFAULT_THEME = Object.freeze({
   font: "default",
   textColor: "#191813",
-  backgroundColor: "#f5efe0"
+  backgroundColor: "#f5efe0",
+  borderColor: "#8b3434",
+  borderWidth: 1,
+  borderOpacity: 100,
+  panelBorders: true,
+  inventoryBackground: "#fffdf7",
+  inventoryHeaderBackground: "#f3ead9",
+  inventoryBorderColor: "#c9bda8",
+  positiveColor: "#2f6a45",
+  negativeColor: "#8f2727",
+  stressColor: "#3f6fae"
 });
 
 /** Default NPC point offsets added to the number of base parameters. */

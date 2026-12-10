@@ -1,19 +1,35 @@
+import {
+  ITEM_TYPES,
+  RANGE_BANDS,
+  RESOURCE_TYPES,
+  WEAPON_TYPES
+} from "../config.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
+import { normalizeEffects } from "../rules/effects.mjs";
 import {
   assertCanEdit,
   ensureSkillName,
-  newId,
-  plainSkills
+  newId
 } from "./actor-state.mjs";
 
-export async function addFeature(actor, { name, kind = "positive", description = "" } = {}) {
+export async function addFeature(actor, {
+  name,
+  kind = "positive",
+  description = "",
+  addedOn = "",
+  removedOn = "",
+  effects = []
+} = {}) {
   assertCanEdit(actor);
   const features = actor.system.toObject().features ?? [];
   features.push({
     id: newId("feature"),
     name: ensureSkillName(name),
     kind: ["positive", "negative", "temporary"].includes(kind) ? kind : "positive",
-    description: String(description ?? "")
+    description: String(description ?? ""),
+    addedOn: String(addedOn ?? ""),
+    removedOn: String(removedOn ?? ""),
+    effects: normalizeEffects(effects)
   });
   await actor.update({ "system.features": features });
 }
@@ -28,7 +44,10 @@ export async function updateFeature(actor, featureId, patch = {}) {
     ...current,
     name: patch.name === undefined ? current.name : ensureSkillName(patch.name),
     kind: ["positive", "negative", "temporary"].includes(patch.kind) ? patch.kind : current.kind,
-    description: patch.description === undefined ? current.description : String(patch.description ?? "")
+    description: patch.description === undefined ? current.description : String(patch.description ?? ""),
+    addedOn: patch.addedOn === undefined ? current.addedOn ?? "" : String(patch.addedOn ?? ""),
+    removedOn: patch.removedOn === undefined ? current.removedOn ?? "" : String(patch.removedOn ?? ""),
+    effects: patch.effects === undefined ? current.effects : normalizeEffects(patch.effects)
   };
   await actor.update({ "system.features": features });
 }
@@ -44,38 +63,193 @@ export async function deleteFeature(actor, featureId) {
   });
 }
 
-export async function addEquipment(actor, { name, description = "" } = {}) {
-  assertCanEdit(actor);
-  const equipment = actor.system.toObject().equipment ?? [];
-  equipment.push({
-    id: newId("equipment"),
-    name: ensureSkillName(name),
-    description: String(description ?? "")
-  });
-  await actor.update({ "system.equipment": equipment });
-}
-
-export async function updateEquipment(actor, equipmentId, patch = {}) {
-  assertCanEdit(actor);
-  const equipment = actor.system.toObject().equipment ?? [];
-  const index = equipment.findIndex(entry => entry.id === equipmentId);
-  if (index < 0) throw new YausRuleError("unknownEquipment");
-  const current = equipment[index];
-  equipment[index] = {
-    ...current,
-    name: patch.name === undefined ? current.name : ensureSkillName(patch.name),
-    description: patch.description === undefined ? current.description : String(patch.description ?? "")
+function normalizeResourceData(data, current = {}) {
+  const pick = key => data[key] === undefined ? current[key] : data[key];
+  const rawMax = pick("max");
+  const max = rawMax === null || rawMax === undefined || String(rawMax).trim() === ""
+    ? null
+    : Number(rawMax);
+  const value = Number(pick("value") ?? 0);
+  if (!Number.isInteger(value) || value < 0) throw new YausRuleError("invalidNumber");
+  if (max !== null && (!Number.isInteger(max) || max < 0)) {
+    throw new YausRuleError("invalidNumber");
+  }
+  const type = RESOURCE_TYPES.includes(pick("type")) ? pick("type") : "ordinary";
+  return {
+    id: current.id ?? newId("resource"),
+    name: ensureSkillName(pick("name")),
+    type,
+    value,
+    max
   };
+}
+
+export async function addResource(actor, data = {}) {
+  assertCanEdit(actor);
+  const resources = actor.system.toObject().customResources ?? [];
+  resources.push(normalizeResourceData(data));
+  await actor.update({ "system.customResources": resources });
+  return resources.at(-1).id;
+}
+
+export async function updateResource(actor, resourceId, patch = {}) {
+  assertCanEdit(actor);
+  const resources = actor.system.toObject().customResources ?? [];
+  const index = resources.findIndex(entry => entry.id === resourceId);
+  if (index < 0) throw new YausRuleError("unknownResource");
+  resources[index] = normalizeResourceData(patch, resources[index]);
+  await actor.update({ "system.customResources": resources });
+}
+
+export async function deleteResource(actor, resourceId) {
+  assertCanEdit(actor);
+  const resources = actor.system.toObject().customResources ?? [];
+  if (!resources.some(entry => entry.id === resourceId)) {
+    throw new YausRuleError("unknownResource");
+  }
+  const unlink = entry => {
+    if (entry.resourceId !== resourceId) return entry;
+    return { ...entry, resourceId: "", resourceCost: 0 };
+  };
+  const attacks = (actor.system.toObject().attacks ?? []).map(unlink);
+  const equipment = (actor.system.toObject().equipment ?? []).map(unlink);
+  await actor.update({
+    "system.customResources": resources.filter(entry => entry.id !== resourceId),
+    "system.attacks": attacks,
+    "system.equipment": equipment
+  });
+}
+
+function integerField(value, fallback, { min = null } = {}) {
+  const number = Number(value ?? fallback ?? 0);
+  if (!Number.isInteger(number) || (min !== null && number < min)) {
+    throw new YausRuleError("invalidItem");
+  }
+  return number;
+}
+
+function normalizeDamageFormula(value) {
+  const formula = String(value ?? "").trim();
+  if (!formula) return "";
+  if (formula.length > 120) throw new YausRuleError("invalidItem");
+  if (typeof Roll !== "undefined" && !Roll.validate(formula)) {
+    throw new YausRuleError("invalidItem");
+  }
+  return formula;
+}
+
+function normalizeItemData(data, current = {}) {
+  const pick = key => data[key] === undefined ? current[key] : data[key];
+  const type = ITEM_TYPES.includes(pick("type")) ? pick("type") : "misc";
+  const weaponType = WEAPON_TYPES.includes(pick("weaponType"))
+    ? pick("weaponType")
+    : "meleeAgi";
+  return {
+    id: current.id ?? newId("item"),
+    name: ensureSkillName(pick("name")),
+    description: String(pick("description") ?? ""),
+    type,
+    quantity: integerField(pick("quantity"), 1, { min: 1 }),
+    img: String(pick("img") ?? ""),
+    equipped: Boolean(current.equipped),
+    defense: integerField(pick("defense"), 0),
+    weaponType,
+    attackBonus: integerField(pick("attackBonus"), 0),
+    damage: normalizeDamageFormula(pick("damage")),
+    specialParameter: String(pick("specialParameter") ?? ""),
+    specialSkill: String(pick("specialSkill") ?? ""),
+    resourceId: String(pick("resourceId") ?? ""),
+    resourceCost: integerField(pick("resourceCost"), 0, { min: 0 }),
+    rangeEnabled: Boolean(pick("rangeEnabled")),
+    rangeModifiers: Object.fromEntries(RANGE_BANDS.map(band => [
+      band.id,
+      integerField(pick("rangeModifiers")?.[band.id], 0)
+    ])),
+    rangeDisabled: Object.fromEntries(RANGE_BANDS.map(band => [
+      band.id,
+      Boolean(pick("rangeDisabled")?.[band.id])
+    ])),
+    effects: normalizeEffects(pick("effects") ?? [])
+  };
+}
+
+export async function addItem(actor, data = {}) {
+  assertCanEdit(actor);
+  const equipment = actor.system.toObject().equipment ?? [];
+  equipment.push(normalizeItemData(data));
+  await actor.update({ "system.equipment": equipment });
+  return equipment.at(-1).id;
+}
+
+export async function updateItem(actor, itemId, patch = {}) {
+  assertCanEdit(actor);
+  const equipment = actor.system.toObject().equipment ?? [];
+  const index = equipment.findIndex(entry => entry.id === itemId);
+  if (index < 0) throw new YausRuleError("unknownItem");
+  equipment[index] = normalizeItemData(patch, equipment[index]);
   await actor.update({ "system.equipment": equipment });
 }
 
-export async function deleteEquipment(actor, equipmentId) {
+export async function deleteItem(actor, itemId) {
   assertCanEdit(actor);
   const equipment = actor.system.toObject().equipment ?? [];
-  if (!equipment.some(entry => entry.id === equipmentId)) {
-    throw new YausRuleError("unknownEquipment");
+  if (!equipment.some(entry => entry.id === itemId)) {
+    throw new YausRuleError("unknownItem");
   }
   await actor.update({
-    "system.equipment": equipment.filter(entry => entry.id !== equipmentId)
+    "system.equipment": equipment.filter(entry => entry.id !== itemId)
+  });
+}
+
+export async function toggleItemEquipped(actor, itemId) {
+  assertCanEdit(actor);
+  const equipment = actor.system.toObject().equipment ?? [];
+  const index = equipment.findIndex(entry => entry.id === itemId);
+  if (index < 0) throw new YausRuleError("unknownItem");
+  equipment[index] = { ...equipment[index], equipped: !equipment[index].equipped };
+  await actor.update({ "system.equipment": equipment });
+  return equipment[index];
+}
+
+function normalizeAttackData(data, current = {}) {
+  const pick = key => data[key] === undefined ? current[key] : data[key];
+  return {
+    id: current.id ?? newId("attack"),
+    name: ensureSkillName(pick("name")),
+    description: String(pick("description") ?? ""),
+    attackBonus: integerField(pick("attackBonus"), 0),
+    damage: normalizeDamageFormula(pick("damage")),
+    specialParameter: String(pick("specialParameter") ?? ""),
+    specialSkill: String(pick("specialSkill") ?? ""),
+    resourceId: String(pick("resourceId") ?? ""),
+    resourceCost: integerField(pick("resourceCost"), 0, { min: 0 })
+  };
+}
+
+export async function addAttack(actor, data = {}) {
+  assertCanEdit(actor);
+  const attacks = actor.system.toObject().attacks ?? [];
+  attacks.push(normalizeAttackData(data));
+  await actor.update({ "system.attacks": attacks });
+  return attacks.at(-1).id;
+}
+
+export async function updateAttack(actor, attackId, patch = {}) {
+  assertCanEdit(actor);
+  const attacks = actor.system.toObject().attacks ?? [];
+  const index = attacks.findIndex(entry => entry.id === attackId);
+  if (index < 0) throw new YausRuleError("unknownAttack");
+  attacks[index] = normalizeAttackData(patch, attacks[index]);
+  await actor.update({ "system.attacks": attacks });
+}
+
+export async function deleteAttack(actor, attackId) {
+  assertCanEdit(actor);
+  const attacks = actor.system.toObject().attacks ?? [];
+  if (!attacks.some(entry => entry.id === attackId)) {
+    throw new YausRuleError("unknownAttack");
+  }
+  await actor.update({
+    "system.attacks": attacks.filter(entry => entry.id !== attackId)
   });
 }

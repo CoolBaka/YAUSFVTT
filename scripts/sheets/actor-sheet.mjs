@@ -1,4 +1,5 @@
 import {
+  MAX_BORDER_WIDTH,
   MAX_SKILL_LEVEL,
   PROFESSIONAL_CREATION_LIMIT,
   SYSTEM_ID
@@ -22,6 +23,8 @@ import {
 } from "../rules/npc-random.mjs";
 import {
   getAdvancementMultiplier,
+  getItemTypeIcons,
+  getMaxEquippedArmor,
   getNpcPoolOffsets,
   getParameterDefinitions
 } from "../settings.mjs";
@@ -32,8 +35,21 @@ import {
 import {
   effectiveTheme,
   fontOptionsContext,
+  hexToRgba,
   themeFromForm
 } from "../helpers/theme.mjs";
+import {
+  effectRows,
+  summarizeEffects
+} from "../helpers/effects.mjs";
+import { sortedResourceEntries } from "../helpers/resources.mjs";
+import {
+  customAttackData,
+  fistsAttackData,
+  itemTypeIcon,
+  itemTypeLabel,
+  weaponAttackData
+} from "../helpers/items.mjs";
 import {
   applyNpcRandomization,
   confirmCreation,
@@ -46,12 +62,19 @@ import {
   addSkill
 } from "../services/actor-advancement.mjs";
 import {
-  addEquipment,
+  addAttack,
   addFeature,
-  deleteEquipment,
+  addItem,
+  addResource,
+  deleteAttack,
   deleteFeature,
-  updateEquipment,
-  updateFeature
+  deleteItem,
+  deleteResource,
+  toggleItemEquipped,
+  updateAttack,
+  updateFeature,
+  updateItem,
+  updateResource
 } from "../services/actor-content.mjs";
 import {
   currentPhase,
@@ -60,16 +83,32 @@ import {
 } from "../services/actor-state.mjs";
 import {
   confirmDelete,
-  openEquipmentDialog,
+  openAttackDialog,
   openFeatureDialog,
+  openItemDialog,
+  openResourceDialog,
   openSkillDialog
 } from "../apps/form-dialogs.mjs";
+import { openItemViewer } from "../apps/item-viewer.mjs";
 import { YausRollDialog } from "../apps/roll-dialog.mjs";
 import { YausGmEditor } from "../apps/gm-editor.mjs";
 import { YausSettingsApp } from "../apps/settings-app.mjs";
 
 const { ActorSheetV2 } = foundry.applications.sheets;
 const { HandlebarsApplicationMixin } = foundry.applications.api;
+
+const FEATURE_KIND_ICONS = Object.freeze({
+  positive: "fa-solid fa-plus",
+  negative: "fa-solid fa-minus",
+  temporary: "fa-solid fa-clock"
+});
+
+function signedValue(value) {
+  const number = Number(value) || 0;
+  if (number > 0) return `+${number}`;
+  if (number < 0) return `−${Math.abs(number)}`;
+  return "0";
+}
 
 export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static DEFAULT_OPTIONS = {
@@ -88,6 +127,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollParameter: YausActorSheet._onRollParameter,
       addSkill: YausActorSheet._onAddSkill,
       editSkill: YausActorSheet._onEditSkill,
+      showSkillDescription: YausActorSheet._onShowSkillDescription,
       deleteSkill: YausActorSheet._onDeleteSkill,
       increaseSkill: YausActorSheet._onIncreaseSkill,
       decreaseSkill: YausActorSheet._onDecreaseSkill,
@@ -95,19 +135,33 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       addFeature: YausActorSheet._onAddFeature,
       editFeature: YausActorSheet._onEditFeature,
       deleteFeature: YausActorSheet._onDeleteFeature,
-      addEquipment: YausActorSheet._onAddEquipment,
-      editEquipment: YausActorSheet._onEditEquipment,
-      deleteEquipment: YausActorSheet._onDeleteEquipment,
+      showFeatureDescription: YausActorSheet._onShowFeatureDescription,
+      addResource: YausActorSheet._onAddResource,
+      editResource: YausActorSheet._onEditResource,
+      deleteResource: YausActorSheet._onDeleteResource,
+      addItem: YausActorSheet._onAddItem,
+      editItem: YausActorSheet._onEditItem,
+      deleteItem: YausActorSheet._onDeleteItem,
+      viewItem: YausActorSheet._onViewItem,
+      toggleItemEquipped: YausActorSheet._onToggleItemEquipped,
+      addAttack: YausActorSheet._onAddAttack,
+      editAttack: YausActorSheet._onEditAttack,
+      deleteAttack: YausActorSheet._onDeleteAttack,
+      rollCustomAttack: YausActorSheet._onRollCustomAttack,
+      rollWeapon: YausActorSheet._onRollWeapon,
+      rollFists: YausActorSheet._onRollFists,
       confirmCreation: YausActorSheet._onConfirmCreation,
       randomizeNpc: YausActorSheet._onRandomizeNpc,
       applyTheme: YausActorSheet._onApplyTheme,
       resetTheme: YausActorSheet._onResetTheme,
       editPortrait: YausActorSheet._onEditPortrait,
       editToken: YausActorSheet._onEditToken,
+      configurePrototypeToken: YausActorSheet._onConfigurePrototypeToken,
       increaseExperience: YausActorSheet._onIncreaseExperience,
       decreaseExperience: YausActorSheet._onDecreaseExperience,
       openGmEditor: YausActorSheet._onOpenGmEditor,
-      openSettings: YausActorSheet._onOpenSettings
+      openSettings: YausActorSheet._onOpenSettings,
+      showBiography: YausActorSheet._onShowBiography
     }
   };
 
@@ -118,6 +172,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       tabs: [
         { id: "main", icon: "fa-solid fa-house" },
         { id: "inventory", icon: "fa-solid fa-suitcase" },
+        { id: "resources", icon: "fa-solid fa-layer-group" },
+        { id: "biography", icon: "fa-solid fa-book-open" },
         { id: "settings", icon: "fa-solid fa-gear" }
       ]
     }
@@ -170,19 +226,21 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     };
 
     const parameters = definitions.map(definition => {
-      const value = readParameterValue(system.parameters, definition);
+      const baseValue = readParameterValue(system.parameters, definition);
+      const value = Number(system.parameterValues?.[definition.id] ?? baseValue);
+      const effectModifier = value - baseValue;
       const min = parameterMinimum(definition);
       const max = parameterMaximum(definition);
-      const nextCost = parameterStepCost(value + 1, { phase, multiplier });
-      const refund = value > 0
-        ? parameterStepRefund(value, { phase, multiplier })
+      const nextCost = parameterStepCost(baseValue + 1, { phase, multiplier });
+      const refund = baseValue > 0
+        ? parameterStepRefund(baseValue, { phase, multiplier })
         : 0;
       const funds = fundsFor("parameter");
       const enough = isNpc || funds >= nextCost;
-      const canIncrease = isEditable && value < max && (isNpc || enough);
-      const canDecrease = isEditable && value > min;
+      const canIncrease = isEditable && baseValue < max && (isNpc || enough);
+      const canDecrease = isEditable && baseValue > min;
       let increaseHint;
-      if (value >= max) increaseHint = game.i18n.localize("YAUS.Hints.atMaximum");
+      if (baseValue >= max) increaseHint = game.i18n.localize("YAUS.Hints.atMaximum");
       else if (!enough) {
         increaseHint = game.i18n.format("YAUS.Hints.insufficient", {
           cost: nextCost,
@@ -205,12 +263,15 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         label: parameterLabel(definition),
         abbreviation: parameterAbbreviation(definition),
         value,
+        baseValue,
+        effectModifier,
         min,
         max,
         excludeFromNpc: definition.excludeFromNpc,
         canIncrease,
         canDecrease,
         showControls: isEditable && (isNpc || phase === PHASES.CREATION || funds >= nextCost),
+        showDecreaseControl: isEditable && (isNpc || phase === PHASES.CREATION),
         increaseHint,
         decreaseHint: canDecrease
           ? (isNpc
@@ -275,6 +336,9 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
       return {
         ...skill,
+        isDefault: Boolean(skill.default),
+        hasEffects: (skill.effects?.length ?? 0) > 0,
+        effectSummary: summarizeEffects(skill.effects, definitions),
         canIncrease,
         canDecrease: isEditable && skill.level > 0,
         increaseHint,
@@ -292,7 +356,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     });
 
     const invalidParameter = parameters.some(parameter => {
-      return parameter.value < parameter.min || parameter.value > parameter.max;
+      return parameter.baseValue < parameter.min || parameter.baseValue > parameter.max;
     });
     const invalidSkill = skills.some(skill => skill.level < 0 || skill.level > MAX_SKILL_LEVEL);
     const canConfirm = isEditable
@@ -336,6 +400,56 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       initiative: system.resources.initiative.total
     };
     const theme = effectiveTheme(system.theme);
+    const cardBorder = hexToRgba(theme.borderColor, theme.borderOpacity);
+    const panelBorder = theme.panelBorders ? cardBorder : "transparent";
+    const itemIcons = getItemTypeIcons();
+    const items = Array.from(system.equipment ?? []).map(item => ({
+      ...item,
+      typeIcon: itemTypeIcon(item.type, itemIcons),
+      typeLabel: itemTypeLabel(item.type),
+      hasEffects: (item.effects?.length ?? 0) > 0,
+      effectSummary: summarizeEffects(item.effects, definitions),
+      equipTitle: game.i18n.localize(
+        item.equipped ? "YAUS.Inventory.Unequip" : "YAUS.Inventory.Equip"
+      ),
+      attack: weaponAttackData(item, actor)
+    }));
+
+    const maxEquippedArmor = getMaxEquippedArmor();
+    let armorCount = 0;
+    const equippedItems = items
+      .filter(item => item.equipped)
+      .map(item => {
+        const isArmor = item.type === "armor";
+        const isClothing = item.type === "clothing";
+        if (isArmor) armorCount += 1;
+        const overLimit = isArmor && armorCount > maxEquippedArmor;
+        const armorBonus = (isArmor || isClothing) && Number(item.defense) !== 0
+          ? signedValue(item.defense)
+          : "";
+        return {
+          ...item,
+          isArmor,
+          isClothing,
+          isWeapon: item.type === "weapon",
+          armorBonus,
+          overLimit,
+          overLimitHint: overLimit
+            ? game.i18n.format("YAUS.Equipped.ArmorLimit", { count: maxEquippedArmor })
+            : ""
+        };
+      });
+    const customAttacks = Array.from(system.attacks ?? []).map(attack => ({
+      ...attack,
+      typeIcon: itemTypeIcon("weapon", itemIcons),
+      typeLabel: game.i18n.localize("YAUS.WeaponType.special"),
+      attack: customAttackData(attack, actor)
+    }));
+    const fists = fistsAttackData(actor);
+    const resources = sortedResourceEntries(system.customResources ?? []);
+    const naturalResources = resources.filter(resource => resource.type === "natural");
+    const ordinaryResources = resources.filter(resource => resource.type !== "natural");
+    const headerResources = naturalResources.slice(0, 2);
 
     return {
       ...context,
@@ -356,11 +470,26 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       professionalLimit: PROFESSIONAL_CREATION_LIMIT,
       features: Array.from(system.features ?? []).map(feature => ({
         ...feature,
-        kindLabel: game.i18n.localize(`YAUS.FeatureKind.${feature.kind}`)
+        kindLabel: game.i18n.localize(`YAUS.FeatureKind.${feature.kind}`),
+        kindIcon: FEATURE_KIND_ICONS[feature.kind] ?? FEATURE_KIND_ICONS.positive,
+        hasEffects: (feature.effects?.length ?? 0) > 0,
+        effectSummary: summarizeEffects(feature.effects, definitions),
+        showRemovedOn: feature.kind === "temporary" && Boolean(feature.removedOn)
       })),
-      equipment: Array.from(system.equipment ?? []),
+      items,
+      hasItems: items.length > 0,
+      equippedItems,
+      hasEquippedItems: equippedItems.length > 0,
+      customAttacks,
+      hasCustomAttacks: customAttacks.length > 0,
+      maxEquippedArmor,
+      fists,
       hasFeatures: (system.features ?? []).length > 0,
-      hasEquipment: (system.equipment ?? []).length > 0,
+      resources,
+      naturalResources,
+      ordinaryResources,
+      hasResources: resources.length > 0,
+      headerResources,
       creation: {
         parameterPoints,
         skillPoints,
@@ -371,7 +500,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       },
       derived,
       theme,
-      themeStyle: `--yaus-font:${theme.fontFamily};--yaus-ink:${theme.textColor};--yaus-surface:${theme.backgroundColor};`,
+      themeStyle: `--yaus-font:${theme.fontFamily};--yaus-ink:${theme.textColor};--yaus-surface:${theme.backgroundColor};--yaus-card-border:${cardBorder};--yaus-card-border-width:${theme.borderWidth}px;--yaus-panel-border:${panelBorder};--yaus-panel-border-width:${theme.borderWidth}px;--yaus-inventory-bg:${theme.inventoryBackground};--yaus-inventory-header-bg:${theme.inventoryHeaderBackground};--yaus-inventory-border:${theme.inventoryBorderColor};--yaus-positive:${theme.positiveColor};--yaus-negative:${theme.negativeColor};--yaus-stress:${theme.stressColor};`,
+      maxBorderWidth: MAX_BORDER_WIDTH,
       fonts: fontOptionsContext(theme.font),
       tokenImg: actor.prototypeToken?.texture?.src || actor.img,
       npcPresets,
@@ -382,6 +512,18 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         : game.i18n.localize("YAUS.Npc.RandomHint"),
       labels
     };
+  }
+
+  _onRender(context, options) {
+    super._onRender(context, options);
+    for (const row of this.element?.querySelectorAll(".feature-row") ?? []) {
+      row.addEventListener("keydown", event => {
+        if (event.target !== row) return;
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        row.click();
+      });
+    }
   }
 
   static async _onIncreaseParameter(event, target) {
@@ -431,7 +573,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static async _onEditSkill(event, target) {
     try {
       const skill = this.actor.system.skills.find(entry => entry.id === target.dataset.skillId);
-      if (!skill) return;
+      if (!skill || skill.default) return;
       const data = await openSkillDialog(skill);
       if (!data) return;
       await updateSkill(this.actor, skill.id, data);
@@ -440,10 +582,28 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     }
   }
 
-  static async _onDeleteSkill(event, target) {
+  static async _onShowSkillDescription(event, target) {
     try {
       const skill = this.actor.system.skills.find(entry => entry.id === target.dataset.skillId);
       if (!skill) return;
+      const description = String(skill.description ?? "").trim();
+      const content = description
+        ? `<p class="skill-description-dialog">${foundry.utils.escapeHTML(description).replaceAll("\n", "<br>")}</p>`
+        : `<p class="skill-description-dialog">${foundry.utils.escapeHTML(game.i18n.localize("YAUS.Skill.NoDescription"))}</p>`;
+      await foundry.applications.api.DialogV2.prompt({
+        window: { title: skill.name },
+        content,
+        ok: { label: game.i18n.localize("YAUS.Common.Close") }
+      });
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onDeleteSkill(event, target) {
+    try {
+      const skill = this.actor.system.skills.find(entry => entry.id === target.dataset.skillId);
+      if (!skill || skill.default) return;
       const confirmed = await confirmDelete(
         game.i18n.localize("YAUS.Skill.DeleteTitle"),
         game.i18n.format("YAUS.Skill.DeleteMessage", { name: skill.name })
@@ -508,38 +668,235 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     }
   }
 
-  static async _onAddEquipment() {
+  static async _onShowFeatureDescription(event, target) {
     try {
-      const data = await openEquipmentDialog();
-      if (!data) return;
-      await addEquipment(this.actor, data);
+      const feature = (this.actor.system.features ?? [])
+        .find(entry => entry.id === target.dataset.featureId);
+      if (!feature) return;
+      const description = String(feature.description ?? "").trim();
+      const content = description
+        ? `<p class="feature-description-dialog">${foundry.utils.escapeHTML(description).replaceAll("\n", "<br>")}</p>`
+        : `<p class="feature-description-dialog">${foundry.utils.escapeHTML(game.i18n.localize("YAUS.Feature.NoDescription"))}</p>`;
+      await foundry.applications.api.DialogV2.prompt({
+        window: { title: feature.name },
+        content,
+        ok: { label: game.i18n.localize("YAUS.Common.Close") }
+      });
     } catch (error) {
       notifyError(error);
     }
   }
 
-  static async _onEditEquipment(event, target) {
+  static async _onAddResource() {
     try {
-      const entry = this.actor.system.equipment.find(item => item.id === target.dataset.equipmentId);
-      if (!entry) return;
-      const data = await openEquipmentDialog(entry);
+      const data = await openResourceDialog();
       if (!data) return;
-      await updateEquipment(this.actor, entry.id, data);
+      await addResource(this.actor, data);
     } catch (error) {
       notifyError(error);
     }
   }
 
-  static async _onDeleteEquipment(event, target) {
+  static async _onEditResource(event, target) {
     try {
-      const entry = this.actor.system.equipment.find(item => item.id === target.dataset.equipmentId);
-      if (!entry) return;
+      const resource = (this.actor.system.customResources ?? [])
+        .find(entry => entry.id === target.dataset.resourceId);
+      if (!resource) return;
+      const data = await openResourceDialog(resource);
+      if (!data) return;
+      await updateResource(this.actor, resource.id, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onDeleteResource(event, target) {
+    try {
+      const resource = (this.actor.system.customResources ?? [])
+        .find(entry => entry.id === target.dataset.resourceId);
+      if (!resource) return;
       const confirmed = await confirmDelete(
-        game.i18n.localize("YAUS.Equipment.DeleteTitle"),
-        game.i18n.format("YAUS.Equipment.DeleteMessage", { name: entry.name })
+        game.i18n.localize("YAUS.Resource.DeleteTitle"),
+        game.i18n.format("YAUS.Resource.DeleteMessage", { name: resource.name })
       );
       if (!confirmed) return;
-      await deleteEquipment(this.actor, entry.id);
+      await deleteResource(this.actor, resource.id);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onAddItem() {
+    try {
+      const data = await openItemDialog(null, {
+        skills: this.actor.system.skills ?? [],
+        resources: this.actor.system.customResources ?? []
+      });
+      if (!data) return;
+      await addItem(this.actor, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onEditItem(event, target) {
+    try {
+      const item = this.actor.system.equipment.find(entry => entry.id === target.dataset.itemId);
+      if (!item) return;
+      const data = await openItemDialog(item, {
+        skills: this.actor.system.skills ?? [],
+        resources: this.actor.system.customResources ?? []
+      });
+      if (!data) return;
+      await updateItem(this.actor, item.id, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onDeleteItem(event, target) {
+    try {
+      const item = this.actor.system.equipment.find(entry => entry.id === target.dataset.itemId);
+      if (!item) return;
+      const confirmed = await confirmDelete(
+        game.i18n.localize("YAUS.Item.DeleteTitle"),
+        game.i18n.format("YAUS.Item.DeleteMessage", { name: item.name })
+      );
+      if (!confirmed) return;
+      await deleteItem(this.actor, item.id);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onViewItem(event, target) {
+    try {
+      await openItemViewer(this.actor, target.dataset.itemId);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onAddAttack() {
+    try {
+      const data = await openAttackDialog(null, {
+        skills: this.actor.system.skills ?? [],
+        resources: this.actor.system.customResources ?? []
+      });
+      if (!data) return;
+      await addAttack(this.actor, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onEditAttack(event, target) {
+    try {
+      const attack = (this.actor.system.attacks ?? [])
+        .find(entry => entry.id === target.dataset.attackId);
+      if (!attack) return;
+      const data = await openAttackDialog(attack, {
+        skills: this.actor.system.skills ?? [],
+        resources: this.actor.system.customResources ?? []
+      });
+      if (!data) return;
+      await updateAttack(this.actor, attack.id, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onDeleteAttack(event, target) {
+    try {
+      const attack = (this.actor.system.attacks ?? [])
+        .find(entry => entry.id === target.dataset.attackId);
+      if (!attack) return;
+      const confirmed = await confirmDelete(
+        game.i18n.localize("YAUS.AttackDialog.DeleteTitle"),
+        game.i18n.format("YAUS.AttackDialog.DeleteMessage", { name: attack.name })
+      );
+      if (!confirmed) return;
+      await deleteAttack(this.actor, attack.id);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onToggleItemEquipped(event, target) {
+    try {
+      await toggleItemEquipped(this.actor, target.dataset.itemId);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onRollWeapon(event, target) {
+    try {
+      const item = this.actor.system.equipment.find(entry => entry.id === target.dataset.itemId);
+      if (!item) return;
+      const attack = weaponAttackData(item, this.actor);
+      if (!attack) return;
+      new YausRollDialog({
+        actor: this.actor,
+        parameterId: attack.parameterId,
+        skillId: attack.skillId,
+        modifier: attack.modifier,
+        damageFormula: attack.damage,
+        resourceId: attack.resourceId,
+        resourceCost: attack.resourceCost,
+        useResource: Boolean(attack.resourceId && attack.resourceCost > 0),
+        range: attack.range,
+        melee: attack.melee,
+        attack: true
+      }).render({ force: true });
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onRollCustomAttack(event, target) {
+    try {
+      const attack = (this.actor.system.attacks ?? [])
+        .find(entry => entry.id === target.dataset.attackId);
+      if (!attack) return;
+      const data = customAttackData(attack, this.actor);
+      if (!data) return;
+      new YausRollDialog({
+        actor: this.actor,
+        parameterId: data.parameterId,
+        skillId: data.skillId,
+        modifier: data.modifier,
+        damageFormula: data.damage,
+        resourceId: data.resourceId,
+        resourceCost: data.resourceCost,
+        useResource: Boolean(data.resourceId && data.resourceCost > 0),
+        range: data.range,
+        melee: data.melee,
+        attack: true
+      }).render({ force: true });
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onShowBiography() {
+    this.changeTab("biography", "primary", { force: true });
+  }
+
+  static async _onRollFists() {
+    try {
+      const attack = fistsAttackData(this.actor);
+      if (!attack) return;
+      new YausRollDialog({
+        actor: this.actor,
+        parameterId: attack.parameterId,
+        skillId: attack.skillId,
+        modifier: 0,
+        damageMode: "fists",
+        parameterIds: ["agi", "str"],
+        melee: true,
+        attack: true
+      }).render({ force: true });
     } catch (error) {
       notifyError(error);
     }
@@ -579,8 +936,32 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const font = this.element.querySelector("[data-theme-field='font']")?.value;
       const textColor = this.element.querySelector("[data-theme-field='textColor']")?.value;
       const backgroundColor = this.element.querySelector("[data-theme-field='backgroundColor']")?.value;
+      const borderColor = this.element.querySelector("[data-theme-field='borderColor']")?.value;
+      const borderWidth = this.element.querySelector("[data-theme-field='borderWidth']")?.value;
+      const borderOpacity = this.element.querySelector("[data-theme-field='borderOpacity']")?.value;
+      const panelBorders = this.element.querySelector("[data-theme-field='panelBorders']")?.checked;
+      const inventoryBackground = this.element.querySelector("[data-theme-field='inventoryBackground']")?.value;
+      const inventoryHeaderBackground = this.element.querySelector("[data-theme-field='inventoryHeaderBackground']")?.value;
+      const inventoryBorderColor = this.element.querySelector("[data-theme-field='inventoryBorderColor']")?.value;
+      const positiveColor = this.element.querySelector("[data-theme-field='positiveColor']")?.value;
+      const negativeColor = this.element.querySelector("[data-theme-field='negativeColor']")?.value;
+      const stressColor = this.element.querySelector("[data-theme-field='stressColor']")?.value;
       await this.actor.update({
-        "system.theme": themeFromForm(font, textColor, backgroundColor)
+        "system.theme": themeFromForm({
+          font,
+          textColor,
+          backgroundColor,
+          borderColor,
+          borderWidth,
+          borderOpacity,
+          panelBorders,
+          inventoryBackground,
+          inventoryHeaderBackground,
+          inventoryBorderColor,
+          positiveColor,
+          negativeColor,
+          stressColor
+        })
       });
     } catch (error) {
       notifyError(error);
@@ -619,6 +1000,21 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         callback: path => this.actor.update({ prototypeToken: { texture: { src: path } } })
       });
       await picker.browse();
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onConfigurePrototypeToken() {
+    try {
+      if (!this.isEditable || this.actor.isToken) return;
+      new CONFIG.Token.prototypeSheetClass({
+        prototype: this.actor.prototypeToken,
+        position: {
+          left: Math.max((this.position?.left ?? 0) - 560 - 10, 10),
+          top: this.position?.top ?? 0
+        }
+      }).render({ force: true });
     } catch (error) {
       notifyError(error);
     }

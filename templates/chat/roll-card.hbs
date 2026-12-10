@@ -31,12 +31,55 @@
     <div><dt>{{labels.parameter}}</dt><dd>{{parameter.value}}</dd></div>
     <div><dt>{{labels.skill}}</dt><dd>{{#if skill}}{{skill.level}}{{else}}{{labels.noSkill}}{{/if}}</dd></div>
     <div><dt>{{labels.modifier}}</dt><dd>{{modifierText}}</dd></div>
+    {{#if hasRange}}<div><dt>{{labels.range}}</dt><dd>{{range.label}}{{#if range.modifier}} ({{rangeModifierText}}){{/if}}</dd></div>{{/if}}
     <div class="total-row"><dt>{{labels.total}}</dt><dd>{{total}}</dd></div>
     {{#if hasDifficulty}}<div><dt>{{labels.difficulty}}</dt><dd>{{difficulty}}</dd></div>{{/if}}
   </dl>
 
-  <div class="roll-outcome {{outcome}} {{#if critical}}critical{{/if}}">
-    <span>{{labels.outcome}}</span>
-    <strong>{{outcomeLabel}}</strong>
-  </div>
+  {{#if hasResource}}
+    <dl class="roll-resource">
+      <div><dt>{{labels.resource}}</dt><dd>{{resource.name}} ×{{resource.cost}}</dd></div>
+      <div><dt>{{labels.resourceRemaining}}</dt><dd>{{resource.remaining}}</dd></div>
+    </dl>
+  {{/if}}
+
+  {{#if hasTargets}}
+    <div class="roll-targets">
+      <span>{{labels.targets}}:</span>
+      {{#each targets as |target|}}
+        <span class="roll-target"><img src="{{target.img}}" alt="{{target.name}}" /> {{target.name}}</span>
+      {{/each}}
+    </div>
+  {{/if}}
+
+  {{#if meleeWarning}}
+    <div class="roll-warning"><i class="fa-solid fa-circle-exclamation"></i> {{labels.notInCqbWarning}}</div>
+  {{/if}}
+
+  {{#if hasDamage}}
+    <dl class="roll-damage">
+      <div><dt>{{labels.damage}}</dt><dd>{{damage.formula}} = {{damage.total}}</dd></div>
+    </dl>
+  {{/if}}
+
+  {{#if isAttack}}
+    {{#if hasAttackTargets}}
+      <div class="attack-results">
+        {{#each attackTargets as |target|}}
+          <div class="attack-result {{target.result}}">
+            <span class="attack-target-name">{{target.name}} — {{../labels.defense}} {{target.defense}}{{#if target.rangeLabel}} — {{../labels.range}} {{target.rangeLabel}}{{/if}}</span>
+            <strong>{{target.resultLabel}}</strong>
+            {{#if target.damage}}
+              <span class="attack-damage">{{../labels.damage}}: {{target.damage}}</span>
+            {{/if}}
+          </div>
+        {{/each}}
+      </div>
+    {{/if}}
+  {{else}}
+    <div class="roll-outcome {{outcome}} {{#if critical}}critical{{/if}}">
+      <span>{{labels.outcome}}</span>
+      <strong>{{outcomeLabel}}</strong>
+    </div>
+  {{/if}}
 </div>

@@ -1,0 +1,174 @@
+<div class="yaus-dialog-body yaus-scrollable-dialog">
+  <label class="form-field">
+    <span>{{labels.name}}</span>
+    <input type="text" name="name" value="{{name}}" autofocus />
+  </label>
+
+  <div class="form-row">
+    <label class="form-field">
+      <span>{{labels.type}}</span>
+      <select name="type" data-item-type>
+        {{#each typeOptions as |option|}}
+          <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+    <label class="form-field">
+      <span>{{labels.quantity}}</span>
+      <input type="number" name="quantity" value="{{quantity}}" min="1" step="1" />
+    </label>
+  </div>
+
+  <label class="form-field">
+    <span>{{labels.image}}</span>
+    <div class="image-picker-field">
+      <input type="text" name="img" value="{{img}}" data-item-image />
+      <button type="button" class="secondary-button" data-pick-image>
+        <i class="fa-solid fa-folder-open"></i> {{labels.chooseImage}}
+      </button>
+    </div>
+  </label>
+
+  <div data-item-section="weapon">
+    <label class="form-field">
+      <span>{{labels.weaponType}}</span>
+      <select name="weaponType" data-weapon-type>
+        {{#each weaponTypeOptions as |option|}}
+          <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+    <label class="form-field">
+      <span>{{labels.attackBonus}}</span>
+      <input type="number" name="attackBonus" value="{{attackBonus}}" step="1" />
+      <small>{{labels.attackBonusHint}}</small>
+    </label>
+    <label class="form-field">
+      <span>{{labels.damage}}</span>
+      <input type="text" name="damage" value="{{damage}}" placeholder="1d4+1" />
+      <small>{{labels.damageHint}}</small>
+    </label>
+    <div class="form-row" data-special-fields>
+      <label class="form-field">
+        <span>{{labels.specialParameter}}</span>
+        <select name="specialParameter">
+          {{#each parameterOptions as |option|}}
+            <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="form-field">
+        <span>{{labels.specialSkill}}</span>
+        <select name="specialSkill">
+          <option value="">{{labels.noSkill}}</option>
+          {{#each skillOptions as |skill|}}
+            <option value="{{skill.id}}" {{#if skill.selected}}selected{{/if}}>{{skill.name}}</option>
+          {{/each}}
+        </select>
+      </label>
+    </div>
+    <div class="form-row">
+      <label class="form-field">
+        <span>{{labels.resource}}</span>
+        <select name="resourceId">
+          <option value="">{{labels.noResource}}</option>
+          {{#each resourceOptions as |option|}}
+            <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="form-field">
+        <span>{{labels.resourceCost}}</span>
+        <input type="number" name="resourceCost" value="{{resourceCost}}" min="0" step="1" />
+        <small>{{labels.resourceCostHint}}</small>
+      </label>
+    </div>
+
+    <fieldset class="range-config" data-range-section>
+      <legend>{{labels.rangeModifiers}}</legend>
+      <label class="checkbox-field range-toggle-row" data-range-toggle-row>
+        <input type="checkbox" name="rangeEnabled" data-range-enabled {{#if rangeEnabled}}checked{{/if}} />
+        <span>{{labels.useRange}}</span>
+      </label>
+      <div class="range-grid" data-range-fields>
+        {{#each rangeBands as |band|}}
+          <div class="range-row">
+            <span class="range-label">{{band.label}}</span>
+            <label class="range-value-field">
+              <span>{{../labels.rangeModifier}}</span>
+              <input type="number" name="{{band.modifierName}}" value="{{band.modifier}}" step="1" />
+            </label>
+            <label class="checkbox-field range-disabled-field">
+              <input type="checkbox" name="{{band.disabledName}}" {{#if band.disabled}}checked{{/if}} />
+              <span>{{../labels.disableRange}}</span>
+            </label>
+          </div>
+        {{/each}}
+      </div>
+      <small>{{labels.rangeModifiersHint}}</small>
+    </fieldset>
+  </div>
+
+  <div data-item-section="defense">
+    <label class="form-field">
+      <span>{{labels.defense}}</span>
+      <input type="number" name="defense" value="{{defense}}" step="1" />
+      <small>{{labels.defenseHint}}</small>
+    </label>
+  </div>
+
+  <label class="form-field">
+    <span>{{labels.description}}</span>
+    <textarea name="description" rows="5">{{description}}</textarea>
+  </label>
+
+  <details class="effects-editor">
+    <summary>
+      <i class="fa-solid fa-gear"></i>
+      {{labels.mechanicalChanges}}{{#if effects.length}} ({{effects.length}}){{/if}}
+    </summary>
+    <div class="effects-editor-body">
+      <div class="effects-list" data-effects-list>
+        {{#each effects as |effect|}}
+          <div class="effect-row" data-effect-row>
+            <select data-effect-category aria-label="{{../labels.mechanicalChanges}}">
+              {{#each ../effectCategories as |category|}}
+                <option value="{{category.id}}" {{#if (eq category.id effect.category)}}selected{{/if}}>{{category.label}}</option>
+              {{/each}}
+            </select>
+            <select data-effect-target aria-label="{{../labels.mechanicalChanges}}">
+              {{#each ../effectTargets as |target|}}
+                <option value="{{target.value}}" data-category="{{target.category}}" {{#if (eq target.value effect.target)}}selected{{/if}}>{{target.label}}</option>
+              {{/each}}
+            </select>
+            <input type="number" data-effect-value value="{{effect.value}}" step="1" aria-label="{{../labels.effectValue}}" />
+            <button type="button" class="icon-button danger" data-remove-effect title="{{../labels.removeEffect}}">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        {{/each}}
+      </div>
+      <button type="button" class="secondary-button" data-add-effect>
+        <i class="fa-solid fa-plus"></i> {{labels.addEffect}}
+      </button>
+      <template data-effect-template>
+        <div class="effect-row" data-effect-row>
+          <select data-effect-category>
+            {{#each effectCategories as |category|}}
+              <option value="{{category.id}}" {{#if (eq category.id "stat")}}selected{{/if}}>{{category.label}}</option>
+            {{/each}}
+          </select>
+          <select data-effect-target>
+            {{#each effectTargets as |target|}}
+              <option value="{{target.value}}" data-category="{{target.category}}" {{#if (eq target.value "stat.healthMax")}}selected{{/if}}>{{target.label}}</option>
+            {{/each}}
+          </select>
+          <input type="number" data-effect-value value="0" step="1" />
+          <button type="button" class="icon-button danger" data-remove-effect>
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </div>
+      </template>
+    </div>
+  </details>
+</div>

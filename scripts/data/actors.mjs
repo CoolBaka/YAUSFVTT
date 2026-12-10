@@ -1,15 +1,40 @@
+import {
+  ITEM_TYPES,
+  MAX_BORDER_WIDTH,
+  RANGE_BANDS,
+  RESOURCE_TYPES,
+  WEAPON_TYPES
+} from "../config.mjs";
 import { computeDerived } from "../rules/derived.mjs";
+import { collectEffectTotals } from "../rules/effects.mjs";
 import { parameterMinimum } from "../rules/parameters.mjs";
 import { getDefenseBase, getParameterDefinitions } from "../settings.mjs";
 
 const fields = foundry.data.fields;
+
+const effectSchema = () => new fields.SchemaField({
+  category: new fields.StringField({
+    required: true,
+    blank: false,
+    choices: ["parameter", "stat", "variable"],
+    initial: "stat"
+  }),
+  target: new fields.StringField({
+    required: true,
+    blank: false,
+    initial: "stat.healthMax"
+  }),
+  value: new fields.NumberField({ required: true, integer: true, initial: 0 })
+});
 
 const skillSchema = () => new fields.SchemaField({
   id: new fields.StringField({ required: true, blank: false }),
   name: new fields.StringField({ required: true, blank: true, initial: "" }),
   level: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
   professional: new fields.BooleanField({ required: true, initial: false }),
-  description: new fields.StringField({ required: true, blank: true, initial: "" })
+  default: new fields.BooleanField({ required: true, initial: false }),
+  description: new fields.StringField({ required: true, blank: true, initial: "" }),
+  effects: new fields.ArrayField(effectSchema(), { required: true, initial: [] })
 });
 
 const featureSchema = () => new fields.SchemaField({
@@ -21,13 +46,87 @@ const featureSchema = () => new fields.SchemaField({
     choices: ["positive", "negative", "temporary"],
     initial: "positive"
   }),
-  description: new fields.StringField({ required: true, blank: true, initial: "" })
+  description: new fields.StringField({ required: true, blank: true, initial: "" }),
+  addedOn: new fields.StringField({ required: true, blank: true, initial: "" }),
+  removedOn: new fields.StringField({ required: true, blank: true, initial: "" }),
+  effects: new fields.ArrayField(effectSchema(), { required: true, initial: [] })
 });
+
+const resourceSchema = () => new fields.SchemaField({
+  id: new fields.StringField({ required: true, blank: false }),
+  name: new fields.StringField({ required: true, blank: true, initial: "" }),
+  type: new fields.StringField({
+    required: true,
+    blank: false,
+    choices: RESOURCE_TYPES,
+    initial: "ordinary"
+  }),
+  value: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
+  max: new fields.NumberField({
+    required: false,
+    nullable: true,
+    integer: true,
+    min: 0,
+    initial: null
+  })
+});
+
+const rangeModifiersSchema = () => new fields.SchemaField(
+  Object.fromEntries(RANGE_BANDS.map(band => [
+    band.id,
+    new fields.NumberField({ required: true, integer: true, initial: 0 })
+  ]))
+);
+
+const rangeDisabledSchema = () => new fields.SchemaField(
+  Object.fromEntries(RANGE_BANDS.map(band => [
+    band.id,
+    new fields.BooleanField({ required: true, initial: false })
+  ]))
+);
 
 const equipmentSchema = () => new fields.SchemaField({
   id: new fields.StringField({ required: true, blank: false }),
   name: new fields.StringField({ required: true, blank: true, initial: "" }),
-  description: new fields.StringField({ required: true, blank: true, initial: "" })
+  description: new fields.StringField({ required: true, blank: true, initial: "" }),
+  type: new fields.StringField({
+    required: true,
+    blank: false,
+    choices: ITEM_TYPES,
+    initial: "misc"
+  }),
+  quantity: new fields.NumberField({ required: true, integer: true, min: 1, initial: 1 }),
+  img: new fields.StringField({ required: true, blank: true, initial: "" }),
+  equipped: new fields.BooleanField({ required: true, initial: false }),
+  defense: new fields.NumberField({ required: true, integer: true, initial: 0 }),
+  weaponType: new fields.StringField({
+    required: true,
+    blank: false,
+    choices: WEAPON_TYPES,
+    initial: "meleeAgi"
+  }),
+  attackBonus: new fields.NumberField({ required: true, integer: true, initial: 0 }),
+  damage: new fields.StringField({ required: true, blank: true, initial: "" }),
+  specialParameter: new fields.StringField({ required: true, blank: true, initial: "" }),
+  specialSkill: new fields.StringField({ required: true, blank: true, initial: "" }),
+  resourceId: new fields.StringField({ required: true, blank: true, initial: "" }),
+  resourceCost: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
+  rangeEnabled: new fields.BooleanField({ required: true, initial: false }),
+  rangeModifiers: rangeModifiersSchema(),
+  rangeDisabled: rangeDisabledSchema(),
+  effects: new fields.ArrayField(effectSchema(), { required: true, initial: [] })
+});
+
+const customAttackSchema = () => new fields.SchemaField({
+  id: new fields.StringField({ required: true, blank: false }),
+  name: new fields.StringField({ required: true, blank: true, initial: "" }),
+  description: new fields.StringField({ required: true, blank: true, initial: "" }),
+  attackBonus: new fields.NumberField({ required: true, integer: true, initial: 0 }),
+  damage: new fields.StringField({ required: true, blank: true, initial: "" }),
+  specialParameter: new fields.StringField({ required: true, blank: true, initial: "" }),
+  specialSkill: new fields.StringField({ required: true, blank: true, initial: "" }),
+  resourceId: new fields.StringField({ required: true, blank: true, initial: "" }),
+  resourceCost: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 })
 });
 
 /**
@@ -46,6 +145,7 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
       ),
       playerName: new fields.StringField({ required: true, blank: true, initial: "" }),
       skills: new fields.ArrayField(skillSchema(), { required: true, initial: [] }),
+      customResources: new fields.ArrayField(resourceSchema(), { required: true, initial: [] }),
       resources: new fields.SchemaField({
         health: new fields.SchemaField({
           value: new fields.NumberField({ required: true, integer: true, initial: 12 }),
@@ -99,11 +199,34 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
       }),
       features: new fields.ArrayField(featureSchema(), { required: true, initial: [] }),
       equipment: new fields.ArrayField(equipmentSchema(), { required: true, initial: [] }),
+      attacks: new fields.ArrayField(customAttackSchema(), { required: true, initial: [] }),
       theme: new fields.SchemaField({
         customized: new fields.BooleanField({ required: true, initial: false }),
         font: new fields.StringField({ required: true, blank: false, initial: "default" }),
         textColor: new fields.StringField({ required: true, blank: false, initial: "#191813" }),
-        backgroundColor: new fields.StringField({ required: true, blank: false, initial: "#f5efe0" })
+        backgroundColor: new fields.StringField({ required: true, blank: false, initial: "#f5efe0" }),
+        borderColor: new fields.StringField({ required: true, blank: false, initial: "#8b3434" }),
+        borderWidth: new fields.NumberField({
+          required: true,
+          integer: true,
+          min: 0,
+          max: MAX_BORDER_WIDTH,
+          initial: 1
+        }),
+        borderOpacity: new fields.NumberField({
+          required: true,
+          integer: true,
+          min: 0,
+          max: 100,
+          initial: 100
+        }),
+        panelBorders: new fields.BooleanField({ required: true, initial: true }),
+        inventoryBackground: new fields.StringField({ required: true, blank: false, initial: "#fffdf7" }),
+        inventoryHeaderBackground: new fields.StringField({ required: true, blank: false, initial: "#f3ead9" }),
+        inventoryBorderColor: new fields.StringField({ required: true, blank: false, initial: "#c9bda8" }),
+        positiveColor: new fields.StringField({ required: true, blank: false, initial: "#2f6a45" }),
+        negativeColor: new fields.StringField({ required: true, blank: false, initial: "#8f2727" }),
+        stressColor: new fields.StringField({ required: true, blank: false, initial: "#3f6fae" })
       }),
       biography: new fields.StringField({ required: true, blank: true, initial: "" })
     };
@@ -111,10 +234,16 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
 
   prepareDerivedData() {
     const definitions = getParameterDefinitions();
+    const effectTotals = collectEffectTotals({
+      skills: this.skills ?? [],
+      features: this.features ?? [],
+      equipment: this.equipment ?? []
+    });
     const values = {};
     for (const definition of definitions) {
       const raw = Number(this.parameters?.[definition.id]);
-      values[definition.id] = Number.isFinite(raw) ? raw : parameterMinimum(definition);
+      const base = Number.isFinite(raw) ? raw : parameterMinimum(definition);
+      values[definition.id] = Math.max(0, base + Number(effectTotals.parameters[definition.id] ?? 0));
     }
 
     const derived = computeDerived({
@@ -128,6 +257,15 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
         initiative: this.resources.initiative.modifier
       }
     });
+
+    derived.healthMax = Math.max(0, derived.healthMax + Number(effectTotals.stats.healthMax ?? 0));
+    derived.stressMax = Math.max(0, derived.stressMax + Number(effectTotals.stats.stressMax ?? 0));
+    derived.defense = Math.max(0, derived.defense + Number(effectTotals.stats.defense ?? 0));
+    derived.initiative += Number(effectTotals.stats.initiative ?? 0);
+    derived.fateMax = Math.max(
+      0,
+      Number(this.resources.fate.max ?? 0) + Number(effectTotals.variables.fateMax ?? 0)
+    );
 
     Object.defineProperty(this, "parameterValues", {
       value: values,

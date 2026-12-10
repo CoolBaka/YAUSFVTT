@@ -51,6 +51,51 @@
   </section>
 
   <section class="settings-section">
+    <h2>{{labels.defaultSkills}}</h2>
+    <p class="hint-line">{{labels.defaultSkillsHint}}</p>
+    {{#if defaultSkills.length}}
+      <div class="settings-table-wrap">
+        <table class="settings-table">
+          <thead>
+            <tr>
+              <th>{{labels.name}}</th>
+              <th>{{labels.defaultSkillsProfessional}}</th>
+              <th>{{labels.defaultSkillsEffects}}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {{#each defaultSkills as |skill|}}
+              <tr>
+                <td>{{skill.name}}</td>
+                <td>
+                  {{#if skill.professional}}
+                    <span class="kind-badge additional">{{skill.professionalLabel}}</span>
+                  {{/if}}
+                </td>
+                <td class="effect-summary-cell">{{#if skill.effectSummary}}{{skill.effectSummary}}{{else}}—{{/if}}</td>
+                <td class="table-actions">
+                  <button type="button" class="icon-button" data-action="editDefaultSkill" data-skill-id="{{skill.id}}" title="{{../labels.edit}}">
+                    <i class="fa-solid fa-pen"></i>
+                  </button>
+                  <button type="button" class="icon-button danger" data-action="removeDefaultSkill" data-skill-id="{{skill.id}}" title="{{../labels.remove}}">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </td>
+              </tr>
+            {{/each}}
+          </tbody>
+        </table>
+      </div>
+    {{else}}
+      <p class="empty-state">{{labels.defaultSkillsEmpty}}</p>
+    {{/if}}
+    <button type="button" class="secondary-button" data-action="addDefaultSkill">
+      <i class="fa-solid fa-plus"></i> {{labels.addDefaultSkill}}
+    </button>
+  </section>
+
+  <section class="settings-section">
     <h2>{{labels.general}}</h2>
     <div class="settings-grid">
       <label class="settings-field">
@@ -103,6 +148,18 @@
         <small>{{labels.startingSkillPointsHint}}</small>
       </label>
 
+      <label class="settings-field">
+        <span>{{labels.maxEquippedArmor}}</span>
+        <input type="number" name="maxEquippedArmor" value="{{maxEquippedArmor}}" min="0" max="99" step="1" />
+        <small>{{labels.maxEquippedArmorHint}}</small>
+      </label>
+
+      <label class="settings-field">
+        <span>{{labels.fistsDamageFormula}}</span>
+        <input type="text" name="fistsDamageFormula" value="{{fistsDamageFormula}}" placeholder="{parameter} + {skill}" />
+        <small>{{labels.fistsDamageFormulaHint}}</small>
+      </label>
+
       <fieldset class="settings-fieldset difficulty-settings">
         <legend>{{labels.difficultyPresets}}</legend>
         <small>{{labels.difficultyPresetsHint}}</small>
@@ -133,6 +190,23 @@
   </section>
 
   <section class="settings-section">
+    <h2>{{labels.itemIcons}}</h2>
+    <p class="hint-line">{{labels.itemIconsHint}}</p>
+    <div class="settings-grid">
+      {{#each itemIconFields as |field|}}
+        <label class="settings-field">
+          <span>{{field.label}}</span>
+          <select name="{{field.name}}">
+            {{#each field.options as |option|}}
+              <option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+      {{/each}}
+    </div>
+  </section>
+
+  <section class="settings-section">
     <h2>{{labels.defaultTheme}}</h2>
     <p class="hint-line">{{labels.defaultThemeHint}}</p>
     <div class="theme-grid">
@@ -152,7 +226,48 @@
         <span>{{labels.backgroundColor}}</span>
         <input type="color" name="backgroundColor" value="{{backgroundColor}}" />
       </label>
+      <label class="theme-field">
+        <span>{{labels.borderColor}}</span>
+        <input type="color" name="borderColor" value="{{borderColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.borderWidth}}</span>
+        <input type="number" name="borderWidth" value="{{borderWidth}}" min="0" max="{{maxBorderWidth}}" step="1" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.borderOpacity}}</span>
+        <input type="number" name="borderOpacity" value="{{borderOpacity}}" min="0" max="100" step="1" />
+      </label>
+      <label class="checkbox-field theme-checkbox-field">
+        <input type="checkbox" name="panelBorders" {{#if panelBorders}}checked{{/if}} />
+        <span>{{labels.panelBorders}}</span>
+      </label>
+      <label class="theme-field">
+        <span>{{labels.inventoryBackground}}</span>
+        <input type="color" name="inventoryBackground" value="{{inventoryBackground}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.inventoryHeaderBackground}}</span>
+        <input type="color" name="inventoryHeaderBackground" value="{{inventoryHeaderBackground}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.inventoryBorderColor}}</span>
+        <input type="color" name="inventoryBorderColor" value="{{inventoryBorderColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.positiveColor}}</span>
+        <input type="color" name="positiveColor" value="{{positiveColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.negativeColor}}</span>
+        <input type="color" name="negativeColor" value="{{negativeColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.stressColor}}</span>
+        <input type="color" name="stressColor" value="{{stressColor}}" />
+      </label>
     </div>
+    <p class="hint-line">{{labels.borderHint}}</p>
   </section>
 
   <footer class="settings-footer">

@@ -1,5 +1,6 @@
 import { MAX_SKILL_LEVEL, PROFESSIONAL_CREATION_LIMIT } from "../config.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
+import { normalizeEffects } from "../rules/effects.mjs";
 import {
   parameterStepCost,
   parameterStepRefund,
@@ -150,7 +151,7 @@ export async function decreaseSkill(actor, skillId) {
  * Add a new skill at level zero. Professional type is allowed; it only counts
  * against the creation cap once it has a positive level.
  */
-export async function addSkill(actor, { name, professional = false, description = "" } = {}) {
+export async function addSkill(actor, { name, professional = false, description = "", effects = [] } = {}) {
   assertCanEdit(actor);
   const cleanName = ensureSkillName(name);
   const skills = plainSkills(actor);
@@ -163,7 +164,9 @@ export async function addSkill(actor, { name, professional = false, description 
     name: cleanName,
     level: 0,
     professional: normalizedProfessional,
-    description: String(description ?? "")
+    default: false,
+    description: String(description ?? ""),
+    effects: normalizeEffects(effects)
   });
   await actor.update({ "system.skills": skills });
   return skills.at(-1).id;
@@ -179,11 +182,13 @@ export async function updateSkill(actor, skillId, patch = {}) {
   const index = skills.findIndex(skill => skill.id === skillId);
   if (index < 0) throw new YausRuleError("unknownSkill");
   const skill = skills[index];
+  if (skill.default) throw new YausRuleError("defaultSkillLocked");
   const next = {
     ...skill,
     name: patch.name === undefined ? skill.name : ensureSkillName(patch.name),
     description: patch.description === undefined ? skill.description : String(patch.description ?? ""),
-    professional: patch.professional === undefined ? skill.professional : Boolean(patch.professional)
+    professional: patch.professional === undefined ? skill.professional : Boolean(patch.professional),
+    effects: patch.effects === undefined ? skill.effects : normalizeEffects(patch.effects)
   };
 
   const phase = currentPhase(actor);
@@ -229,6 +234,7 @@ export async function deleteSkill(actor, skillId) {
   const skills = plainSkills(actor);
   const skill = findSkill(actor, skillId);
   if (!skill) throw new YausRuleError("unknownSkill");
+  if (skill.default) throw new YausRuleError("defaultSkillLocked");
   const phase = currentPhase(actor);
   const refund = skillRemovalRefund(skill.level, {
     phase,

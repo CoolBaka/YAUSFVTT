@@ -38,6 +38,7 @@ export function mapDieFace(face) {
  * @param {number} [input.parameterValue]
  * @param {number} [input.skillLevel]
  * @param {number} [input.modifier]
+ * @param {number} [input.rangeModifier]
  * @param {number|null} [input.difficulty]
  * @returns {{
  *   rawDice: number[],
@@ -46,6 +47,7 @@ export function mapDieFace(face) {
  *   parameterValue: number,
  *   skillLevel: number,
  *   modifier: number,
+ *   rangeModifier: number,
  *   total: number,
  *   difficulty: number|null,
  *   criticalSuccess: boolean,
@@ -58,6 +60,7 @@ export function resolveRoll({
   parameterValue = 0,
   skillLevel = 0,
   modifier = 0,
+  rangeModifier = 0,
   difficulty = null
 }) {
   if (!Array.isArray(rawDice) || rawDice.length !== 2) {
@@ -68,10 +71,17 @@ export function resolveRoll({
   const param = Number(parameterValue);
   const skill = Number(skillLevel);
   const mod = Number(modifier);
-  if (!Number.isFinite(param) || !Number.isFinite(skill) || !Number.isFinite(mod)) {
+  const rangeMod = Number(rangeModifier);
+  if (
+    !Number.isFinite(param)
+    || !Number.isFinite(skill)
+    || !Number.isFinite(mod)
+    || !Number.isFinite(rangeMod)
+  ) {
     throw new YausRuleError("invalidRollValue");
   }
   if (!Number.isInteger(mod)) throw new YausRuleError("invalidModifier");
+  if (!Number.isInteger(rangeMod)) throw new YausRuleError("invalidRangeModifier");
   if (difficulty !== null && difficulty !== undefined && difficulty !== "") {
     difficulty = Number(difficulty);
     if (!Number.isInteger(difficulty) || difficulty < 0) {
@@ -83,7 +93,7 @@ export function resolveRoll({
 
   const mappedDice = rawDice.map(mapDieFace);
   const diceTotal = mappedDice[0] + mappedDice[1];
-  const total = diceTotal + param + skill + mod;
+  const total = diceTotal + param + skill + mod + rangeMod;
   const criticalSuccess = rawDice.every(face => face === 6);
   const criticalFailure = rawDice.every(face => face === 1);
 
@@ -100,6 +110,7 @@ export function resolveRoll({
     parameterValue: param,
     skillLevel: skill,
     modifier: mod,
+    rangeModifier: rangeMod,
     total,
     difficulty,
     criticalSuccess,

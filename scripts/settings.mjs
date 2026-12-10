@@ -1,10 +1,21 @@
-import { SYSTEM_ID, isValidFont } from "./config.mjs";
+import {
+  DEFAULT_ITEM_TYPE_ICONS,
+  ITEM_TYPES,
+  MAX_BORDER_WIDTH,
+  SYSTEM_ID,
+  isValidFont,
+  isValidItemIcon
+} from "./config.mjs";
 import {
   DEFAULT_NPC_POOL_OFFSETS,
   DEFAULT_THEME,
   defaultParameterDefinitions,
   normalizeParameterDefinitions
 } from "./rules/parameters.mjs";
+import {
+  defaultSkillDefinitions,
+  normalizeDefaultSkills
+} from "./rules/default-skills.mjs";
 import {
   DEFAULT_DIFFICULTY_VALUES,
   DIFFICULTY_PRESETS
@@ -18,8 +29,14 @@ export const SETTING_KEYS = Object.freeze({
   STARTING_PARAMETER_POINTS: "startingParameterPoints",
   STARTING_SKILL_POINTS: "startingSkillPoints",
   DEFAULT_THEME: "defaultTheme",
-  DIFFICULTY_PRESETS: "difficultyPresets"
+  DEFAULT_SKILLS: "defaultSkills",
+  ITEM_TYPE_ICONS: "itemTypeIcons",
+  DIFFICULTY_PRESETS: "difficultyPresets",
+  MAX_EQUIPPED_ARMOR: "maxEquippedArmor",
+  FISTS_DAMAGE_FORMULA: "fistsDamageFormula"
 });
+
+export const DEFAULT_FISTS_DAMAGE_FORMULA = "{parameter} + {skill}";
 
 export const SETTINGS_MENU_ID = "configuration";
 
@@ -89,6 +106,24 @@ export function registerSettings() {
     default: { ...DEFAULT_THEME }
   });
 
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.DEFAULT_SKILLS, {
+    name: "YAUS.Settings.DefaultSkills.Name",
+    hint: "YAUS.Settings.DefaultSkills.Hint",
+    scope: "world",
+    config: false,
+    type: Array,
+    default: defaultSkillDefinitions()
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.ITEM_TYPE_ICONS, {
+    name: "YAUS.Settings.ItemIcons.Name",
+    hint: "YAUS.Settings.ItemIcons.Hint",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: { ...DEFAULT_ITEM_TYPE_ICONS }
+  });
+
   game.settings.register(SYSTEM_ID, SETTING_KEYS.DIFFICULTY_PRESETS, {
     name: "YAUS.Settings.DifficultyPresets.Name",
     hint: "YAUS.Settings.DifficultyPresets.Hint",
@@ -96,6 +131,24 @@ export function registerSettings() {
     config: false,
     type: Object,
     default: { ...DEFAULT_DIFFICULTY_VALUES }
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.MAX_EQUIPPED_ARMOR, {
+    name: "YAUS.Settings.MaxEquippedArmor.Name",
+    hint: "YAUS.Settings.MaxEquippedArmor.Hint",
+    scope: "world",
+    config: false,
+    type: Number,
+    default: 1
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.FISTS_DAMAGE_FORMULA, {
+    name: "YAUS.Settings.FistsDamageFormula.Name",
+    hint: "YAUS.Settings.FistsDamageFormula.Hint",
+    scope: "world",
+    config: false,
+    type: String,
+    default: DEFAULT_FISTS_DAMAGE_FORMULA
   });
 }
 
@@ -139,15 +192,77 @@ export function getStartingSkillPoints() {
   return numberSetting(SETTING_KEYS.STARTING_SKILL_POINTS, 24, { min: 0, max: 999 });
 }
 
-/** @returns {{font: string, textColor: string, backgroundColor: string}} */
+/** Number of armor items a character may equip without a warning. */
+export function getMaxEquippedArmor() {
+  return numberSetting(SETTING_KEYS.MAX_EQUIPPED_ARMOR, 1, { min: 0, max: 99 });
+}
+
+/** Damage formula for the built-in Fists attack. */
+export function getFistsDamageFormula() {
+  const raw = String(
+    game.settings.get(SYSTEM_ID, SETTING_KEYS.FISTS_DAMAGE_FORMULA) ?? ""
+  ).trim();
+  return raw || DEFAULT_FISTS_DAMAGE_FORMULA;
+}
+
+/** Replace fists formula placeholders with the values used by the attack. */
+export function resolveFistsDamageFormula(formula, parameterValue, skillLevel) {
+  return String(formula ?? DEFAULT_FISTS_DAMAGE_FORMULA)
+    .replaceAll("{parameter}", String(parameterValue))
+    .replaceAll("{skill}", String(skillLevel))
+    .replaceAll("@parameter", String(parameterValue))
+    .replaceAll("@skill", String(skillLevel));
+}
+
+/** @returns {{font: string, textColor: string, backgroundColor: string, borderColor: string, borderWidth: number, borderOpacity: number, panelBorders: boolean, inventoryBackground: string, inventoryHeaderBackground: string, inventoryBorderColor: string, positiveColor: string, negativeColor: string, stressColor: string}} */
 export function getDefaultTheme() {
   const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.DEFAULT_THEME);
   const color = /^#[0-9a-f]{6}$/i;
   return {
     font: isValidFont(raw?.font) ? raw.font : DEFAULT_THEME.font,
     textColor: color.test(raw?.textColor) ? raw.textColor : DEFAULT_THEME.textColor,
-    backgroundColor: color.test(raw?.backgroundColor) ? raw.backgroundColor : DEFAULT_THEME.backgroundColor
+    backgroundColor: color.test(raw?.backgroundColor) ? raw.backgroundColor : DEFAULT_THEME.backgroundColor,
+    borderColor: color.test(raw?.borderColor) ? raw.borderColor : DEFAULT_THEME.borderColor,
+    borderWidth: clampInteger(raw?.borderWidth, DEFAULT_THEME.borderWidth, 0, MAX_BORDER_WIDTH),
+    borderOpacity: clampInteger(raw?.borderOpacity, DEFAULT_THEME.borderOpacity, 0, 100),
+    panelBorders: raw?.panelBorders === undefined
+      ? DEFAULT_THEME.panelBorders
+      : raw.panelBorders !== false && raw.panelBorders !== "false",
+    inventoryBackground: color.test(raw?.inventoryBackground)
+      ? raw.inventoryBackground
+      : DEFAULT_THEME.inventoryBackground,
+    inventoryHeaderBackground: color.test(raw?.inventoryHeaderBackground)
+      ? raw.inventoryHeaderBackground
+      : DEFAULT_THEME.inventoryHeaderBackground,
+    inventoryBorderColor: color.test(raw?.inventoryBorderColor)
+      ? raw.inventoryBorderColor
+      : DEFAULT_THEME.inventoryBorderColor,
+    positiveColor: color.test(raw?.positiveColor)
+      ? raw.positiveColor
+      : DEFAULT_THEME.positiveColor,
+    negativeColor: color.test(raw?.negativeColor)
+      ? raw.negativeColor
+      : DEFAULT_THEME.negativeColor,
+    stressColor: color.test(raw?.stressColor)
+      ? raw.stressColor
+      : DEFAULT_THEME.stressColor
   };
+}
+
+/** @returns {{id: string, name: string, professional: boolean, description: string, effects: object[]}[]} */
+export function getDefaultSkills() {
+  return normalizeDefaultSkills(
+    game.settings.get(SYSTEM_ID, SETTING_KEYS.DEFAULT_SKILLS)
+  );
+}
+
+/** @returns {{weapon: string, armor: string, clothing: string, misc: string}} */
+export function getItemTypeIcons() {
+  const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.ITEM_TYPE_ICONS);
+  return Object.fromEntries(ITEM_TYPES.map(type => [
+    type,
+    isValidItemIcon(type, raw?.[type]) ? raw[type] : DEFAULT_ITEM_TYPE_ICONS[type]
+  ]));
 }
 
 function clampInteger(value, fallback, min, max) {

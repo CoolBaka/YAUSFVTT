@@ -1,7 +1,24 @@
 import { SYSTEM_ID } from "../config.mjs";
 import { DIFFICULTY_PRESETS } from "../rules/dice.mjs";
-import { getParameterDefinitions, getDifficultyPresets } from "../settings.mjs";
+import {
+  getParameterDefinitions,
+  getDifficultyPresets,
+  getFistsDamageFormula,
+  resolveFistsDamageFormula
+} from "../settings.mjs";
 import { parameterLabel, parameterAbbreviation } from "../helpers/parameters.mjs";
+import { resourceOptions } from "../helpers/resources.mjs";
+import {
+  actorTokenId,
+  battlefieldTargetRanges
+} from "../helpers/battlefield.mjs";
+import {
+  isRangeDisabled,
+  rangeModifierFor,
+  rangeOptions,
+  signedNumber
+} from "../helpers/range.mjs";
+import { userTargets } from "../helpers/targets.mjs";
 import { executeRoll } from "../services/rolls.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 
@@ -12,11 +29,37 @@ const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
  * selectable, so any skill can be used with any parameter.
  */
 export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
-  constructor({ actor, skillId = "", parameterId = "" } = {}) {
+  constructor({
+    actor,
+    skillId = "",
+    parameterId = "",
+    modifier = 0,
+    damageFormula = "",
+    damageMode = "",
+    parameterIds = null,
+    resourceId = "",
+    resourceCost = 0,
+    useResource = false,
+    range = null,
+    distance = "",
+    melee = false,
+    attack = false
+  } = {}) {
     super();
     this.actor = actor;
     this.initialSkillId = skillId;
     this.initialParameterId = parameterId;
+    this.initialModifier = Number(modifier) || 0;
+    this.damageFormula = String(damageFormula ?? "").trim();
+    this.damageMode = String(damageMode ?? "");
+    this.parameterIds = Array.isArray(parameterIds) ? parameterIds : null;
+    this.initialResourceId = String(resourceId ?? "");
+    this.initialResourceCost = Math.max(0, Number(resourceCost) || 0);
+    this.initialUseResource = Boolean(useResource);
+    this.range = range ?? null;
+    this.initialDistance = String(distance ?? "");
+    this.isMelee = Boolean(melee);
+    this.isAttack = Boolean(attack);
   }
 
   static DEFAULT_OPTIONS = {
@@ -47,11 +90,16 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
     const definitions = getParameterDefinitions();
-    const parameters = definitions.map(definition => ({
+    const filtered = this.parameterIds
+      ? definitions.filter(definition => this.parameterIds.includes(definition.id))
+      : definitions;
+    const available = filtered.length ? filtered : definitions;
+    const effectiveParameters = this.actor.system.parameterValues ?? {};
+    const parameters = available.map(definition => ({
       id: definition.id,
       label: parameterLabel(definition),
       abbreviation: parameterAbbreviation(definition),
-      value: Number(this.actor.system.parameters?.[definition.id] ?? 0),
+      value: Number(effectiveParameters[definition.id] ?? this.actor.system.parameters?.[definition.id] ?? 0),
       selected: definition.id === this.initialParameterId
     }));
     if (!parameters.some(parameter => parameter.selected)) {
@@ -64,13 +112,44 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       label: `${skill.name} (${skill.level})`,
       selected: skill.id === this.initialSkillId
     }));
+    const resources = resourceOptions(this.actor.system.customResources ?? []).map(resource => ({
+      ...resource,
+      selected: resource.id === this.initialResourceId
+    }));
+    if (this.initialUseResource && !resources.some(resource => resource.selected) && resources.length) {
+      resources[0].selected = true;
+    }
+    const useResource = this.initialUseResource && resources.length > 0;
+    const attackTargets = this._attackTargets();
+    const autoRange = attackTargets.length && attackTargets.every(target => target.distance)
+      ? attackTargets[0].distance
+      : null;
+    const selectedDistance = autoRange || this.initialDistance || "normal";
+    const rangeLocked = Boolean(autoRange);
+    const rangeConflict = new Set(
+      attackTargets.map(target => target.distance).filter(Boolean)
+    ).size > 1;
+    const distanceOptions = rangeOptions(this.range, selectedDistance);
+    const selectedRangeOption = distanceOptions.find(option => option.selected);
+    const rangeModifier = rangeModifierFor(this.range, selectedDistance);
+    const rangeDisabled = isRangeDisabled(this.range, selectedDistance);
+    let rangeHint = "";
+    if (rangeLocked) {
+      rangeHint = rangeConflict
+        ? game.i18n.localize("YAUS.Roll.RangeConflictHint")
+        : game.i18n.format("YAUS.Roll.RangeBattlefieldHint", {
+          range: selectedRangeOption?.label ?? ""
+        });
+    }
+    const meleeWarning = this.isMelee
+      && attackTargets.some(target => target.distance && target.distance !== "cqb");
     const difficultyValues = getDifficultyPresets();
     const difficultyButtons = [
       {
         id: "none",
         value: "none",
         label: game.i18n.localize("YAUS.Roll.NoDifficulty"),
-        selected: false
+        selected: true
       },
       ...DIFFICULTY_PRESETS.map(preset => ({
         id: preset.id,
@@ -82,7 +161,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         id: "custom",
         value: "custom",
         label: game.i18n.localize("YAUS.Roll.Custom"),
-        selected: true
+        selected: false
       }
     ];
 
@@ -92,7 +171,28 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       parameters,
       skills,
       hasSkills: skills.length > 0,
+      resources,
+      hasResources: resources.length > 0,
+      useResource,
+      resourceCost: this.initialResourceCost > 0 ? this.initialResourceCost : 1,
+      modifier: this.initialModifier,
       difficultyButtons,
+      hasDamage: Boolean(this.damageFormula) || this.damageMode === "fists",
+      damageFormula: this.damageFormula,
+      damageMode: this.damageMode,
+      isAttack: this.isAttack,
+      attackTargets,
+      hasAttackTargets: attackTargets.length > 0,
+      range: this.range,
+      distanceOptions,
+      selectedDistance,
+      selectedRangeLabel: selectedRangeOption?.label ?? "",
+      rangeLocked,
+      rangeHint,
+      rangeModifier,
+      rangeModifierText: signedNumber(rangeModifier),
+      rangeDisabled,
+      meleeWarning,
       labels: {
         title: game.i18n.localize("YAUS.Roll.Title"),
         parameter: game.i18n.localize("YAUS.Roll.Parameter"),
@@ -105,10 +205,36 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         custom: game.i18n.localize("YAUS.Roll.Custom"),
         customDifficulty: game.i18n.localize("YAUS.Roll.CustomDifficulty"),
         formula: game.i18n.localize("YAUS.Roll.Formula"),
+        damage: game.i18n.localize("YAUS.Roll.Damage"),
+        useResource: game.i18n.localize("YAUS.Roll.UseResource"),
+        resource: game.i18n.localize("YAUS.Roll.Resource"),
+        resourceCost: game.i18n.localize("YAUS.Roll.ResourceCost"),
+        resourceHint: game.i18n.localize("YAUS.Roll.ResourceHint"),
+        noResource: game.i18n.localize("YAUS.Roll.NoResource"),
+        range: game.i18n.localize("YAUS.Roll.Range"),
+        rangeModifier: game.i18n.localize("YAUS.Roll.RangeModifier"),
+        rangeDisabled: game.i18n.localize("YAUS.Roll.RangeDisabled"),
+        notInCqbWarning: game.i18n.localize("YAUS.Roll.NotInCqbWarning"),
+        targets: game.i18n.localize("YAUS.Roll.Targets"),
+        noTargets: game.i18n.localize("YAUS.Roll.NoTargets"),
+        defense: game.i18n.localize("YAUS.Roll.Defense"),
         roll: game.i18n.localize("YAUS.Roll.Roll"),
         cancel: game.i18n.localize("YAUS.Common.Cancel")
       }
     };
+  }
+
+  _attackTargets() {
+    if (!this.isAttack) return [];
+    return battlefieldTargetRanges(
+      actorTokenId(this.actor),
+      userTargets()
+    ).map(target => ({
+      ...target,
+      rangeLabel: target.distance
+        ? game.i18n.localize(`YAUS.Range.${target.distance}`)
+        : ""
+    }));
   }
 
   _onRender(context, options) {
@@ -117,13 +243,37 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.form.addEventListener("input", this._updatePreview.bind(this));
     this.form.addEventListener("change", this._updatePreview.bind(this));
     this.form.addEventListener("change", this._updateDifficultyVisibility.bind(this));
+    this.form.addEventListener("change", this._updateResourceVisibility.bind(this));
+    this.form.addEventListener("change", this._updateRangeState.bind(this));
     this._updatePreview();
     this._updateDifficultyVisibility();
+    this._updateResourceVisibility();
+    this._updateRangeState();
+  }
+
+  _updateRangeState() {
+    if (!this.form || !this.isAttack) return;
+    const distance = this.form.elements.namedItem("distance")?.value;
+    const disabled = isRangeDisabled(this.range, distance);
+    const warning = this.element?.querySelector("[data-range-warning]");
+    if (warning) warning.hidden = !disabled;
+    const submit = this.form.querySelector("button[type='submit']");
+    if (submit) submit.disabled = disabled;
+    const modifier = this.element?.querySelector(".range-modifier-value");
+    if (modifier) modifier.textContent = signedNumber(rangeModifierFor(this.range, distance));
+    this._updatePreview();
+  }
+
+  _updateResourceVisibility() {
+    if (!this.form) return;
+    const checkbox = this.form.elements.namedItem("useResource");
+    const details = this.element?.querySelector("[data-resource-details]");
+    if (checkbox && details) details.hidden = !checkbox.checked;
   }
 
   _updateDifficultyVisibility() {
-    if (!this.form) return;
-    const mode = this.form.elements.namedItem("difficultyMode")?.value ?? "custom";
+    if (!this.form || this.isAttack) return;
+    const mode = this.form.elements.namedItem("difficultyMode")?.value ?? "none";
     const custom = this.element?.querySelector("[data-custom-difficulty]");
     if (custom) custom.hidden = mode !== "custom";
   }
@@ -135,10 +285,16 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const skillId = this.form.elements.namedItem("skillId")?.value;
     const modifier = Number(this.form.elements.namedItem("modifier")?.value || 0);
     const definition = getParameterDefinitions().find(entry => entry.id === parameterId);
-    const parameterValue = Number(this.actor.system.parameters?.[parameterId] ?? 0);
+    const parameterValue = Number(
+      this.actor.system.parameterValues?.[parameterId]
+      ?? this.actor.system.parameters?.[parameterId]
+      ?? 0
+    );
     const skill = skillId ? (this.actor.system.skills ?? []).find(entry => entry.id === skillId) : null;
     const skillLevel = Number(skill?.level ?? 0);
     const skillName = skill?.name ?? game.i18n.localize("YAUS.Roll.NoSkill");
+    const distance = this.form.elements.namedItem("distance")?.value;
+    const rangeModifier = this.isAttack ? rangeModifierFor(this.range, distance) : 0;
 
     const parts = [
       "2d6",
@@ -146,26 +302,59 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       `${skillLevel} ${skillName}`.trim()
     ];
     if (modifier) parts.push(`${modifier > 0 ? "+" : "−"}${Math.abs(modifier)}`);
-    const fixed = parameterValue + skillLevel + modifier;
+    if (rangeModifier) parts.push(`${rangeModifier > 0 ? "+" : "−"}${Math.abs(rangeModifier)}`);
+    const fixed = parameterValue + skillLevel + modifier + rangeModifier;
     preview.textContent = `${parts.join(" + ").replaceAll("+ −", "−")} = 2d6 + ${fixed}`;
+
+    const damagePreview = this.element?.querySelector(".damage-preview-value");
+    if (damagePreview) {
+      damagePreview.textContent = this.damageMode === "fists"
+        ? resolveFistsDamageFormula(
+          getFistsDamageFormula(),
+          parameterValue,
+          skillLevel
+        )
+        : this.damageFormula;
+    }
   }
 
   static async _onSubmit(event, form, formData) {
     const data = formData.object;
-    const mode = String(data.difficultyMode ?? "custom");
     let difficulty = null;
-    if (mode === "custom") {
-      difficulty = Number(data.customDifficulty);
-    } else if (mode !== "none") {
-      difficulty = Number(mode);
+    if (!this.isAttack) {
+      const mode = String(data.difficultyMode ?? "none");
+      if (mode === "custom") {
+        difficulty = Number(data.customDifficulty);
+      } else if (mode !== "none") {
+        difficulty = Number(mode);
+      }
     }
+    const useResource = data.useResource === true
+      || data.useResource === "true"
+      || data.useResource === "on";
+    const resourceId = useResource ? String(data.resourceId ?? "") : "";
+    const resourceCost = useResource ? Number(data.resourceCost ?? 0) : 0;
+    const distance = this.isAttack ? String(data.distance ?? "normal") : null;
+    const targets = this.isAttack ? this._attackTargets() : userTargets();
+    const meleeWarning = this.isMelee
+      && this.isAttack
+      && targets.some(target => target.distance && target.distance !== "cqb");
 
     try {
       await executeRoll(this.actor, {
         parameterId: String(data.parameterId ?? ""),
         skillId: data.skillId ? String(data.skillId) : null,
         modifier: Number(data.modifier ?? 0),
-        difficulty
+        difficulty,
+        damageFormula: this.damageFormula,
+        damageMode: this.damageMode,
+        resourceId,
+        resourceCost,
+        distance,
+        range: this.range,
+        meleeWarning,
+        isAttack: this.isAttack,
+        targets
       });
       await this.close();
     } catch (error) {

@@ -11,8 +11,68 @@
       {{/each}}
     </select>
   </label>
+  <div class="form-row" data-temporary-fields {{#unless isTemporary}}hidden{{/unless}}>
+    <label class="form-field">
+      <span>{{labels.addedOn}}</span>
+      <input type="text" name="addedOn" value="{{addedOn}}" />
+    </label>
+    <label class="form-field">
+      <span>{{labels.removedOn}}</span>
+      <input type="text" name="removedOn" value="{{removedOn}}" />
+    </label>
+  </div>
   <label class="form-field">
     <span>{{labels.description}}</span>
-    <textarea name="description" rows="6">{{description}}</textarea>
+    <textarea name="description" rows="5">{{description}}</textarea>
   </label>
+
+  <details class="effects-editor">
+    <summary>
+      <i class="fa-solid fa-gear"></i>
+      {{labels.mechanicalChanges}}{{#if effects.length}} ({{effects.length}}){{/if}}
+    </summary>
+    <div class="effects-editor-body">
+      <div class="effects-list" data-effects-list>
+        {{#each effects as |effect|}}
+          <div class="effect-row" data-effect-row>
+            <select data-effect-category aria-label="{{../labels.mechanicalChanges}}">
+              {{#each ../effectCategories as |category|}}
+                <option value="{{category.id}}" {{#if (eq category.id effect.category)}}selected{{/if}}>{{category.label}}</option>
+              {{/each}}
+            </select>
+            <select data-effect-target aria-label="{{../labels.mechanicalChanges}}">
+              {{#each ../effectTargets as |target|}}
+                <option value="{{target.value}}" data-category="{{target.category}}" {{#if (eq target.value effect.target)}}selected{{/if}}>{{target.label}}</option>
+              {{/each}}
+            </select>
+            <input type="number" data-effect-value value="{{effect.value}}" step="1" aria-label="{{../labels.effectValue}}" />
+            <button type="button" class="icon-button danger" data-remove-effect title="{{../labels.removeEffect}}">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        {{/each}}
+      </div>
+      <button type="button" class="secondary-button" data-add-effect>
+        <i class="fa-solid fa-plus"></i> {{labels.addEffect}}
+      </button>
+      <template data-effect-template>
+        <div class="effect-row" data-effect-row>
+          <select data-effect-category>
+            {{#each effectCategories as |category|}}
+              <option value="{{category.id}}" {{#if (eq category.id "stat")}}selected{{/if}}>{{category.label}}</option>
+            {{/each}}
+          </select>
+          <select data-effect-target>
+            {{#each effectTargets as |target|}}
+              <option value="{{target.value}}" data-category="{{target.category}}" {{#if (eq target.value "stat.healthMax")}}selected{{/if}}>{{target.label}}</option>
+            {{/each}}
+          </select>
+          <input type="number" data-effect-value value="0" step="1" />
+          <button type="button" class="icon-button danger" data-remove-effect>
+            <i class="fa-solid fa-trash"></i>
+          </button>
+        </div>
+      </template>
+    </div>
+  </details>
 </div>

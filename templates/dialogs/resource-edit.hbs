@@ -1,0 +1,25 @@
+<div class="yaus-dialog-body">
+  <label class="form-field">
+    <span>{{labels.name}}</span>
+    <input type="text" name="name" value="{{name}}" autofocus />
+  </label>
+  <label class="form-field">
+    <span>{{labels.type}}</span>
+    <select name="type">
+      {{#each typeOptions as |option|}}
+        <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+      {{/each}}
+    </select>
+  </label>
+  <div class="form-row">
+    <label class="form-field">
+      <span>{{labels.value}}</span>
+      <input type="number" name="value" value="{{value}}" min="0" step="1" />
+    </label>
+    <label class="form-field">
+      <span>{{labels.max}}</span>
+      <input type="number" name="max" value="{{max}}" min="0" step="1" placeholder="—" />
+      <small>{{labels.maxHint}}</small>
+    </label>
+  </div>
+</div>

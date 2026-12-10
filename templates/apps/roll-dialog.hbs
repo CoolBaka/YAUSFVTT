@@ -18,28 +18,94 @@
   </label>
   <label class="form-field">
     <span>{{labels.modifier}}</span>
-    <input type="number" name="modifier" value="0" step="1" />
+    <input type="number" name="modifier" value="{{modifier}}" step="1" />
     <small>{{labels.modifierHint}}</small>
   </label>
-  <fieldset class="form-field difficulty-fieldset">
-    <legend>{{labels.difficulty}}</legend>
-    <div class="difficulty-buttons">
-      {{#each difficultyButtons as |difficulty|}}
-        <label class="difficulty-button">
-          <input type="radio" name="difficultyMode" value="{{difficulty.value}}" {{#if difficulty.selected}}checked{{/if}} />
-          <span>{{difficulty.label}}</span>
-        </label>
-      {{/each}}
+  {{#if hasResources}}
+    <label class="checkbox-field resource-use-toggle">
+      <input type="checkbox" name="useResource" {{#if useResource}}checked{{/if}} />
+      <span>{{labels.useResource}}</span>
+    </label>
+    <div class="resource-use-fields" data-resource-details {{#unless useResource}}hidden{{/unless}}>
+      <label class="form-field">
+        <span>{{labels.resource}}</span>
+        <select name="resourceId">
+          {{#each resources as |resource|}}
+            <option value="{{resource.id}}" {{#if resource.selected}}selected{{/if}}>{{resource.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="form-field">
+        <span>{{labels.resourceCost}}</span>
+        <input type="number" name="resourceCost" value="{{resourceCost}}" min="1" step="1" />
+        <small>{{labels.resourceHint}}</small>
+      </label>
     </div>
-  </fieldset>
-  <label class="form-field" data-custom-difficulty>
-    <span>{{labels.customDifficulty}}</span>
-    <input type="number" name="customDifficulty" value="10" min="0" step="1" />
-  </label>
+  {{/if}}
+  {{#if isAttack}}
+    <fieldset class="form-field range-fieldset">
+      <legend>{{labels.range}}</legend>
+      {{#if rangeLocked}}
+        <div class="readonly-field range-readonly">
+          <span>{{selectedRangeLabel}}</span>
+          <input type="hidden" name="distance" value="{{selectedDistance}}" />
+        </div>
+        <small>{{rangeHint}}</small>
+      {{else}}
+        <select name="distance">
+          {{#each distanceOptions as |option|}}
+            <option value="{{option.id}}" {{#if option.selected}}selected{{/if}} {{#if option.disabled}}disabled{{/if}}>{{option.label}}</option>
+          {{/each}}
+        </select>
+      {{/if}}
+      <div class="range-modifier-line">
+        <span>{{labels.rangeModifier}}</span>
+        <strong class="range-modifier-value">{{rangeModifierText}}</strong>
+      </div>
+      {{#if meleeWarning}}
+        <p class="range-warning melee-warning"><i class="fa-solid fa-circle-exclamation"></i> {{labels.notInCqbWarning}}</p>
+      {{/if}}
+      <p class="range-warning" data-range-warning {{#unless rangeDisabled}}hidden{{/unless}}>{{labels.rangeDisabled}}</p>
+    </fieldset>
+    <div class="attack-targets">
+      <span>{{labels.targets}}</span>
+      {{#if hasAttackTargets}}
+        <ul>
+          {{#each attackTargets as |target|}}
+            <li>{{target.name}} — {{../labels.defense}} {{target.defense}}{{#if target.rangeLabel}} — {{../labels.range}} {{target.rangeLabel}}{{/if}}</li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <p>{{labels.noTargets}}</p>
+      {{/if}}
+    </div>
+  {{else}}
+    <fieldset class="form-field difficulty-fieldset">
+      <legend>{{labels.difficulty}}</legend>
+      <div class="difficulty-buttons">
+        {{#each difficultyButtons as |difficulty|}}
+          <label class="difficulty-button">
+            <input type="radio" name="difficultyMode" value="{{difficulty.value}}" {{#if difficulty.selected}}checked{{/if}} />
+            <span>{{difficulty.label}}</span>
+          </label>
+        {{/each}}
+      </div>
+    </fieldset>
+    <label class="form-field" data-custom-difficulty>
+      <span>{{labels.customDifficulty}}</span>
+      <input type="number" name="customDifficulty" value="10" min="0" step="1" />
+    </label>
+  {{/if}}
   <div class="roll-preview">
     <span>{{labels.formula}}</span>
     <strong class="roll-preview-value">2d6</strong>
   </div>
+  {{#if hasDamage}}
+    <div class="roll-preview damage-preview">
+      <span>{{labels.damage}}</span>
+      <strong class="damage-preview-value">{{damageFormula}}</strong>
+    </div>
+  {{/if}}
   <footer class="dialog-footer">
     <button type="button" class="secondary-button" data-action="cancel">{{labels.cancel}}</button>
     <button type="submit" class="primary-button"><i class="fa-solid fa-dice"></i> {{labels.roll}}</button>

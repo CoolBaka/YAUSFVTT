@@ -47,7 +47,15 @@ test("common error codes used by rules are localized", () => {
     "skillNameRequired",
     "alreadyConfirmed",
     "unspentCreationPoints",
-    "invalidNpcPool"
+    "invalidNpcPool",
+    "unknownResource",
+    "invalidResource",
+    "insufficientResource",
+    "invalidResourceAmount",
+    "invalidRange",
+    "rangeDisabled",
+    "invalidRangeModifier",
+    "invalidBattlefieldField"
   ];
   for (const code of codes) {
     assert.ok(en[`YAUS.Errors.${code}`], `English missing ${code}`);

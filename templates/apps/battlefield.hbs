@@ -1,0 +1,117 @@
+<div class="battlefield-shell">
+  <header class="battlefield-header" data-battlefield-drag>
+    <div class="battlefield-title">
+      <i class="fa-solid fa-sword"></i>
+      <span>{{localize "YAUS.Battle.OverlayTitle"}}</span>
+    </div>
+    <div class="battlefield-header-meta">
+      {{#if combat}}
+        {{#if combat.started}}
+          <span class="battlefield-round">{{localize "YAUS.Battle.Round"}} {{combat.round}}</span>
+        {{/if}}
+      {{/if}}
+      <button type="button" class="battlefield-close" data-battlefield-close title="{{localize 'YAUS.Battle.HideForMe'}}">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+  </header>
+
+  <div class="battlefield-body">
+    <section class="battlefield-zone battlefield-not-in-battle" style="--battlefield-columns: {{notInBattle.columns}}">
+      <h4>{{notInBattle.label}}</h4>
+      <div class="battlefield-rows">
+        {{#each notInBattle.rows as |row|}}
+          <div class="battlefield-row">
+            {{#each row.slots as |slot|}}
+              <div class="battle-slot {{#if slot.token}}filled{{/if}}" data-battlefield-slot data-field="{{slot.field}}" data-slot-index="{{slot.index}}">
+                {{#if slot.token}}
+                  <div class="battle-token {{#if slot.token.targeted}}targeted{{/if}}" draggable="{{#if @root.isGM}}true{{else}}false{{/if}}" data-battlefield-token data-token-id="{{slot.token.id}}" title="{{slot.token.name}} — {{localize 'YAUS.Battle.TargetToken'}}">
+                    <img src="{{slot.token.img}}" alt="{{slot.token.name}}" />
+                    <span class="battle-token-name">{{slot.token.name}}</span>
+                    <div class="battle-token-stats">
+                      {{#if @root.isGM}}
+                        <button type="button" class="battle-move-button" data-battlefield-move="left" data-token-id="{{slot.token.id}}" {{#unless slot.token.canMoveLeft}}disabled{{/unless}} title="{{localize 'YAUS.Battle.MoveLeft'}}">
+                          <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+                      {{/if}}
+                      <div class="battle-token-vitals" title="{{localize 'YAUS.Stats.HP'}} {{slot.token.hp.value}} / {{slot.token.hp.max}}">
+                        <div class="battle-hp-bar"><span class="battle-hp-fill" style="width: {{slot.token.hp.percent}}%"></span><strong class="battle-hp-value">{{slot.token.hp.value}}</strong></div>
+                        <span class="battle-defense"><i class="fa-solid fa-shield-halved"></i> {{slot.token.defense}}</span>
+                      </div>
+                      {{#if @root.isGM}}
+                        <button type="button" class="battle-move-button" data-battlefield-move="right" data-token-id="{{slot.token.id}}" {{#unless slot.token.canMoveRight}}disabled{{/unless}} title="{{localize 'YAUS.Battle.MoveRight'}}">
+                          <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                      {{/if}}
+                    </div>
+                    {{#if @root.isGM}}
+                      <button type="button" class="battle-token-remove" data-battlefield-remove data-token-id="{{slot.token.id}}" title="{{localize 'YAUS.Battle.RemoveToken'}}">
+                        <i class="fa-solid fa-xmark"></i>
+                      </button>
+                    {{/if}}
+                  </div>
+                {{else}}
+                  {{#if @root.isGM}}<span class="battle-slot-empty"><i class="fa-solid fa-plus"></i></span>{{/if}}
+                {{/if}}
+              </div>
+            {{/each}}
+          </div>
+        {{/each}}
+      </div>
+    </section>
+
+    <section class="battlefield-distance">
+      <h4>{{localize "YAUS.Battle.Distance"}}</h4>
+      <div class="battlefield-distance-grid">
+        {{#each distanceFields as |field|}}
+          <div class="battlefield-zone" style="--battlefield-columns: {{field.columns}}">
+            <h5>{{field.label}}</h5>
+            <div class="battlefield-rows">
+              {{#each field.rows as |row|}}
+                <div class="battlefield-row">
+                  {{#each row.slots as |slot|}}
+                    <div class="battle-slot {{#if slot.token}}filled{{/if}}" data-battlefield-slot data-field="{{slot.field}}" data-slot-index="{{slot.index}}">
+                      {{#if slot.token}}
+                        <div class="battle-token {{#if slot.token.targeted}}targeted{{/if}}" draggable="{{#if @root.isGM}}true{{else}}false{{/if}}" data-battlefield-token data-token-id="{{slot.token.id}}" title="{{slot.token.name}} — {{localize 'YAUS.Battle.TargetToken'}}">
+                          <img src="{{slot.token.img}}" alt="{{slot.token.name}}" />
+                          <span class="battle-token-name">{{slot.token.name}}</span>
+                          <div class="battle-token-stats">
+                            {{#if @root.isGM}}
+                              <button type="button" class="battle-move-button" data-battlefield-move="left" data-token-id="{{slot.token.id}}" {{#unless slot.token.canMoveLeft}}disabled{{/unless}} title="{{localize 'YAUS.Battle.MoveLeft'}}">
+                                <i class="fa-solid fa-chevron-left"></i>
+                              </button>
+                            {{/if}}
+                            <div class="battle-token-vitals" title="{{localize 'YAUS.Stats.HP'}} {{slot.token.hp.value}} / {{slot.token.hp.max}}">
+                              <div class="battle-hp-bar"><span class="battle-hp-fill" style="width: {{slot.token.hp.percent}}%"></span><strong class="battle-hp-value">{{slot.token.hp.value}}</strong></div>
+                              <span class="battle-defense"><i class="fa-solid fa-shield-halved"></i> {{slot.token.defense}}</span>
+                            </div>
+                            {{#if @root.isGM}}
+                              <button type="button" class="battle-move-button" data-battlefield-move="right" data-token-id="{{slot.token.id}}" {{#unless slot.token.canMoveRight}}disabled{{/unless}} title="{{localize 'YAUS.Battle.MoveRight'}}">
+                                <i class="fa-solid fa-chevron-right"></i>
+                              </button>
+                            {{/if}}
+                          </div>
+                          {{#if @root.isGM}}
+                            <button type="button" class="battle-token-remove" data-battlefield-remove data-token-id="{{slot.token.id}}" title="{{localize 'YAUS.Battle.RemoveToken'}}">
+                              <i class="fa-solid fa-xmark"></i>
+                            </button>
+                          {{/if}}
+                        </div>
+                      {{else}}
+                        {{#if @root.isGM}}<span class="battle-slot-empty"><i class="fa-solid fa-plus"></i></span>{{/if}}
+                      {{/if}}
+                    </div>
+                  {{/each}}
+                </div>
+              {{/each}}
+            </div>
+          </div>
+        {{/each}}
+      </div>
+    </section>
+
+    <p class="battlefield-hint">
+      {{#if isGM}}{{localize "YAUS.Battle.Hint"}}{{else}}{{localize "YAUS.Battle.ReadOnlyHint"}}{{/if}}
+    </p>
+  </div>
+</div>

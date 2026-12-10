@@ -1,4 +1,4 @@
-import { SYSTEM_ID } from "../config.mjs";
+import { ITEM_ICON_OPTIONS, ITEM_TYPES, MAX_BORDER_WIDTH, SYSTEM_ID } from "../config.mjs";
 import { baseParameterCount } from "../rules/parameters.mjs";
 import { getNpcPoolOffsets } from "../settings.mjs";
 import {
@@ -8,10 +8,16 @@ import {
   settingsSnapshot,
   updateParameter
 } from "../services/parameter-admin.mjs";
+import {
+  createDefaultSkill,
+  removeDefaultSkill,
+  updateDefaultSkill
+} from "../services/skill-admin.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 import { fontOptionsContext } from "../helpers/theme.mjs";
+import { summarizeEffects } from "../helpers/effects.mjs";
 import { parameterAbbreviation, parameterLabel } from "../helpers/parameters.mjs";
-import { confirmDelete, openParameterDialog } from "./form-dialogs.mjs";
+import { confirmDelete, openParameterDialog, openSkillDialog } from "./form-dialogs.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -33,7 +39,10 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
     actions: {
       addParameter: YausSettingsApp._onAddParameter,
       editParameter: YausSettingsApp._onEditParameter,
-      removeParameter: YausSettingsApp._onRemoveParameter
+      removeParameter: YausSettingsApp._onRemoveParameter,
+      addDefaultSkill: YausSettingsApp._onAddDefaultSkill,
+      editDefaultSkill: YausSettingsApp._onEditDefaultSkill,
+      removeDefaultSkill: YausSettingsApp._onRemoveDefaultSkill
     }
   };
 
@@ -58,11 +67,30 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       excludeFromNpc: definition.excludeFromNpc,
       kindLabel: game.i18n.localize(`YAUS.ParameterKind.${definition.kind}`)
     }));
+    const defaultSkills = snapshot.defaultSkills.map(skill => ({
+      ...skill,
+      professionalLabel: skill.professional
+        ? game.i18n.localize("YAUS.Skill.ProfessionalShort")
+        : "",
+      effectSummary: summarizeEffects(skill.effects, snapshot.definitions)
+    }));
+    const itemIconFields = ITEM_TYPES.map(type => ({
+      type,
+      name: `itemIcon${type[0].toUpperCase()}${type.slice(1)}`,
+      label: game.i18n.localize(`YAUS.ItemType.${type}`),
+      options: ITEM_ICON_OPTIONS[type].map(option => ({
+        value: option.class,
+        label: game.i18n.localize(option.labelKey),
+        selected: snapshot.itemIcons[type] === option.class
+      }))
+    }));
 
     return {
       ...context,
       ...snapshot,
       parameters,
+      defaultSkills,
+      itemIconFields,
       baseCount,
       npcTotals: {
         weak: baseCount + offsets.weak,
@@ -74,6 +102,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         selected: snapshot.advancementMultiplier === value,
         label: game.i18n.format("YAUS.Settings.Multiplier.xN", { multiplier: value })
       })),
+      maxBorderWidth: MAX_BORDER_WIDTH,
       fonts: fontOptionsContext(snapshot.font),
       labels: {
         title: game.i18n.localize("YAUS.Settings.Title"),
@@ -102,6 +131,10 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         startingParameterPointsHint: game.i18n.localize("YAUS.Settings.StartingParameterPoints.Hint"),
         startingSkillPoints: game.i18n.localize("YAUS.Settings.StartingSkillPoints.Name"),
         startingSkillPointsHint: game.i18n.localize("YAUS.Settings.StartingSkillPoints.Hint"),
+        maxEquippedArmor: game.i18n.localize("YAUS.Settings.MaxEquippedArmor.Name"),
+        maxEquippedArmorHint: game.i18n.localize("YAUS.Settings.MaxEquippedArmor.Hint"),
+        fistsDamageFormula: game.i18n.localize("YAUS.Settings.FistsDamageFormula.Name"),
+        fistsDamageFormulaHint: game.i18n.localize("YAUS.Settings.FistsDamageFormula.Hint"),
         difficultyPresets: game.i18n.localize("YAUS.Settings.DifficultyPresets.Name"),
         difficultyPresetsHint: game.i18n.localize("YAUS.Settings.DifficultyPresets.Hint"),
         difficultyEasy: game.i18n.localize("YAUS.Difficulty.easy"),
@@ -111,9 +144,28 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         difficultyImpossible: game.i18n.localize("YAUS.Difficulty.impossible"),
         defaultTheme: game.i18n.localize("YAUS.Settings.DefaultTheme.Name"),
         defaultThemeHint: game.i18n.localize("YAUS.Settings.DefaultTheme.Hint"),
+        defaultSkills: game.i18n.localize("YAUS.Settings.DefaultSkills.Name"),
+        defaultSkillsHint: game.i18n.localize("YAUS.Settings.DefaultSkills.Hint"),
+        addDefaultSkill: game.i18n.localize("YAUS.Settings.DefaultSkills.Add"),
+        defaultSkillsEmpty: game.i18n.localize("YAUS.Settings.DefaultSkills.Empty"),
+        defaultSkillsEffects: game.i18n.localize("YAUS.Settings.DefaultSkills.Effects"),
+        defaultSkillsProfessional: game.i18n.localize("YAUS.Skill.Professional"),
+        itemIcons: game.i18n.localize("YAUS.Settings.ItemIcons.Name"),
+        itemIconsHint: game.i18n.localize("YAUS.Settings.ItemIcons.Hint"),
         font: game.i18n.localize("YAUS.Theme.Font"),
         textColor: game.i18n.localize("YAUS.Theme.TextColor"),
         backgroundColor: game.i18n.localize("YAUS.Theme.BackgroundColor"),
+        borderColor: game.i18n.localize("YAUS.Theme.BorderColor"),
+        borderWidth: game.i18n.localize("YAUS.Theme.BorderWidth"),
+        borderOpacity: game.i18n.localize("YAUS.Theme.BorderOpacity"),
+        panelBorders: game.i18n.localize("YAUS.Theme.PanelBorders"),
+        borderHint: game.i18n.localize("YAUS.Theme.BorderHint"),
+        inventoryBackground: game.i18n.localize("YAUS.Theme.InventoryBackground"),
+        inventoryHeaderBackground: game.i18n.localize("YAUS.Theme.InventoryHeaderBackground"),
+        inventoryBorderColor: game.i18n.localize("YAUS.Theme.InventoryBorderColor"),
+        positiveColor: game.i18n.localize("YAUS.Theme.PositiveColor"),
+        negativeColor: game.i18n.localize("YAUS.Theme.NegativeColor"),
+        stressColor: game.i18n.localize("YAUS.Theme.StressColor"),
         save: game.i18n.localize("YAUS.Common.Save")
       }
     };
@@ -130,6 +182,8 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         defenseBase: raw.defenseBase,
         startingParameterPoints: raw.startingParameterPoints,
         startingSkillPoints: raw.startingSkillPoints,
+        maxEquippedArmor: raw.maxEquippedArmor,
+        fistsDamageFormula: raw.fistsDamageFormula,
         difficulties: {
           easy: raw.difficultyEasy,
           medium: raw.difficultyMedium,
@@ -139,7 +193,23 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         },
         font: raw.font,
         textColor: raw.textColor,
-        backgroundColor: raw.backgroundColor
+        backgroundColor: raw.backgroundColor,
+        borderColor: raw.borderColor,
+        borderWidth: raw.borderWidth,
+        borderOpacity: raw.borderOpacity,
+        panelBorders: Boolean(raw.panelBorders),
+        inventoryBackground: raw.inventoryBackground,
+        inventoryHeaderBackground: raw.inventoryHeaderBackground,
+        inventoryBorderColor: raw.inventoryBorderColor,
+        positiveColor: raw.positiveColor,
+        negativeColor: raw.negativeColor,
+        stressColor: raw.stressColor,
+        itemIcons: {
+          weapon: raw.itemIconWeapon,
+          armor: raw.itemIconArmor,
+          clothing: raw.itemIconClothing,
+          misc: raw.itemIconMisc
+        }
       });
       ui.notifications.info(game.i18n.localize("YAUS.Notifications.settingsSaved"));
       await this.render();
@@ -189,6 +259,51 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (!confirmed) return;
       await removeParameter(id);
       ui.notifications.info(game.i18n.localize("YAUS.Notifications.parameterRemoved"));
+      await this.render();
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onAddDefaultSkill() {
+    try {
+      const data = await openSkillDialog(null, { defaultDefinition: true });
+      if (!data) return;
+      await createDefaultSkill(data);
+      ui.notifications.info(game.i18n.localize("YAUS.Notifications.defaultSkillAdded"));
+      await this.render();
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onEditDefaultSkill(event, target) {
+    try {
+      const id = target.dataset.skillId;
+      const skill = settingsSnapshot().defaultSkills.find(entry => entry.id === id);
+      if (!skill) return;
+      const data = await openSkillDialog(skill, { defaultDefinition: true });
+      if (!data) return;
+      await updateDefaultSkill(id, data);
+      ui.notifications.info(game.i18n.localize("YAUS.Notifications.defaultSkillUpdated"));
+      await this.render();
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onRemoveDefaultSkill(event, target) {
+    try {
+      const id = target.dataset.skillId;
+      const skill = settingsSnapshot().defaultSkills.find(entry => entry.id === id);
+      if (!skill) return;
+      const confirmed = await confirmDelete(
+        game.i18n.localize("YAUS.Settings.DefaultSkills.RemoveTitle"),
+        game.i18n.format("YAUS.Settings.DefaultSkills.RemoveMessage", { name: skill.name })
+      );
+      if (!confirmed) return;
+      await removeDefaultSkill(id);
+      ui.notifications.info(game.i18n.localize("YAUS.Notifications.defaultSkillRemoved"));
       await this.render();
     } catch (error) {
       notifyError(error);

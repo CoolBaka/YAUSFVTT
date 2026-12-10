@@ -90,9 +90,24 @@ test("ROLL-08 critical metadata is based on raw dice", () => {
   assert.equal(noCritical.criticalFailure, false);
 });
 
+test("range modifier is added to the total", () => {
+  const result = resolveRoll({
+    rawDice: [3, 4],
+    parameterValue: 2,
+    skillLevel: 1,
+    modifier: 1,
+    rangeModifier: -2,
+    difficulty: 10
+  });
+  assert.equal(result.total, 9);
+  assert.equal(result.rangeModifier, -2);
+  assert.equal(result.outcome, OUTCOMES.FAILURE);
+});
+
 test("invalid dice and modifiers are rejected", () => {
   assert.throws(() => resolveRoll({ rawDice: [1] }), YausRuleError);
   assert.throws(() => resolveRoll({ rawDice: [1, 7] }), YausRuleError);
   assert.throws(() => resolveRoll({ rawDice: [1, 2], modifier: 1.5 }), YausRuleError);
+  assert.throws(() => resolveRoll({ rawDice: [1, 2], rangeModifier: 1.5 }), YausRuleError);
   assert.throws(() => resolveRoll({ rawDice: [1, 2], difficulty: -1 }), YausRuleError);
 });

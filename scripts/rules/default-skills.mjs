@@ -1,0 +1,125 @@
+import { normalizeEffects } from "./effects.mjs";
+
+/**
+ * Built-in default skills. `nameKey` is only used when the setting is first
+ * created so the initial list follows the current language.
+ */
+const DEFAULT_DEFINITIONS = Object.freeze([
+  {
+    id: "default-acrobatics",
+    name: "Acrobatics",
+    nameKey: "YAUS.DefaultSkills.acrobatics",
+    professional: false,
+    description: "",
+    effects: []
+  },
+  {
+    id: "default-stealth",
+    name: "Stealth",
+    nameKey: "YAUS.DefaultSkills.stealth",
+    professional: false,
+    description: "",
+    effects: []
+  },
+  {
+    id: "default-endurance",
+    name: "Endurance",
+    nameKey: "YAUS.DefaultSkills.endurance",
+    professional: false,
+    description: "",
+    effects: [
+      { category: "stat", target: "stat.healthMax", value: 1 }
+    ]
+  },
+  {
+    id: "default-hand-to-hand",
+    name: "Hand-to-Hand",
+    nameKey: "YAUS.DefaultSkills.handToHand",
+    professional: false,
+    description: "",
+    effects: []
+  },
+  {
+    id: "default-melee",
+    name: "Melee",
+    nameKey: "YAUS.DefaultSkills.melee",
+    professional: false,
+    description: "",
+    effects: []
+  },
+  {
+    id: "default-shooting",
+    name: "Shooting",
+    nameKey: "YAUS.DefaultSkills.shooting",
+    professional: true,
+    description: "",
+    effects: []
+  }
+]);
+
+function localizedName(definition) {
+  if (typeof game === "undefined" || !game.i18n?.localize) return definition.name;
+  return game.i18n.localize(definition.nameKey);
+}
+
+function resolveName(raw) {
+  const stored = String(raw?.name ?? "").trim();
+  const key = String(raw?.nameKey ?? "").trim();
+  const candidate = stored.startsWith("YAUS.") ? stored : key;
+  if (!candidate) return stored;
+  if (typeof game === "undefined" || !game.i18n?.localize) return stored || candidate;
+  const localized = game.i18n.localize(candidate);
+  if (localized !== candidate) return localized;
+  const suffix = candidate.split(".").at(-1) ?? "";
+  return suffix
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, letter => letter.toUpperCase());
+}
+
+/** Fresh default skill definitions for a new world. */
+export function defaultSkillDefinitions() {
+  return DEFAULT_DEFINITIONS.map(definition => ({
+    id: definition.id,
+    name: localizedName(definition),
+    professional: definition.professional,
+    description: definition.description,
+    effects: normalizeEffects(definition.effects)
+  }));
+}
+
+/** @returns {object[]} Safe, unique default skill definitions. */
+export function normalizeDefaultSkills(source) {
+  if (!Array.isArray(source)) return defaultSkillDefinitions();
+  const seen = new Set();
+  const skills = [];
+  for (const raw of source) {
+    if (!raw || typeof raw !== "object") continue;
+    const id = typeof raw.id === "string" ? raw.id.trim() : "";
+    const name = String(raw.name ?? "").trim();
+    const hasName = Boolean(name || String(raw.nameKey ?? "").trim());
+    if (!id || !hasName || seen.has(id)) continue;
+    seen.add(id);
+    skills.push({
+      id,
+      name: resolveName(raw),
+      professional: Boolean(raw.professional),
+      description: String(raw.description ?? ""),
+      effects: normalizeEffects(raw.effects)
+    });
+  }
+  return skills;
+}
+
+/** Materialize the default list as actor skill entries. */
+export function actorSkillsFromDefaults(definitions) {
+  return (definitions ?? []).map(definition => ({
+    id: definition.id,
+    name: definition.name,
+    level: 0,
+    professional: Boolean(definition.professional),
+    description: String(definition.description ?? ""),
+    effects: normalizeEffects(definition.effects),
+    default: true
+  }));
+}

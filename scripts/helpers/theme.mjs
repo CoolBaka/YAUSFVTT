@@ -1,10 +1,31 @@
-import { FONT_OPTIONS, fontFamilyFor, isValidFont } from "../config.mjs";
+import { FONT_OPTIONS, MAX_BORDER_WIDTH, fontFamilyFor, isValidFont } from "../config.mjs";
 import { getDefaultTheme } from "../settings.mjs";
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 export function safeColor(value, fallback) {
   return typeof value === "string" && HEX_COLOR.test(value) ? value : fallback;
+}
+
+export function hexToRgba(value, opacity = 100) {
+  const color = safeColor(value, "#000000");
+  const alpha = Math.min(100, Math.max(0, Number(opacity) || 0)) / 100;
+  const red = Number.parseInt(color.slice(1, 3), 16);
+  const green = Number.parseInt(color.slice(3, 5), 16);
+  const blue = Number.parseInt(color.slice(5, 7), 16);
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+}
+
+function safeBorderWidth(value, fallback) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(MAX_BORDER_WIDTH, Math.max(0, Math.trunc(number)));
+}
+
+function safeOpacity(value, fallback) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(100, Math.max(0, Math.trunc(number)));
 }
 
 /**
@@ -26,18 +47,75 @@ export function effectiveTheme(actorTheme) {
       : safeColor(defaults.textColor, "#191813"),
     backgroundColor: customized
       ? safeColor(actorTheme?.backgroundColor, defaults.backgroundColor)
-      : safeColor(defaults.backgroundColor, "#f5efe0")
+      : safeColor(defaults.backgroundColor, "#f5efe0"),
+    borderColor: customized
+      ? safeColor(actorTheme?.borderColor, defaults.borderColor)
+      : safeColor(defaults.borderColor, "#8b3434"),
+    borderWidth: customized
+      ? safeBorderWidth(actorTheme?.borderWidth, defaults.borderWidth)
+      : safeBorderWidth(defaults.borderWidth, 1),
+    borderOpacity: customized
+      ? safeOpacity(actorTheme?.borderOpacity, defaults.borderOpacity)
+      : safeOpacity(defaults.borderOpacity, 100),
+    panelBorders: customized
+      ? (actorTheme?.panelBorders === undefined ? defaults.panelBorders : Boolean(actorTheme.panelBorders))
+      : Boolean(defaults.panelBorders),
+    inventoryBackground: customized
+      ? safeColor(actorTheme?.inventoryBackground, defaults.inventoryBackground)
+      : safeColor(defaults.inventoryBackground, "#fffdf7"),
+    inventoryHeaderBackground: customized
+      ? safeColor(actorTheme?.inventoryHeaderBackground, defaults.inventoryHeaderBackground)
+      : safeColor(defaults.inventoryHeaderBackground, "#f3ead9"),
+    inventoryBorderColor: customized
+      ? safeColor(actorTheme?.inventoryBorderColor, defaults.inventoryBorderColor)
+      : safeColor(defaults.inventoryBorderColor, "#c9bda8"),
+    positiveColor: customized
+      ? safeColor(actorTheme?.positiveColor, defaults.positiveColor)
+      : safeColor(defaults.positiveColor, "#2f6a45"),
+    negativeColor: customized
+      ? safeColor(actorTheme?.negativeColor, defaults.negativeColor)
+      : safeColor(defaults.negativeColor, "#8f2727"),
+    stressColor: customized
+      ? safeColor(actorTheme?.stressColor, defaults.stressColor)
+      : safeColor(defaults.stressColor, "#3f6fae")
   };
 }
 
 /** Theme data for a freshly customized actor. */
-export function themeFromForm(font, textColor, backgroundColor) {
+export function themeFromForm({
+  font,
+  textColor,
+  backgroundColor,
+  borderColor,
+  borderWidth,
+  borderOpacity,
+  panelBorders,
+  inventoryBackground,
+  inventoryHeaderBackground,
+  inventoryBorderColor,
+  positiveColor,
+  negativeColor,
+  stressColor
+} = {}) {
   const defaults = getDefaultTheme();
   return {
     customized: true,
     font: isValidFont(font) ? font : defaults.font,
     textColor: safeColor(textColor, defaults.textColor),
-    backgroundColor: safeColor(backgroundColor, defaults.backgroundColor)
+    backgroundColor: safeColor(backgroundColor, defaults.backgroundColor),
+    borderColor: safeColor(borderColor, defaults.borderColor),
+    borderWidth: safeBorderWidth(borderWidth, defaults.borderWidth),
+    borderOpacity: safeOpacity(borderOpacity, defaults.borderOpacity),
+    panelBorders: panelBorders === undefined ? defaults.panelBorders : Boolean(panelBorders),
+    inventoryBackground: safeColor(inventoryBackground, defaults.inventoryBackground),
+    inventoryHeaderBackground: safeColor(
+      inventoryHeaderBackground,
+      defaults.inventoryHeaderBackground
+    ),
+    inventoryBorderColor: safeColor(inventoryBorderColor, defaults.inventoryBorderColor),
+    positiveColor: safeColor(positiveColor, defaults.positiveColor),
+    negativeColor: safeColor(negativeColor, defaults.negativeColor),
+    stressColor: safeColor(stressColor, defaults.stressColor)
   };
 }
 
