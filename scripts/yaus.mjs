@@ -6,6 +6,7 @@ import {
 import { ItemDataModel } from "./data/items.mjs";
 import {
   SETTINGS_MENU_ID,
+  SETTING_KEYS,
   registerSettings,
   getDefaultSkills,
   getDefaultTheme,
@@ -22,6 +23,7 @@ import { computeDerived } from "./rules/derived.mjs";
 import { collectEffectTotals } from "./rules/effects.mjs";
 import { actorSkillsFromDefaults } from "./rules/default-skills.mjs";
 import { applyGlobalAppearance } from "./helpers/theme.mjs";
+import { COLOR_THEME_PRESETS } from "./helpers/color-presets.mjs";
 import { YausActorSheet } from "./sheets/actor-sheet.mjs";
 import { YausItemSheet } from "./sheets/item-sheet.mjs";
 import { YausSettingsApp } from "./apps/settings-app.mjs";
@@ -230,7 +232,19 @@ Hooks.on("updateSetting", setting => {
   }
 });
 
-Hooks.once("ready", () => {
+Hooks.once("ready", async () => {
+  try {
+    if (game.user.isGM
+      && game.settings.get(SYSTEM_ID, SETTING_KEYS.COLOR_THEME_PRESET) === "default") {
+      const preset = COLOR_THEME_PRESETS.transparentDark;
+      await game.settings.set(SYSTEM_ID, SETTING_KEYS.ACTION_OVERLAY_THEME, preset.overlay);
+      await game.settings.set(SYSTEM_ID, SETTING_KEYS.DIALOG_THEME, preset.dialog);
+      await game.settings.set(SYSTEM_ID, SETTING_KEYS.DEFAULT_THEME, preset.charsheet);
+      await game.settings.set(SYSTEM_ID, SETTING_KEYS.COLOR_THEME_PRESET, "transparentDark");
+    }
+  } catch (error) {
+    console.error("YAUS | Failed to migrate the default color theme", error);
+  }
   applyGlobalAppearance();
   actionOverlay.initialize();
   const definitions = getParameterDefinitions();
