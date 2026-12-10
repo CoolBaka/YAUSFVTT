@@ -114,7 +114,7 @@ export async function openItemViewer(actor, itemId) {
           const choice = await DialogV2.wait({
             classes: ["dialog", "yaus-input-dialog"],
             window: { title: game.i18n.localize("YAUS.ItemConvert.Title") },
-            content: `<p>${game.i18n.localize("YAUS.ItemConvert.Message")}</p>`,
+            content: `<div class="yaus-dialog-body"><p>${game.i18n.localize("YAUS.ItemConvert.Message")}</p></div>`,
             buttons: [
               {
                 action: "delete",
