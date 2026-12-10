@@ -203,9 +203,17 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
       attacks: new fields.ArrayField(customAttackSchema(), { required: true, initial: [] }),
       theme: new fields.SchemaField({
         customized: new fields.BooleanField({ required: true, initial: false }),
+        preset: new fields.StringField({ required: true, blank: false, initial: "custom" }),
         font: new fields.StringField({ required: true, blank: false, initial: "default" }),
         textColor: new fields.StringField({ required: true, blank: false, initial: "#191813" }),
         backgroundColor: new fields.StringField({ required: true, blank: false, initial: "#f5efe0" }),
+        backgroundOpacity: new fields.NumberField({
+          required: true,
+          integer: true,
+          min: 0,
+          max: 100,
+          initial: 100
+        }),
         borderColor: new fields.StringField({ required: true, blank: false, initial: "#8b3434" }),
         borderWidth: new fields.NumberField({
           required: true,

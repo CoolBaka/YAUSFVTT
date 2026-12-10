@@ -946,3 +946,14 @@ contracts except where stated.
   weapons. Assigning a category clears the previous assignment.
 - **SKILL-002:** Weapon attacks resolve their skill from the configured default
   skill instead of fixed Melee/Shooting ids.
+
+## 24. Sheet cleanup and per-actor appearance
+
+- **SHEET-013:** Ordinary header resources have no frame border.
+- **SHEET-014:** The Resources tab, Inventory, and Skills panels omit their
+  explanatory hint text. The Fate hint is also removed.
+- **THEME-006:** The actor Appearance panel exposes the same charsheet color
+  options as global settings, including background opacity.
+- **THEME-007:** The actor Appearance panel has a preset selector. Choosing a
+  preset fills the fields; Apply saves it. Editing a field switches the preset
+  to Custom.

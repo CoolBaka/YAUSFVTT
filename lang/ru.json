@@ -191,6 +191,7 @@
   "YAUS.ItemViewer.Defense": "Защита",
   "YAUS.ItemViewer.NoDetails": "Нет механических эффектов или атак.",
   "YAUS.Theme.Title": "Внешний вид",
+  "YAUS.Theme.Preset": "Шаблон темы",
   "YAUS.Theme.Customized": "У этого актора собственное оформление.",
   "YAUS.Theme.UsingGlobal": "Используются глобальные настройки оформления ГМа.",
   "YAUS.Theme.Font": "Шрифт",

@@ -192,6 +192,7 @@
   "YAUS.ItemViewer.Defense": "Defense",
   "YAUS.ItemViewer.NoDetails": "No mechanical effects or attacks.",
   "YAUS.Theme.Title": "Appearance",
+  "YAUS.Theme.Preset": "Theme preset",
   "YAUS.Theme.Customized": "This actor has custom appearance.",
   "YAUS.Theme.UsingGlobal": "Following the GM's global appearance defaults.",
   "YAUS.Theme.Font": "Font",

@@ -1,9 +1,11 @@
 import { FONT_OPTIONS, MAX_BORDER_WIDTH, fontFamilyFor, isValidFont } from "../config.mjs";
 import {
   getActionOverlayTheme,
+  getColorThemePreset,
   getDefaultTheme,
   getDialogTheme
 } from "../settings.mjs";
+import { COLOR_THEME_PRESET_IDS } from "./color-presets.mjs";
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
@@ -32,6 +34,10 @@ function safeOpacity(value, fallback) {
   return Math.min(100, Math.max(0, Math.trunc(number)));
 }
 
+function safePreset(value, fallback) {
+  return COLOR_THEME_PRESET_IDS.includes(value) ? value : fallback;
+}
+
 /**
  * Resolve the appearance used by one actor.
  * Uncustomized actors always follow the current global default.
@@ -44,6 +50,9 @@ export function effectiveTheme(actorTheme) {
     : defaults.font;
   return {
     customized,
+    preset: customized
+      ? safePreset(actorTheme?.preset, "custom")
+      : safePreset(getColorThemePreset(), "transparentDark"),
     font,
     fontFamily: fontFamilyFor(font),
     textColor: customized
@@ -52,7 +61,9 @@ export function effectiveTheme(actorTheme) {
     backgroundColor: customized
       ? safeColor(actorTheme?.backgroundColor, defaults.backgroundColor)
       : safeColor(defaults.backgroundColor, "#f5efe0"),
-    backgroundOpacity: safeOpacity(defaults.backgroundOpacity, 100),
+    backgroundOpacity: customized
+      ? safeOpacity(actorTheme?.backgroundOpacity, defaults.backgroundOpacity)
+      : safeOpacity(defaults.backgroundOpacity, 100),
     borderColor: customized
       ? safeColor(actorTheme?.borderColor, defaults.borderColor)
       : safeColor(defaults.borderColor, "#8b3434"),
@@ -88,9 +99,11 @@ export function effectiveTheme(actorTheme) {
 
 /** Theme data for a freshly customized actor. */
 export function themeFromForm({
+  preset,
   font,
   textColor,
   backgroundColor,
+  backgroundOpacity,
   borderColor,
   borderWidth,
   borderOpacity,
@@ -105,9 +118,11 @@ export function themeFromForm({
   const defaults = getDefaultTheme();
   return {
     customized: true,
+    preset: safePreset(preset, "custom"),
     font: isValidFont(font) ? font : defaults.font,
     textColor: safeColor(textColor, defaults.textColor),
     backgroundColor: safeColor(backgroundColor, defaults.backgroundColor),
+    backgroundOpacity: safeOpacity(backgroundOpacity, defaults.backgroundOpacity),
     borderColor: safeColor(borderColor, defaults.borderColor),
     borderWidth: safeBorderWidth(borderWidth, defaults.borderWidth),
     borderOpacity: safeOpacity(borderOpacity, defaults.borderOpacity),

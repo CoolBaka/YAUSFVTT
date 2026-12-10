@@ -274,7 +274,6 @@
           <div class="panel-heading">
             <div>
               <h3>{{localize "YAUS.Skills.Title"}}</h3>
-              <span class="subtle">{{localize "YAUS.Skills.Hint"}}</span>
             </div>
             <div class="skills-heading-actions">
               {{#if isCreation}}
@@ -346,7 +345,6 @@
         <div class="panel-heading">
           <div>
             <h3>{{localize "YAUS.Inventory.Title"}}</h3>
-            <span class="subtle">{{localize "YAUS.Inventory.Hint"}}</span>
           </div>
           <button type="button" class="primary-button" data-action="addItem" {{#unless isEditable}}disabled{{/unless}}>
             <i class="fa-solid fa-plus"></i> {{localize "YAUS.Inventory.Add"}}
@@ -438,7 +436,6 @@
         <div class="panel-heading">
           <div>
             <h3>{{localize "YAUS.Resources.Title"}}</h3>
-            <span class="subtle">{{localize "YAUS.Resources.Hint"}}</span>
           </div>
           <button type="button" class="primary-button" data-action="addResource" {{#unless isEditable}}disabled{{/unless}}>
             <i class="fa-solid fa-plus"></i> {{localize "YAUS.Resources.Add"}}
@@ -457,7 +454,6 @@
             <input type="number" name="system.resources.fate.max" value="{{system.resources.fate.max}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} />
           </label>
         </article>
-        <p class="hint-line">{{localize "YAUS.Stats.FateHint"}}</p>
         {{#if hasResources}}
           {{#if naturalResources.length}}
             <h4 class="resource-group-title">{{localize "YAUS.ResourceType.natural"}}</h4>
@@ -598,6 +594,14 @@
         </div>
         <div class="theme-grid">
           <label class="theme-field">
+            <span>{{localize "YAUS.Theme.Preset"}}</span>
+            <select data-theme-preset {{#unless isEditable}}disabled{{/unless}}>
+              {{#each themePresetOptions as |option|}}
+                <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="theme-field">
             <span>{{localize "YAUS.Theme.Font"}}</span>
             <select data-theme-field="font" {{#unless isEditable}}disabled{{/unless}}>
               {{#each fonts as |font|}}
@@ -612,6 +616,10 @@
           <label class="theme-field">
             <span>{{localize "YAUS.Theme.BackgroundColor"}}</span>
             <input type="color" data-theme-field="backgroundColor" value="{{theme.backgroundColor}}" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="theme-field">
+            <span>{{localize "YAUS.Theme.BackgroundOpacity"}}</span>
+            <input type="number" data-theme-field="backgroundOpacity" value="{{theme.backgroundOpacity}}" min="0" max="100" step="1" {{#unless isEditable}}disabled{{/unless}} />
           </label>
           <label class="theme-field">
             <span>{{localize "YAUS.Theme.BorderColor"}}</span>

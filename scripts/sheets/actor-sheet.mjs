@@ -44,6 +44,10 @@ import {
 } from "../helpers/effects.mjs";
 import { sortedResourceEntries } from "../helpers/resources.mjs";
 import {
+  COLOR_THEME_PRESETS,
+  colorThemePresetOptions
+} from "../helpers/color-presets.mjs";
+import {
   customAttackData,
   fistsAttackData,
   itemTypeIcon,
@@ -510,6 +514,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       themeStyle: `--yaus-font:${theme.fontFamily};--yaus-ink:${theme.textColor};--yaus-surface:${hexToRgba(theme.backgroundColor, theme.backgroundOpacity)};--yaus-card-border:${cardBorder};--yaus-card-border-width:${theme.borderWidth}px;--yaus-panel-border:${panelBorder};--yaus-panel-border-width:${theme.borderWidth}px;--yaus-inventory-bg:${theme.inventoryBackground};--yaus-inventory-header-bg:${theme.inventoryHeaderBackground};--yaus-inventory-border:${theme.inventoryBorderColor};--yaus-positive:${theme.positiveColor};--yaus-negative:${theme.negativeColor};--yaus-stress:${theme.stressColor};`,
       maxBorderWidth: MAX_BORDER_WIDTH,
       fonts: fontOptionsContext(theme.font),
+      themePresetOptions: colorThemePresetOptions(theme.preset),
       tokenImg,
       portraitCustom: Boolean(actor.img) && actor.img !== defaultIcon,
       tokenCustom: Boolean(tokenImg) && tokenImg !== defaultIcon,
@@ -531,6 +536,18 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const biographyInput = this.element?.querySelector("[data-biography-input]");
     biographyInput?.addEventListener("change", event => event.stopPropagation());
     biographyInput?.addEventListener("input", event => event.stopPropagation());
+    const themePreset = this.element?.querySelector("[data-theme-preset]");
+    if (themePreset) {
+      themePreset.addEventListener("change", () => {
+        const preset = COLOR_THEME_PRESETS[themePreset.value];
+        if (preset) this._applyThemePreset(preset);
+      });
+      for (const field of this.element.querySelectorAll("[data-theme-field]")) {
+        field.addEventListener("change", () => {
+          if (themePreset.value !== "custom") themePreset.value = "custom";
+        });
+      }
+    }
     for (const row of this.element?.querySelectorAll(".inventory-row[data-item-id]") ?? []) {
       row.addEventListener("dragstart", event => {
         if (!this.isEditable || !event.dataTransfer) return;
@@ -1026,11 +1043,36 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     }
   }
 
+  _applyThemePreset(preset) {
+    const set = (name, value) => {
+      const field = this.element.querySelector(`[data-theme-field='${name}']`);
+      if (field) field.value = value;
+    };
+    const charsheet = preset.charsheet;
+    set("font", charsheet.font);
+    set("textColor", charsheet.textColor);
+    set("backgroundColor", charsheet.backgroundColor);
+    set("backgroundOpacity", charsheet.backgroundOpacity);
+    set("borderColor", charsheet.borderColor);
+    set("borderWidth", charsheet.borderWidth);
+    set("borderOpacity", charsheet.borderOpacity);
+    set("inventoryBackground", charsheet.inventoryBackground);
+    set("inventoryHeaderBackground", charsheet.inventoryHeaderBackground);
+    set("inventoryBorderColor", charsheet.inventoryBorderColor);
+    set("positiveColor", charsheet.positiveColor);
+    set("negativeColor", charsheet.negativeColor);
+    set("stressColor", charsheet.stressColor);
+    const panelBorders = this.element.querySelector("[data-theme-field='panelBorders']");
+    if (panelBorders) panelBorders.checked = Boolean(charsheet.panelBorders);
+  }
+
   static async _onApplyTheme() {
     try {
+      const preset = this.element.querySelector("[data-theme-preset]")?.value;
       const font = this.element.querySelector("[data-theme-field='font']")?.value;
       const textColor = this.element.querySelector("[data-theme-field='textColor']")?.value;
       const backgroundColor = this.element.querySelector("[data-theme-field='backgroundColor']")?.value;
+      const backgroundOpacity = this.element.querySelector("[data-theme-field='backgroundOpacity']")?.value;
       const borderColor = this.element.querySelector("[data-theme-field='borderColor']")?.value;
       const borderWidth = this.element.querySelector("[data-theme-field='borderWidth']")?.value;
       const borderOpacity = this.element.querySelector("[data-theme-field='borderOpacity']")?.value;
@@ -1043,9 +1085,11 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const stressColor = this.element.querySelector("[data-theme-field='stressColor']")?.value;
       await this.actor.update({
         "system.theme": themeFromForm({
+          preset,
           font,
           textColor,
           backgroundColor,
+          backgroundOpacity,
           borderColor,
           borderWidth,
           borderOpacity,

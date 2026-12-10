@@ -363,8 +363,7 @@
 }
 
 .header-resource.ordinary {
-  border-style: solid;
-  border-color: var(--yaus-border);
+  border: 0;
 }
 
 .natural-resource-name {
