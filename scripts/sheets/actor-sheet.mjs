@@ -91,6 +91,7 @@ import {
 } from "../apps/form-dialogs.mjs";
 import { openItemViewer } from "../apps/item-viewer.mjs";
 import { actionOverlay } from "../apps/action-overlay.mjs";
+import { promptItemTransfer } from "../services/item-transfer.mjs";
 import { YausRollDialog } from "../apps/roll-dialog.mjs";
 import { YausGmEditor } from "../apps/gm-editor.mjs";
 import { YausSettingsApp } from "../apps/settings-app.mjs";
@@ -452,7 +453,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const resources = sortedResourceEntries(system.customResources ?? []);
     const naturalResources = resources.filter(resource => resource.type === "natural");
     const ordinaryResources = resources.filter(resource => resource.type !== "natural");
-    const headerResources = resources.slice(0, 3);
+    const headerResources = resources.slice(0, 4);
     const tokenImg = actor.prototypeToken?.texture?.src || actor.img;
     const defaultIcon = CONST.DEFAULT_TOKEN;
     const biographyEditing = this._biographyEditing === true;
@@ -530,6 +531,17 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const biographyInput = this.element?.querySelector("[data-biography-input]");
     biographyInput?.addEventListener("change", event => event.stopPropagation());
     biographyInput?.addEventListener("input", event => event.stopPropagation());
+    for (const row of this.element?.querySelectorAll(".inventory-row[data-item-id]") ?? []) {
+      row.addEventListener("dragstart", event => {
+        if (!this.isEditable || !event.dataTransfer) return;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", JSON.stringify({
+          type: "YausInventoryItem",
+          actorUuid: this.actor.uuid,
+          itemId: row.dataset.itemId
+        }));
+      });
+    }
     for (const row of this.element?.querySelectorAll(".feature-row") ?? []) {
       row.addEventListener("keydown", event => {
         if (event.target !== row) return;
@@ -537,6 +549,35 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         event.preventDefault();
         row.click();
       });
+    }
+  }
+
+  async _onDrop(event) {
+    const raw = event.dataTransfer?.getData("text/plain") ?? "";
+    let data = null;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      data = null;
+    }
+    if (data?.type === "YausInventoryItem") {
+      await this._onDropInventoryItem(data);
+      return;
+    }
+    return super._onDrop(event);
+  }
+
+  async _onDropInventoryItem(data) {
+    if (!this.isEditable || !this.actor.isOwner) return;
+    try {
+      const sourceActor = data.actorUuid ? await fromUuid(data.actorUuid) : null;
+      if (!sourceActor || sourceActor.id === this.actor.id) return;
+      const item = (sourceActor.system.equipment ?? [])
+        .find(entry => entry.id === data.itemId);
+      if (!item) return;
+      await promptItemTransfer(sourceActor, item, this.actor);
+    } catch (error) {
+      notifyError(error);
     }
   }
 

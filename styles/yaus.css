@@ -1735,6 +1735,13 @@
   min-width: 0;
 }
 
+.inventory-drag-handle {
+  flex: 0 0 auto;
+  color: var(--yaus-muted);
+  font-size: 10px;
+  cursor: grab;
+}
+
 .inventory-name-button,
 .inventory-description-button {
   display: block;
@@ -2022,6 +2029,55 @@
 .item-viewer .icon-button.danger:hover {
   border-color: #8f2727;
   color: #8f2727;
+}
+
+.yaus-input-dialog .item-viewer,
+.yaus-input-dialog .item-viewer h2,
+.yaus-input-dialog .item-viewer h3,
+.yaus-input-dialog .item-viewer p,
+.yaus-input-dialog .item-viewer li {
+  color: var(--yaus-dialog-text, #191813);
+}
+
+.yaus-input-dialog .item-viewer-type,
+.yaus-input-dialog .item-attack-summary,
+.yaus-input-dialog .item-viewer .empty-state {
+  color: color-mix(in srgb, var(--yaus-dialog-text, #191813) 68%, transparent);
+}
+
+.yaus-input-dialog .item-viewer-quantity,
+.yaus-input-dialog .item-viewer-image,
+.yaus-input-dialog .item-viewer .icon-button {
+  border-color: color-mix(in srgb, var(--yaus-dialog-text, #191813) 25%, transparent);
+  background: var(--yaus-dialog-field-bg, #fffdf7);
+  color: var(--yaus-dialog-text, #191813);
+}
+
+.yaus-input-dialog .item-viewer-description {
+  border-color: color-mix(in srgb, var(--yaus-dialog-text, #191813) 22%, transparent);
+}
+
+.yaus-input-dialog .item-convert-button {
+  padding: 5px 8px;
+  border-color: color-mix(in srgb, var(--yaus-dialog-text, #191813) 25%, transparent);
+  background: var(--yaus-dialog-field-bg, #fffdf7);
+  color: var(--yaus-dialog-text, #191813);
+  font-size: 11px;
+}
+
+.yaus-dialog-body .form-field small,
+.yaus-dialog-body .readonly-field small {
+  color: color-mix(in srgb, var(--yaus-dialog-text, #191813) 65%, transparent);
+}
+
+.yaus-dialog-body .effects-editor {
+  border-color: color-mix(in srgb, var(--yaus-dialog-text, #191813) 25%, transparent);
+  background: var(--yaus-dialog-field-bg, #fffdf7);
+  color: var(--yaus-dialog-text, #191813);
+}
+
+.yaus-dialog-body .effects-editor summary {
+  color: var(--yaus-dialog-text, #191813);
 }
 
 /* Theme and biography ----------------------------------------------------- */
@@ -2558,6 +2614,10 @@
   text-transform: uppercase;
 }
 
+.settings-table select {
+  min-width: 90px;
+}
+
 .settings-table .table-actions {
   display: flex;
   gap: 3px;
@@ -2621,6 +2681,10 @@
 }
 
 /* Chat -------------------------------------------------------------------- */
+
+.item-transfer-card {
+  padding: 8px 10px;
+}
 
 .yaus.chat-card {
   overflow: hidden;

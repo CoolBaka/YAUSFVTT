@@ -48,7 +48,7 @@
             {{#if headerResources.length}}
               <div class="natural-resources header-resources">
                 {{#each headerResources as |resource|}}
-                  <label class="natural-resource header-resource {{resource.type}}">
+                  <label class="natural-resource header-resource {{resource.type}}" title="{{resource.description}}">
                     <span class="natural-resource-name header-resource-name">{{resource.name}}</span>
                     <span class="stat-value-line">
                       <input type="number" name="system.customResources.{{resource.index}}.value" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} aria-label="{{resource.name}}" />
@@ -377,12 +377,13 @@
               </thead>
               <tbody>
                 {{#each items as |item|}}
-                  <tr class="inventory-row {{#if item.equipped}}equipped{{/if}}">
+                  <tr class="inventory-row {{#if item.equipped}}equipped{{/if}}" draggable="true" data-item-id="{{item.id}}">
                     <td class="inventory-image-cell">
                       {{#if item.img}}<img src="{{item.img}}" alt="{{item.name}}" />{{/if}}
                     </td>
                     <td class="inventory-name-cell">
                       <div class="inventory-name-wrap">
+                        <i class="fa-solid fa-grip-vertical inventory-drag-handle" draggable="true" title="{{localize 'YAUS.Inventory.Drag'}}"></i>
                         <button type="button" class="inventory-name-button" data-action="viewItem" data-item-id="{{item.id}}" title="{{localize 'YAUS.Inventory.View'}}">
                           {{item.name}}
                         </button>
@@ -443,6 +444,20 @@
             <i class="fa-solid fa-plus"></i> {{localize "YAUS.Resources.Add"}}
           </button>
         </div>
+        <article class="content-row resource-row fate-resource-row">
+          <div class="resource-main">
+            <strong>{{localize "YAUS.Stats.Fate"}}</strong>
+          </div>
+          <label class="resource-value-field">
+            <span>{{localize "YAUS.Resource.Value"}}</span>
+            <input type="number" name="system.resources.fate.value" value="{{system.resources.fate.value}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="resource-value-field">
+            <span>{{localize "YAUS.Resource.Max"}}</span>
+            <input type="number" name="system.resources.fate.max" value="{{system.resources.fate.max}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+        </article>
+        <p class="hint-line">{{localize "YAUS.Stats.FateHint"}}</p>
         {{#if hasResources}}
           {{#if naturalResources.length}}
             <h4 class="resource-group-title">{{localize "YAUS.ResourceType.natural"}}</h4>
@@ -556,12 +571,6 @@
         </div>
         <div class="settings-resource-grid">
           <label class="settings-inline-field">
-            <span>{{localize "YAUS.Stats.Fate"}}</span>
-            <input type="number" name="system.resources.fate.value" value="{{system.resources.fate.value}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} />
-            <em>/</em>
-            <input type="number" name="system.resources.fate.max" value="{{system.resources.fate.max}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} />
-          </label>
-          <label class="settings-inline-field">
             <span>{{localize "YAUS.Stats.Health"}} {{labels.modifier}}</span>
             <input type="number" name="system.resources.health.modifier" value="{{system.resources.health.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
           </label>
@@ -578,7 +587,6 @@
             <input type="number" name="system.resources.initiative.modifier" value="{{system.resources.initiative.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
           </label>
         </div>
-        <p class="hint-line">{{localize "YAUS.Stats.FateHint"}}</p>
       </section>
 
       <section class="panel theme-panel">

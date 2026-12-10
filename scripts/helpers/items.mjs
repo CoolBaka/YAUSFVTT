@@ -1,4 +1,5 @@
 import {
+  getDefaultSkills,
   getFistsDamageFormula,
   getItemTypeIcons,
   getParameterDefinitions
@@ -29,6 +30,12 @@ function findDefaultSkill(actor, ids, names) {
     ?? null;
 }
 
+function findWeaponDefaultSkill(actor, category) {
+  const definition = getDefaultSkills().find(skill => skill.weaponDefault === category);
+  if (!definition) return null;
+  return findDefaultSkill(actor, [definition.id], [definition.name]);
+}
+
 /**
  * Resolve the parameter, skill, and weapon bonus used by a weapon attack.
  * Returns null for non-weapons.
@@ -42,15 +49,15 @@ export function weaponAttackData(item, actor) {
   switch (item.weaponType) {
     case "meleeStr":
       parameterId = "str";
-      skill = findDefaultSkill(actor, ["default-melee"], ["Melee"]);
+      skill = findWeaponDefaultSkill(actor, "melee");
       break;
     case "rangedAgi":
       parameterId = "agi";
-      skill = findDefaultSkill(actor, ["default-shooting"], ["Shooting", "Guns"]);
+      skill = findWeaponDefaultSkill(actor, "ranged");
       break;
     case "rangedStr":
       parameterId = "str";
-      skill = findDefaultSkill(actor, ["default-shooting"], ["Shooting", "Guns"]);
+      skill = findWeaponDefaultSkill(actor, "ranged");
       break;
     case "special":
       parameterId = definitions.some(definition => definition.id === item.specialParameter)
@@ -61,7 +68,7 @@ export function weaponAttackData(item, actor) {
     case "meleeAgi":
     default:
       parameterId = "agi";
-      skill = findDefaultSkill(actor, ["default-melee"], ["Melee"]);
+      skill = findWeaponDefaultSkill(actor, "melee");
       break;
   }
 

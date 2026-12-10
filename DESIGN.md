@@ -922,3 +922,27 @@ contracts except where stated.
 - **THEME-004:** The settings page headers are **Parameters customization**,
   **Base Skills customization**, **Icon selection**, **Charsheet colors**, and
   **Actor action overlay**.
+- **THEME-005:** The default global color theme is the transparent dark preset,
+  labeled **Default (Dark Transparent)**. The separate opaque default preset is
+  removed.
+
+## 23. Item sharing, resources, and weapon defaults
+
+- **ITEM-004:** Inventory rows are draggable. Dropping one on another actor
+  sheet prompts for Give/Copy and a quantity limited by the source stack.
+- **ITEM-005:** Giving reduces or removes the source stack, unequips it, adds
+  the requested quantity to the target, and posts a chat message.
+- **ITEM-006:** Copying adds the requested quantity to the target and posts the
+  same chat message without changing the source.
+- **ITEM-007:** The item viewer can convert an item into an ordinary resource
+  with its name, description, and quantity. The item can be deleted or kept.
+- **RESOURCE-001:** Resources have an optional description shown in the edit
+  dialog and as a tooltip on the header resource chips.
+- **SHEET-011:** The header shows up to four resources.
+- **SHEET-012:** Fate lives at the top of the Resources tab and cannot be deleted.
+- **DIALOG-001:** Item viewer and mechanical-change sections use the dialog text,
+  field, and border colors so White and Cream themes remain readable.
+- **SKILL-001:** Default skills can be marked as the default for Melee or Ranged
+  weapons. Assigning a category clears the previous assignment.
+- **SKILL-002:** Weapon attacks resolve their skill from the configured default
+  skill instead of fixed Melee/Shooting ids.

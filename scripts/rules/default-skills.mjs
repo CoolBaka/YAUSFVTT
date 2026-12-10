@@ -10,6 +10,7 @@ const DEFAULT_DEFINITIONS = Object.freeze([
     name: "Acrobatics",
     nameKey: "YAUS.DefaultSkills.acrobatics",
     professional: false,
+    weaponDefault: "",
     description: "",
     effects: []
   },
@@ -18,6 +19,7 @@ const DEFAULT_DEFINITIONS = Object.freeze([
     name: "Stealth",
     nameKey: "YAUS.DefaultSkills.stealth",
     professional: false,
+    weaponDefault: "",
     description: "",
     effects: []
   },
@@ -26,6 +28,7 @@ const DEFAULT_DEFINITIONS = Object.freeze([
     name: "Endurance",
     nameKey: "YAUS.DefaultSkills.endurance",
     professional: false,
+    weaponDefault: "",
     description: "",
     effects: [
       { category: "stat", target: "stat.healthMax", value: 1 }
@@ -36,6 +39,7 @@ const DEFAULT_DEFINITIONS = Object.freeze([
     name: "Hand-to-Hand",
     nameKey: "YAUS.DefaultSkills.handToHand",
     professional: false,
+    weaponDefault: "",
     description: "",
     effects: []
   },
@@ -44,6 +48,7 @@ const DEFAULT_DEFINITIONS = Object.freeze([
     name: "Melee",
     nameKey: "YAUS.DefaultSkills.melee",
     professional: false,
+    weaponDefault: "melee",
     description: "",
     effects: []
   },
@@ -52,6 +57,7 @@ const DEFAULT_DEFINITIONS = Object.freeze([
     name: "Shooting",
     nameKey: "YAUS.DefaultSkills.shooting",
     professional: true,
+    weaponDefault: "ranged",
     description: "",
     effects: []
   }
@@ -83,15 +89,28 @@ export function defaultSkillDefinitions() {
     id: definition.id,
     name: localizedName(definition),
     professional: definition.professional,
+    weaponDefault: definition.weaponDefault,
     description: definition.description,
     effects: normalizeEffects(definition.effects)
   }));
+}
+
+function inferWeaponDefault(raw, id, name) {
+  if (raw.weaponDefault !== undefined) {
+    return ["melee", "ranged"].includes(raw.weaponDefault) ? raw.weaponDefault : "";
+  }
+  if (id === "default-melee" || name.toLowerCase() === "melee") return "melee";
+  if (id === "default-shooting" || ["shooting", "guns"].includes(name.toLowerCase())) {
+    return "ranged";
+  }
+  return "";
 }
 
 /** @returns {object[]} Safe, unique default skill definitions. */
 export function normalizeDefaultSkills(source) {
   if (!Array.isArray(source)) return defaultSkillDefinitions();
   const seen = new Set();
+  const usedWeaponDefaults = new Set();
   const skills = [];
   for (const raw of source) {
     if (!raw || typeof raw !== "object") continue;
@@ -100,10 +119,15 @@ export function normalizeDefaultSkills(source) {
     const hasName = Boolean(name || String(raw.nameKey ?? "").trim());
     if (!id || !hasName || seen.has(id)) continue;
     seen.add(id);
+    const resolvedName = resolveName(raw);
+    let weaponDefault = inferWeaponDefault(raw, id, resolvedName);
+    if (weaponDefault && usedWeaponDefaults.has(weaponDefault)) weaponDefault = "";
+    if (weaponDefault) usedWeaponDefaults.add(weaponDefault);
     skills.push({
       id,
-      name: resolveName(raw),
+      name: resolvedName,
       professional: Boolean(raw.professional),
+      weaponDefault,
       description: String(raw.description ?? ""),
       effects: normalizeEffects(raw.effects)
     });

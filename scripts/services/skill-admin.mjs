@@ -22,6 +22,7 @@ export async function createDefaultSkill({
     id: newId("default-skill"),
     name: ensureSkillName(name),
     professional: Boolean(professional),
+    weaponDefault: "",
     description: String(description ?? ""),
     effects: normalizeEffects(effects)
   });
@@ -38,11 +39,29 @@ export async function updateDefaultSkill(skillId, patch = {}) {
     ...current,
     name: patch.name === undefined ? current.name : ensureSkillName(patch.name),
     professional: patch.professional === undefined ? current.professional : Boolean(patch.professional),
+    weaponDefault: patch.weaponDefault === undefined
+      ? current.weaponDefault ?? ""
+      : ["melee", "ranged"].includes(patch.weaponDefault) ? patch.weaponDefault : "",
     description: patch.description === undefined ? current.description : String(patch.description ?? ""),
     effects: patch.effects === undefined ? current.effects : normalizeEffects(patch.effects)
   };
   await persistDefaultSkills(skills);
   return skills[index];
+}
+
+/** Set one skill as the melee or ranged weapon default, clearing duplicates. */
+export async function updateDefaultSkillWeaponDefault(skillId, value) {
+  const skills = getDefaultSkills();
+  const index = skills.findIndex(skill => skill.id === skillId);
+  if (index < 0) return false;
+  const next = ["melee", "ranged"].includes(value) ? value : "";
+  for (const skill of skills) {
+    if (skill.id === skillId) continue;
+    if (next && skill.weaponDefault === next) skill.weaponDefault = "";
+  }
+  skills[index].weaponDefault = next;
+  await persistDefaultSkills(skills);
+  return true;
 }
 
 export async function removeDefaultSkill(skillId) {

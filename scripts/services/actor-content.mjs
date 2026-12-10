@@ -78,6 +78,7 @@ function normalizeResourceData(data, current = {}) {
   return {
     id: current.id ?? newId("resource"),
     name: ensureSkillName(pick("name")),
+    description: String(pick("description") ?? ""),
     type,
     value,
     max

@@ -300,7 +300,6 @@ export async function saveGeneralSettings(values) {
   );
   const requestedPreset = String(values.colorThemePreset ?? getColorThemePreset());
   const colorThemePreset = [
-    "default",
     "dark",
     "white",
     "transparentDark",

@@ -55,6 +55,7 @@ const featureSchema = () => new fields.SchemaField({
 const resourceSchema = () => new fields.SchemaField({
   id: new fields.StringField({ required: true, blank: false }),
   name: new fields.StringField({ required: true, blank: true, initial: "" }),
+  description: new fields.StringField({ required: true, blank: true, initial: "" }),
   type: new fields.StringField({
     required: true,
     blank: false,

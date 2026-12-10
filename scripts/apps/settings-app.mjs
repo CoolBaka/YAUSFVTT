@@ -11,7 +11,8 @@ import {
 import {
   createDefaultSkill,
   removeDefaultSkill,
-  updateDefaultSkill
+  updateDefaultSkill,
+  updateDefaultSkillWeaponDefault
 } from "../services/skill-admin.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 import { fontOptionsContext } from "../helpers/theme.mjs";
@@ -76,7 +77,20 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       professionalLabel: skill.professional
         ? game.i18n.localize("YAUS.Skill.ProfessionalShort")
         : "",
-      effectSummary: summarizeEffects(skill.effects, snapshot.definitions)
+      effectSummary: summarizeEffects(skill.effects, snapshot.definitions),
+      weaponDefaultOptions: [
+        { id: "", label: "-", selected: !skill.weaponDefault },
+        {
+          id: "ranged",
+          label: game.i18n.localize("YAUS.Settings.DefaultSkills.Ranged"),
+          selected: skill.weaponDefault === "ranged"
+        },
+        {
+          id: "melee",
+          label: game.i18n.localize("YAUS.Settings.DefaultSkills.Melee"),
+          selected: skill.weaponDefault === "melee"
+        }
+      ]
     }));
     const itemIconFields = ITEM_TYPES.map(type => ({
       type,
@@ -158,6 +172,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         defaultSkillsEmpty: game.i18n.localize("YAUS.Settings.DefaultSkills.Empty"),
         defaultSkillsEffects: game.i18n.localize("YAUS.Settings.DefaultSkills.Effects"),
         defaultSkillsProfessional: game.i18n.localize("YAUS.Skill.Professional"),
+        defaultSkillsWeaponDefault: game.i18n.localize("YAUS.Settings.DefaultSkills.WeaponDefault"),
         itemIcons: game.i18n.localize("YAUS.Settings.ItemIcons.Name"),
         itemIconsHint: game.i18n.localize("YAUS.Settings.ItemIcons.Hint"),
         font: game.i18n.localize("YAUS.Theme.Font"),
@@ -200,14 +215,25 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
   _onRender(context, options) {
     super._onRender(context, options);
     const presetSelect = this.element?.querySelector("[name='colorThemePreset']");
-    if (!presetSelect) return;
-    presetSelect.addEventListener("change", () => {
-      const preset = COLOR_THEME_PRESETS[presetSelect.value];
-      if (preset) this._applyColorPreset(preset);
-    });
-    for (const field of this.element.querySelectorAll(".theme-grid input, .theme-grid select")) {
-      field.addEventListener("change", () => {
-        if (presetSelect.value !== "custom") presetSelect.value = "custom";
+    if (presetSelect) {
+      presetSelect.addEventListener("change", () => {
+        const preset = COLOR_THEME_PRESETS[presetSelect.value];
+        if (preset) this._applyColorPreset(preset);
+      });
+      for (const field of this.element.querySelectorAll(".theme-grid input, .theme-grid select")) {
+        field.addEventListener("change", () => {
+          if (presetSelect.value !== "custom") presetSelect.value = "custom";
+        });
+      }
+    }
+    for (const select of this.element?.querySelectorAll("[data-default-skill-weapon]") ?? []) {
+      select.addEventListener("change", async () => {
+        try {
+          await updateDefaultSkillWeaponDefault(select.dataset.skillId, select.value);
+          await this.render();
+        } catch (error) {
+          notifyError(error);
+        }
       });
     }
   }

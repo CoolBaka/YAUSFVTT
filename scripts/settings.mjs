@@ -180,7 +180,7 @@ export function registerSettings() {
     scope: "world",
     config: false,
     type: String,
-    default: "default"
+    default: "transparentDark"
   });
 }
 
@@ -351,16 +351,17 @@ export function getDialogTheme() {
 
 /** @returns {string} One of the COLOR_THEME_PRESET_IDS values. */
 export function getColorThemePreset() {
-  const raw = String(game.settings.get(SYSTEM_ID, SETTING_KEYS.COLOR_THEME_PRESET) ?? "default");
+  const raw = String(
+    game.settings.get(SYSTEM_ID, SETTING_KEYS.COLOR_THEME_PRESET) ?? "transparentDark"
+  );
   return [
-    "default",
     "dark",
     "white",
     "transparentDark",
     "transparentWhite",
     "cream",
     "custom"
-  ].includes(raw) ? raw : "default";
+  ].includes(raw) ? raw : "transparentDark";
 }
 
 /** @returns {{id: string, name: string, professional: boolean, description: string, effects: object[]}[]} */

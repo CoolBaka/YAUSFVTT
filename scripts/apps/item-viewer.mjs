@@ -3,12 +3,15 @@ import { getParameterDefinitions } from "../settings.mjs";
 import { effectRows } from "../helpers/effects.mjs";
 import { itemTypeIcon, itemTypeLabel, weaponAttackData } from "../helpers/items.mjs";
 import {
+  addResource,
   deleteItem,
   updateItem
 } from "../services/actor-content.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 import { confirmDelete, openItemDialog } from "./form-dialogs.mjs";
 import { YausRollDialog } from "./roll-dialog.mjs";
+
+const { DialogV2 } = foundry.applications.api;
 
 function signed(value) {
   const number = Number(value) || 0;
@@ -47,6 +50,7 @@ export async function openItemViewer(actor, itemId) {
       defense: game.i18n.localize("YAUS.ItemViewer.Defense"),
       resource: game.i18n.localize("YAUS.Roll.Resource"),
       description: game.i18n.localize("YAUS.ItemDialog.Description"),
+      convertResource: game.i18n.localize("YAUS.ItemConvert.Button"),
       noDetails: game.i18n.localize("YAUS.ItemViewer.NoDetails"),
       close: game.i18n.localize("YAUS.Common.Close")
     }
@@ -97,6 +101,45 @@ export async function openItemViewer(actor, itemId) {
           );
           if (!confirmed) return;
           await deleteItem(actor, itemId);
+          await dialog.close();
+        } catch (error) {
+          notifyError(error);
+        }
+      });
+
+      root.querySelector("[data-convert-resource]")?.addEventListener("click", async () => {
+        try {
+          const current = (actor.system.equipment ?? []).find(entry => entry.id === itemId);
+          if (!current) return;
+          const choice = await DialogV2.wait({
+            classes: ["dialog", "yaus-input-dialog"],
+            window: { title: game.i18n.localize("YAUS.ItemConvert.Title") },
+            content: `<p>${game.i18n.localize("YAUS.ItemConvert.Message")}</p>`,
+            buttons: [
+              {
+                action: "delete",
+                label: game.i18n.localize("YAUS.ItemConvert.Delete"),
+                default: true
+              },
+              {
+                action: "keep",
+                label: game.i18n.localize("YAUS.ItemConvert.Keep")
+              },
+              {
+                action: "cancel",
+                label: game.i18n.localize("YAUS.Common.Cancel")
+              }
+            ]
+          });
+          if (choice !== "delete" && choice !== "keep") return;
+          await addResource(actor, {
+            name: current.name,
+            description: current.description ?? "",
+            type: "ordinary",
+            value: Math.max(0, Math.trunc(Number(current.quantity) || 0)),
+            max: null
+          });
+          if (choice === "delete") await deleteItem(actor, itemId);
           await dialog.close();
         } catch (error) {
           notifyError(error);

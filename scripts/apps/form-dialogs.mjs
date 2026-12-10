@@ -239,6 +239,7 @@ export async function openResourceDialog(resource = null) {
     context: {
       isNew: !resource,
       name: resource?.name ?? "",
+      description: resource?.description ?? "",
       type: selectedType,
       value: resource?.value ?? 0,
       max: resource?.max ?? "",
@@ -249,6 +250,7 @@ export async function openResourceDialog(resource = null) {
       })),
       labels: {
         name: game.i18n.localize("YAUS.ResourceDialog.Name"),
+        description: game.i18n.localize("YAUS.ResourceDialog.Description"),
         type: game.i18n.localize("YAUS.ResourceDialog.Type"),
         value: game.i18n.localize("YAUS.ResourceDialog.Value"),
         max: game.i18n.localize("YAUS.ResourceDialog.Max"),
@@ -261,6 +263,7 @@ export async function openResourceDialog(resource = null) {
   const maxText = String(raw.max ?? "").trim();
   return {
     name: String(raw.name ?? "").trim(),
+    description: String(raw.description ?? ""),
     type: String(raw.type ?? "ordinary"),
     value: Number(raw.value ?? 0),
     max: maxText === "" ? null : Number(maxText)

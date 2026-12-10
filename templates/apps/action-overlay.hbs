@@ -20,14 +20,14 @@
           </span>
         </label>
 
-        <label class="action-resource-stat fate">
+        <label class="action-resource-stat fate" title="{{labels.fate}}">
           <span class="action-stat-label">{{labels.fate}}</span>
           <input type="number" data-actor-field="system.resources.fate.value" value="{{fate.value}}" min="0" step="1" aria-label="{{labels.fate}}" {{#unless isEditable}}disabled{{/unless}} />
           <span class="action-stat-max">/ {{fate.max}}</span>
         </label>
 
         {{#if nat2}}
-          <label class="action-resource-stat">
+          <label class="action-resource-stat" title="{{nat2.description}}">
             <span class="action-stat-label">{{nat2.name}}</span>
             <input type="number" data-actor-field="{{nat2.path}}" value="{{nat2.value}}" min="0" step="1" aria-label="{{nat2.name}}" {{#unless isEditable}}disabled{{/unless}} />
             {{#if nat2.hasMax}}<span class="action-stat-max">/ {{nat2.max}}</span>{{/if}}
@@ -35,7 +35,7 @@
         {{/if}}
 
         {{#if nat4}}
-          <label class="action-resource-stat">
+          <label class="action-resource-stat" title="{{nat4.description}}">
             <span class="action-stat-label">{{nat4.name}}</span>
             <input type="number" data-actor-field="{{nat4.path}}" value="{{nat4.value}}" min="0" step="1" aria-label="{{nat4.name}}" {{#unless isEditable}}disabled{{/unless}} />
             {{#if nat4.hasMax}}<span class="action-stat-max">/ {{nat4.max}}</span>{{/if}}
@@ -56,7 +56,7 @@
         </label>
 
         {{#if nat1}}
-          <label class="action-resource-stat">
+          <label class="action-resource-stat" title="{{nat1.description}}">
             <span class="action-stat-label">{{nat1.name}}</span>
             <input type="number" data-actor-field="{{nat1.path}}" value="{{nat1.value}}" min="0" step="1" aria-label="{{nat1.name}}" {{#unless isEditable}}disabled{{/unless}} />
             {{#if nat1.hasMax}}<span class="action-stat-max">/ {{nat1.max}}</span>{{/if}}
@@ -64,7 +64,7 @@
         {{/if}}
 
         {{#if nat3}}
-          <label class="action-resource-stat">
+          <label class="action-resource-stat" title="{{nat3.description}}">
             <span class="action-stat-label">{{nat3.name}}</span>
             <input type="number" data-actor-field="{{nat3.path}}" value="{{nat3.value}}" min="0" step="1" aria-label="{{nat3.name}}" {{#unless isEditable}}disabled{{/unless}} />
             {{#if nat3.hasMax}}<span class="action-stat-max">/ {{nat3.max}}</span>{{/if}}

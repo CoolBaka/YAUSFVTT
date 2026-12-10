@@ -7,40 +7,40 @@ export const BASE_PARAMETER_MAX = 6;
 /** Default appearance root. Stored under the `defaultTheme` setting. */
 export const DEFAULT_THEME = Object.freeze({
   font: "default",
-  textColor: "#191813",
-  backgroundColor: "#f5efe0",
-  backgroundOpacity: 100,
+  textColor: "#f5efe0",
+  backgroundColor: "#191813",
+  backgroundOpacity: 68,
   borderColor: "#8b3434",
   borderWidth: 1,
   borderOpacity: 100,
   panelBorders: true,
-  inventoryBackground: "#fffdf7",
-  inventoryHeaderBackground: "#f3ead9",
-  inventoryBorderColor: "#c9bda8",
-  positiveColor: "#2f6a45",
-  negativeColor: "#8f2727",
-  stressColor: "#3f6fae"
+  inventoryBackground: "#201c17",
+  inventoryHeaderBackground: "#2a251e",
+  inventoryBorderColor: "#4a4238",
+  positiveColor: "#79c08b",
+  negativeColor: "#e07a7a",
+  stressColor: "#7aa8e0"
 });
 
 /** Global colors for the bottom character action overlay. */
 export const DEFAULT_ACTION_OVERLAY_THEME = Object.freeze({
-  background: "#181410",
-  backgroundOpacity: 90,
-  fieldBackground: "#2a231b",
-  fieldOpacity: 100,
+  background: "#0c0b09",
+  backgroundOpacity: 68,
+  fieldBackground: "#1e1a15",
+  fieldOpacity: 85,
   barColor: "#8f2727",
   iconColor: "#e7c873",
   iconTextColor: "#f5efe0",
-  buttonColor: "#8b3434"
+  buttonColor: "#5c2929"
 });
 
 /** Global colors for editable dialogs and menus. */
 export const DEFAULT_DIALOG_THEME = Object.freeze({
-  background: "#f5efe0",
-  backgroundOpacity: 100,
-  fieldBackground: "#fffdf7",
-  fieldOpacity: 100,
-  rollButtonText: "#000000"
+  background: "#191813",
+  backgroundOpacity: 72,
+  fieldBackground: "#201c17",
+  fieldOpacity: 88,
+  rollButtonText: "#f5efe0"
 });
 
 /** Default NPC point offsets added to the number of base parameters. */

@@ -5,10 +5,9 @@ import {
 } from "../rules/parameters.mjs";
 
 export const COLOR_THEME_PRESET_IDS = Object.freeze([
-  "default",
+  "transparentDark",
   "dark",
   "white",
-  "transparentDark",
   "transparentWhite",
   "cream",
   "custom"
@@ -26,7 +25,7 @@ const charsheetBase = {
  * opacity; the color inputs themselves remain six-digit hex values.
  */
 export const COLOR_THEME_PRESETS = Object.freeze({
-  default: {
+  transparentDark: {
     charsheet: { ...DEFAULT_THEME },
     overlay: { ...DEFAULT_ACTION_OVERLAY_THEME },
     dialog: { ...DEFAULT_DIALOG_THEME }
@@ -93,38 +92,6 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       fieldBackground: "#f7f4ee",
       fieldOpacity: 100,
       rollButtonText: "#191813"
-    }
-  },
-  transparentDark: {
-    charsheet: {
-      ...charsheetBase,
-      textColor: "#f5efe0",
-      backgroundColor: "#191813",
-      backgroundOpacity: 68,
-      borderColor: "#8b3434",
-      inventoryBackground: "#201c17",
-      inventoryHeaderBackground: "#2a251e",
-      inventoryBorderColor: "#4a4238",
-      positiveColor: "#79c08b",
-      negativeColor: "#e07a7a",
-      stressColor: "#7aa8e0"
-    },
-    overlay: {
-      background: "#0c0b09",
-      backgroundOpacity: 68,
-      fieldBackground: "#1e1a15",
-      fieldOpacity: 85,
-      barColor: "#8f2727",
-      iconColor: "#e7c873",
-      iconTextColor: "#f5efe0",
-      buttonColor: "#5c2929"
-    },
-    dialog: {
-      background: "#191813",
-      backgroundOpacity: 72,
-      fieldBackground: "#201c17",
-      fieldOpacity: 88,
-      rollButtonText: "#f5efe0"
     }
   },
   transparentWhite: {

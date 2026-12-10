@@ -59,6 +59,7 @@
           <thead>
             <tr>
               <th>{{labels.name}}</th>
+              <th>{{labels.defaultSkillsWeaponDefault}}</th>
               <th>{{labels.defaultSkillsProfessional}}</th>
               <th>{{labels.defaultSkillsEffects}}</th>
               <th></th>
@@ -68,6 +69,13 @@
             {{#each defaultSkills as |skill|}}
               <tr>
                 <td>{{skill.name}}</td>
+                <td>
+                  <select data-default-skill-weapon data-skill-id="{{skill.id}}">
+                    {{#each skill.weaponDefaultOptions as |option|}}
+                      <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+                    {{/each}}
+                  </select>
+                </td>
                 <td>
                   {{#if skill.professional}}
                     <span class="kind-badge additional">{{skill.professionalLabel}}</span>

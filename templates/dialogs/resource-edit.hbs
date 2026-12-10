@@ -4,6 +4,10 @@
     <input type="text" name="name" value="{{name}}" autofocus />
   </label>
   <label class="form-field">
+    <span>{{labels.description}}</span>
+    <textarea name="description" rows="4">{{description}}</textarea>
+  </label>
+  <label class="form-field">
     <span>{{labels.type}}</span>
     <select name="type">
       {{#each typeOptions as |option|}}
