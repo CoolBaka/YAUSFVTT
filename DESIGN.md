@@ -879,7 +879,8 @@ contracts except where stated.
   Inventory attack/edit buttons are compact and right-aligned.
 - **SHEET-005:** The header shows up to three custom resources, natural resources
   first, in a compact row directly beneath the HP/Stress stats.
-- **SHEET-006:** Clothing items no longer expose an Armor/Defense field.
+- **SHEET-006:** Clothing items no longer expose or apply an Armor/Defense
+  value.
 - **SHEET-007:** NPCs receive the same default skills as characters.
 - **SHEET-008:** NPC quick generation has a Confirm button that hides the
   generator for that actor.

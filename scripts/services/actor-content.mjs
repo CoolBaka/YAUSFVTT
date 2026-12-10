@@ -152,7 +152,7 @@ function normalizeItemData(data, current = {}) {
     quantity: integerField(pick("quantity"), 1, { min: 1 }),
     img: String(pick("img") ?? ""),
     equipped: Boolean(current.equipped),
-    defense: integerField(pick("defense"), 0),
+    defense: type === "armor" ? integerField(pick("defense"), 0) : 0,
     weaponType,
     attackBonus: integerField(pick("attackBonus"), 0),
     damage: normalizeDamageFormula(pick("damage")),

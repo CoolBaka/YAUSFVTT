@@ -78,7 +78,7 @@ export function collectEffectTotals({ skills = [], features = [], equipment = []
   for (const item of equipment ?? []) {
     if (!item?.equipped) continue;
     add(item.effects);
-    if (item.type === "armor" || item.type === "clothing") {
+    if (item.type === "armor") {
       const defense = Number(item.defense);
       if (Number.isFinite(defense) && defense !== 0) {
         totals.stats.defense = (totals.stats.defense ?? 0) + Math.trunc(defense);
