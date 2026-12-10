@@ -37,7 +37,8 @@ export const SETTING_KEYS = Object.freeze({
   MAX_EQUIPPED_ARMOR: "maxEquippedArmor",
   FISTS_DAMAGE_FORMULA: "fistsDamageFormula",
   ACTION_OVERLAY_THEME: "actionOverlayTheme",
-  DIALOG_THEME: "dialogTheme"
+  DIALOG_THEME: "dialogTheme",
+  COLOR_THEME_PRESET: "colorThemePreset"
 });
 
 export const DEFAULT_FISTS_DAMAGE_FORMULA = "{parameter} + {skill}";
@@ -172,6 +173,15 @@ export function registerSettings() {
     type: Object,
     default: { ...DEFAULT_DIALOG_THEME }
   });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.COLOR_THEME_PRESET, {
+    name: "YAUS.Settings.ColorTheme.Name",
+    hint: "YAUS.Settings.ColorTheme.Hint",
+    scope: "world",
+    config: false,
+    type: String,
+    default: "default"
+  });
 }
 
 function numberSetting(key, fallback, { min = 0, max = Number.MAX_SAFE_INTEGER } = {}) {
@@ -244,6 +254,7 @@ export function getDefaultTheme() {
     font: isValidFont(raw?.font) ? raw.font : DEFAULT_THEME.font,
     textColor: color.test(raw?.textColor) ? raw.textColor : DEFAULT_THEME.textColor,
     backgroundColor: color.test(raw?.backgroundColor) ? raw.backgroundColor : DEFAULT_THEME.backgroundColor,
+    backgroundOpacity: clampInteger(raw?.backgroundOpacity, DEFAULT_THEME.backgroundOpacity, 0, 100),
     borderColor: color.test(raw?.borderColor) ? raw.borderColor : DEFAULT_THEME.borderColor,
     borderWidth: clampInteger(raw?.borderWidth, DEFAULT_THEME.borderWidth, 0, MAX_BORDER_WIDTH),
     borderOpacity: clampInteger(raw?.borderOpacity, DEFAULT_THEME.borderOpacity, 0, 100),
@@ -279,9 +290,21 @@ export function getActionOverlayTheme() {
     background: color.test(raw?.background)
       ? raw.background
       : DEFAULT_ACTION_OVERLAY_THEME.background,
+    backgroundOpacity: clampInteger(
+      raw?.backgroundOpacity,
+      DEFAULT_ACTION_OVERLAY_THEME.backgroundOpacity,
+      0,
+      100
+    ),
     fieldBackground: color.test(raw?.fieldBackground)
       ? raw.fieldBackground
       : DEFAULT_ACTION_OVERLAY_THEME.fieldBackground,
+    fieldOpacity: clampInteger(
+      raw?.fieldOpacity,
+      DEFAULT_ACTION_OVERLAY_THEME.fieldOpacity,
+      0,
+      100
+    ),
     barColor: color.test(raw?.barColor)
       ? raw.barColor
       : DEFAULT_ACTION_OVERLAY_THEME.barColor,
@@ -305,13 +328,39 @@ export function getDialogTheme() {
     background: color.test(raw?.background)
       ? raw.background
       : DEFAULT_DIALOG_THEME.background,
+    backgroundOpacity: clampInteger(
+      raw?.backgroundOpacity,
+      DEFAULT_DIALOG_THEME.backgroundOpacity,
+      0,
+      100
+    ),
     fieldBackground: color.test(raw?.fieldBackground)
       ? raw.fieldBackground
       : DEFAULT_DIALOG_THEME.fieldBackground,
+    fieldOpacity: clampInteger(
+      raw?.fieldOpacity,
+      DEFAULT_DIALOG_THEME.fieldOpacity,
+      0,
+      100
+    ),
     rollButtonText: color.test(raw?.rollButtonText)
       ? raw.rollButtonText
       : DEFAULT_DIALOG_THEME.rollButtonText
   };
+}
+
+/** @returns {string} One of the COLOR_THEME_PRESET_IDS values. */
+export function getColorThemePreset() {
+  const raw = String(game.settings.get(SYSTEM_ID, SETTING_KEYS.COLOR_THEME_PRESET) ?? "default");
+  return [
+    "default",
+    "dark",
+    "white",
+    "transparentDark",
+    "transparentWhite",
+    "cream",
+    "custom"
+  ].includes(raw) ? raw : "default";
 }
 
 /** @returns {{id: string, name: string, professional: boolean, description: string, effects: object[]}[]} */

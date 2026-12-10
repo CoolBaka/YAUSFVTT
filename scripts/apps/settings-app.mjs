@@ -15,6 +15,10 @@ import {
 } from "../services/skill-admin.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 import { fontOptionsContext } from "../helpers/theme.mjs";
+import {
+  COLOR_THEME_PRESETS,
+  colorThemePresetOptions
+} from "../helpers/color-presets.mjs";
 import { summarizeEffects } from "../helpers/effects.mjs";
 import { parameterAbbreviation, parameterLabel } from "../helpers/parameters.mjs";
 import { confirmDelete, openParameterDialog, openSkillDialog } from "./form-dialogs.mjs";
@@ -104,9 +108,13 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       })),
       maxBorderWidth: MAX_BORDER_WIDTH,
       fonts: fontOptionsContext(snapshot.font),
+      colorThemePresetOptions: colorThemePresetOptions(snapshot.colorThemePreset),
       labels: {
         title: game.i18n.localize("YAUS.Settings.Title"),
         general: game.i18n.localize("YAUS.Settings.General"),
+        colorTheme: game.i18n.localize("YAUS.Settings.ColorTheme.Name"),
+        colorThemeHint: game.i18n.localize("YAUS.Settings.ColorTheme.Hint"),
+        colorThemePreset: game.i18n.localize("YAUS.Settings.ColorTheme.Preset"),
         parameters: game.i18n.localize("YAUS.Settings.ParameterDefinitions.Name"),
         parametersHint: game.i18n.localize("YAUS.Settings.ParameterDefinitions.Hint"),
         addParameter: game.i18n.localize("YAUS.Settings.AddParameter"),
@@ -155,6 +163,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         font: game.i18n.localize("YAUS.Theme.Font"),
         textColor: game.i18n.localize("YAUS.Theme.TextColor"),
         backgroundColor: game.i18n.localize("YAUS.Theme.BackgroundColor"),
+        backgroundColorOpacity: game.i18n.localize("YAUS.Theme.BackgroundOpacity"),
         borderColor: game.i18n.localize("YAUS.Theme.BorderColor"),
         borderWidth: game.i18n.localize("YAUS.Theme.BorderWidth"),
         borderOpacity: game.i18n.localize("YAUS.Theme.BorderOpacity"),
@@ -169,7 +178,9 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         overlayTheme: game.i18n.localize("YAUS.Settings.ActionOverlayTheme.Name"),
         overlayThemeHint: game.i18n.localize("YAUS.Settings.ActionOverlayTheme.Hint"),
         overlayBackground: game.i18n.localize("YAUS.Theme.OverlayBackground"),
+        overlayBackgroundOpacity: game.i18n.localize("YAUS.Theme.OverlayBackgroundOpacity"),
         overlayFieldBackground: game.i18n.localize("YAUS.Theme.OverlayFieldBackground"),
+        overlayFieldOpacity: game.i18n.localize("YAUS.Theme.OverlayFieldOpacity"),
         overlayBarColor: game.i18n.localize("YAUS.Theme.OverlayBarColor"),
         overlayIconColor: game.i18n.localize("YAUS.Theme.OverlayIconColor"),
         overlayIconTextColor: game.i18n.localize("YAUS.Theme.OverlayIconTextColor"),
@@ -177,11 +188,68 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         dialogTheme: game.i18n.localize("YAUS.Settings.DialogTheme.Name"),
         dialogThemeHint: game.i18n.localize("YAUS.Settings.DialogTheme.Hint"),
         dialogBackground: game.i18n.localize("YAUS.Theme.DialogBackground"),
+        dialogBackgroundOpacity: game.i18n.localize("YAUS.Theme.DialogBackgroundOpacity"),
         dialogFieldBackground: game.i18n.localize("YAUS.Theme.DialogFieldBackground"),
+        dialogFieldOpacity: game.i18n.localize("YAUS.Theme.DialogFieldOpacity"),
         dialogRollButtonText: game.i18n.localize("YAUS.Theme.DialogRollButtonText"),
         save: game.i18n.localize("YAUS.Common.Save")
       }
     };
+  }
+
+  _onRender(context, options) {
+    super._onRender(context, options);
+    const presetSelect = this.element?.querySelector("[name='colorThemePreset']");
+    if (!presetSelect) return;
+    presetSelect.addEventListener("change", () => {
+      const preset = COLOR_THEME_PRESETS[presetSelect.value];
+      if (preset) this._applyColorPreset(preset);
+    });
+    for (const field of this.element.querySelectorAll(".theme-grid input, .theme-grid select")) {
+      field.addEventListener("change", () => {
+        if (presetSelect.value !== "custom") presetSelect.value = "custom";
+      });
+    }
+  }
+
+  _applyColorPreset(preset) {
+    const set = (name, value) => {
+      const field = this.element.querySelector(`[name="${name}"]`);
+      if (field) field.value = value;
+    };
+    const charsheet = preset.charsheet;
+    set("font", charsheet.font);
+    set("textColor", charsheet.textColor);
+    set("backgroundColor", charsheet.backgroundColor);
+    set("backgroundColorOpacity", charsheet.backgroundOpacity);
+    set("borderColor", charsheet.borderColor);
+    set("borderWidth", charsheet.borderWidth);
+    set("borderOpacity", charsheet.borderOpacity);
+    set("inventoryBackground", charsheet.inventoryBackground);
+    set("inventoryHeaderBackground", charsheet.inventoryHeaderBackground);
+    set("inventoryBorderColor", charsheet.inventoryBorderColor);
+    set("positiveColor", charsheet.positiveColor);
+    set("negativeColor", charsheet.negativeColor);
+    set("stressColor", charsheet.stressColor);
+    const panelBorders = this.element.querySelector("[name='panelBorders']");
+    if (panelBorders) panelBorders.checked = Boolean(charsheet.panelBorders);
+
+    const overlay = preset.overlay;
+    set("overlayBackground", overlay.background);
+    set("overlayBackgroundOpacity", overlay.backgroundOpacity);
+    set("overlayFieldBackground", overlay.fieldBackground);
+    set("overlayFieldOpacity", overlay.fieldOpacity);
+    set("overlayBarColor", overlay.barColor);
+    set("overlayIconColor", overlay.iconColor);
+    set("overlayIconTextColor", overlay.iconTextColor);
+    set("overlayButtonColor", overlay.buttonColor);
+
+    const dialog = preset.dialog;
+    set("dialogBackground", dialog.background);
+    set("dialogBackgroundOpacity", dialog.backgroundOpacity);
+    set("dialogFieldBackground", dialog.fieldBackground);
+    set("dialogFieldOpacity", dialog.fieldOpacity);
+    set("dialogRollButtonText", dialog.rollButtonText);
   }
 
   static async _onSubmit(event, form, formData) {
@@ -207,6 +275,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         font: raw.font,
         textColor: raw.textColor,
         backgroundColor: raw.backgroundColor,
+        backgroundColorOpacity: raw.backgroundColorOpacity,
         borderColor: raw.borderColor,
         borderWidth: raw.borderWidth,
         borderOpacity: raw.borderOpacity,
@@ -219,7 +288,9 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         stressColor: raw.stressColor,
         overlayTheme: {
           background: raw.overlayBackground,
+          backgroundOpacity: raw.overlayBackgroundOpacity,
           fieldBackground: raw.overlayFieldBackground,
+          fieldOpacity: raw.overlayFieldOpacity,
           barColor: raw.overlayBarColor,
           iconColor: raw.overlayIconColor,
           iconTextColor: raw.overlayIconTextColor,
@@ -227,9 +298,12 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         },
         dialogTheme: {
           background: raw.dialogBackground,
+          backgroundOpacity: raw.dialogBackgroundOpacity,
           fieldBackground: raw.dialogFieldBackground,
+          fieldOpacity: raw.dialogFieldOpacity,
           rollButtonText: raw.dialogRollButtonText
         },
+        colorThemePreset: raw.colorThemePreset,
         itemIcons: {
           weapon: raw.itemIconWeapon,
           armor: raw.itemIconArmor,

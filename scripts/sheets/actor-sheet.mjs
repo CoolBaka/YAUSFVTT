@@ -506,7 +506,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       },
       derived,
       theme,
-      themeStyle: `--yaus-font:${theme.fontFamily};--yaus-ink:${theme.textColor};--yaus-surface:${theme.backgroundColor};--yaus-card-border:${cardBorder};--yaus-card-border-width:${theme.borderWidth}px;--yaus-panel-border:${panelBorder};--yaus-panel-border-width:${theme.borderWidth}px;--yaus-inventory-bg:${theme.inventoryBackground};--yaus-inventory-header-bg:${theme.inventoryHeaderBackground};--yaus-inventory-border:${theme.inventoryBorderColor};--yaus-positive:${theme.positiveColor};--yaus-negative:${theme.negativeColor};--yaus-stress:${theme.stressColor};`,
+      themeStyle: `--yaus-font:${theme.fontFamily};--yaus-ink:${theme.textColor};--yaus-surface:${hexToRgba(theme.backgroundColor, theme.backgroundOpacity)};--yaus-card-border:${cardBorder};--yaus-card-border-width:${theme.borderWidth}px;--yaus-panel-border:${panelBorder};--yaus-panel-border-width:${theme.borderWidth}px;--yaus-inventory-bg:${theme.inventoryBackground};--yaus-inventory-header-bg:${theme.inventoryHeaderBackground};--yaus-inventory-border:${theme.inventoryBorderColor};--yaus-positive:${theme.positiveColor};--yaus-negative:${theme.negativeColor};--yaus-stress:${theme.stressColor};`,
       maxBorderWidth: MAX_BORDER_WIDTH,
       fonts: fontOptionsContext(theme.font),
       tokenImg,

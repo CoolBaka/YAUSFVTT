@@ -52,6 +52,7 @@ export function effectiveTheme(actorTheme) {
     backgroundColor: customized
       ? safeColor(actorTheme?.backgroundColor, defaults.backgroundColor)
       : safeColor(defaults.backgroundColor, "#f5efe0"),
+    backgroundOpacity: safeOpacity(defaults.backgroundOpacity, 100),
     borderColor: customized
       ? safeColor(actorTheme?.borderColor, defaults.borderColor)
       : safeColor(defaults.borderColor, "#8b3434"),
@@ -146,14 +147,26 @@ export function applyGlobalAppearance() {
   const overlay = getActionOverlayTheme();
   const dialog = getDialogTheme();
   const root = document.documentElement;
-  root.style.setProperty("--yaus-action-bg", overlay.background);
-  root.style.setProperty("--yaus-action-field-bg", overlay.fieldBackground);
+  root.style.setProperty(
+    "--yaus-action-bg",
+    hexToRgba(overlay.background, overlay.backgroundOpacity)
+  );
+  root.style.setProperty(
+    "--yaus-action-field-bg",
+    hexToRgba(overlay.fieldBackground, overlay.fieldOpacity)
+  );
   root.style.setProperty("--yaus-action-bar-color", overlay.barColor);
   root.style.setProperty("--yaus-action-icon-color", overlay.iconColor);
   root.style.setProperty("--yaus-action-icon-text", overlay.iconTextColor);
   root.style.setProperty("--yaus-action-button-color", overlay.buttonColor);
-  root.style.setProperty("--yaus-dialog-bg", dialog.background);
-  root.style.setProperty("--yaus-dialog-field-bg", dialog.fieldBackground);
+  root.style.setProperty(
+    "--yaus-dialog-bg",
+    hexToRgba(dialog.background, dialog.backgroundOpacity)
+  );
+  root.style.setProperty(
+    "--yaus-dialog-field-bg",
+    hexToRgba(dialog.fieldBackground, dialog.fieldOpacity)
+  );
   root.style.setProperty("--yaus-dialog-text", readableTextColor(dialog.background));
   root.style.setProperty("--yaus-roll-button-text", dialog.rollButtonText);
 }

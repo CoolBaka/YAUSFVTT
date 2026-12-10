@@ -23,6 +23,7 @@ import {
   SETTING_KEYS,
   getActionOverlayTheme,
   getAdvancementMultiplier,
+  getColorThemePreset,
   getDefaultTheme,
   getDefaultSkills,
   getDialogTheme,
@@ -225,6 +226,11 @@ export async function saveGeneralSettings(values) {
   const backgroundColor = color.test(values.backgroundColor)
     ? values.backgroundColor
     : DEFAULT_THEME.backgroundColor;
+  const backgroundOpacity = clampInt(
+    values.backgroundColorOpacity ?? DEFAULT_THEME.backgroundOpacity,
+    0,
+    100
+  );
   const borderColor = color.test(values.borderColor)
     ? values.borderColor
     : DEFAULT_THEME.borderColor;
@@ -268,18 +274,40 @@ export async function saveGeneralSettings(values) {
   }));
   const currentOverlay = getActionOverlayTheme();
   const overlayTheme = Object.fromEntries(
-    Object.entries(DEFAULT_ACTION_OVERLAY_THEME).map(([key, fallback]) => [
-      key,
-      color.test(values.overlayTheme?.[key]) ? values.overlayTheme[key] : currentOverlay[key] ?? fallback
-    ])
+    Object.entries(DEFAULT_ACTION_OVERLAY_THEME).map(([key, fallback]) => {
+      const candidate = values.overlayTheme?.[key];
+      if (key.endsWith("Opacity")) {
+        return [key, clampInt(candidate ?? currentOverlay[key] ?? fallback, 0, 100)];
+      }
+      return [
+        key,
+        color.test(candidate) ? candidate : currentOverlay[key] ?? fallback
+      ];
+    })
   );
   const currentDialog = getDialogTheme();
   const dialogTheme = Object.fromEntries(
-    Object.entries(DEFAULT_DIALOG_THEME).map(([key, fallback]) => [
-      key,
-      color.test(values.dialogTheme?.[key]) ? values.dialogTheme[key] : currentDialog[key] ?? fallback
-    ])
+    Object.entries(DEFAULT_DIALOG_THEME).map(([key, fallback]) => {
+      const candidate = values.dialogTheme?.[key];
+      if (key.endsWith("Opacity")) {
+        return [key, clampInt(candidate ?? currentDialog[key] ?? fallback, 0, 100)];
+      }
+      return [
+        key,
+        color.test(candidate) ? candidate : currentDialog[key] ?? fallback
+      ];
+    })
   );
+  const requestedPreset = String(values.colorThemePreset ?? getColorThemePreset());
+  const colorThemePreset = [
+    "default",
+    "dark",
+    "white",
+    "transparentDark",
+    "transparentWhite",
+    "cream",
+    "custom"
+  ].includes(requestedPreset) ? requestedPreset : "custom";
 
   await game.settings.set("yaus", SETTING_KEYS.ADVANCEMENT_MULTIPLIER, multiplier);
   await game.settings.set("yaus", SETTING_KEYS.NPC_POOL_OFFSETS, { weak, normal, strong });
@@ -292,10 +320,12 @@ export async function saveGeneralSettings(values) {
   await game.settings.set("yaus", SETTING_KEYS.ITEM_TYPE_ICONS, itemIcons);
   await game.settings.set("yaus", SETTING_KEYS.ACTION_OVERLAY_THEME, overlayTheme);
   await game.settings.set("yaus", SETTING_KEYS.DIALOG_THEME, dialogTheme);
+  await game.settings.set("yaus", SETTING_KEYS.COLOR_THEME_PRESET, colorThemePreset);
   await game.settings.set("yaus", SETTING_KEYS.DEFAULT_THEME, {
     font,
     textColor,
     backgroundColor,
+    backgroundOpacity,
     borderColor,
     borderWidth,
     borderOpacity,
@@ -328,6 +358,7 @@ export function settingsSnapshot() {
     font: theme.font,
     textColor: theme.textColor,
     backgroundColor: theme.backgroundColor,
+    backgroundColorOpacity: theme.backgroundOpacity,
     borderColor: theme.borderColor,
     borderWidth: theme.borderWidth,
     borderOpacity: theme.borderOpacity,
@@ -340,6 +371,7 @@ export function settingsSnapshot() {
     stressColor: theme.stressColor,
     overlayTheme: getActionOverlayTheme(),
     dialogTheme: getDialogTheme(),
+    colorThemePreset: getColorThemePreset(),
     defaultSkills: getDefaultSkills(),
     itemIcons: getItemTypeIcons()
   };

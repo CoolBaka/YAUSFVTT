@@ -1,0 +1,203 @@
+import {
+  DEFAULT_ACTION_OVERLAY_THEME,
+  DEFAULT_DIALOG_THEME,
+  DEFAULT_THEME
+} from "../rules/parameters.mjs";
+
+export const COLOR_THEME_PRESET_IDS = Object.freeze([
+  "default",
+  "dark",
+  "white",
+  "transparentDark",
+  "transparentWhite",
+  "cream",
+  "custom"
+]);
+
+const charsheetBase = {
+  font: "default",
+  borderWidth: 1,
+  borderOpacity: 100,
+  panelBorders: true
+};
+
+/**
+ * Complete global color sets. Transparent presets use background and field
+ * opacity; the color inputs themselves remain six-digit hex values.
+ */
+export const COLOR_THEME_PRESETS = Object.freeze({
+  default: {
+    charsheet: { ...DEFAULT_THEME },
+    overlay: { ...DEFAULT_ACTION_OVERLAY_THEME },
+    dialog: { ...DEFAULT_DIALOG_THEME }
+  },
+  dark: {
+    charsheet: {
+      ...charsheetBase,
+      textColor: "#f5efe0",
+      backgroundColor: "#191813",
+      backgroundOpacity: 100,
+      borderColor: "#8b3434",
+      inventoryBackground: "#201c17",
+      inventoryHeaderBackground: "#2a251e",
+      inventoryBorderColor: "#4a4238",
+      positiveColor: "#79c08b",
+      negativeColor: "#e07a7a",
+      stressColor: "#7aa8e0"
+    },
+    overlay: {
+      background: "#0c0b09",
+      backgroundOpacity: 90,
+      fieldBackground: "#1e1a15",
+      fieldOpacity: 100,
+      barColor: "#8f2727",
+      iconColor: "#e7c873",
+      iconTextColor: "#f5efe0",
+      buttonColor: "#5c2929"
+    },
+    dialog: {
+      background: "#191813",
+      backgroundOpacity: 100,
+      fieldBackground: "#201c17",
+      fieldOpacity: 100,
+      rollButtonText: "#f5efe0"
+    }
+  },
+  white: {
+    charsheet: {
+      ...charsheetBase,
+      textColor: "#1c1a17",
+      backgroundColor: "#ffffff",
+      backgroundOpacity: 100,
+      borderColor: "#b8b0a2",
+      inventoryBackground: "#ffffff",
+      inventoryHeaderBackground: "#f1eee8",
+      inventoryBorderColor: "#d7d0c4",
+      positiveColor: "#2f6a45",
+      negativeColor: "#8f2727",
+      stressColor: "#3f6fae"
+    },
+    overlay: {
+      background: "#ffffff",
+      backgroundOpacity: 92,
+      fieldBackground: "#f1eee8",
+      fieldOpacity: 100,
+      barColor: "#8f2727",
+      iconColor: "#6b4e16",
+      iconTextColor: "#1c1a17",
+      buttonColor: "#e7ded0"
+    },
+    dialog: {
+      background: "#ffffff",
+      backgroundOpacity: 100,
+      fieldBackground: "#f7f4ee",
+      fieldOpacity: 100,
+      rollButtonText: "#191813"
+    }
+  },
+  transparentDark: {
+    charsheet: {
+      ...charsheetBase,
+      textColor: "#f5efe0",
+      backgroundColor: "#191813",
+      backgroundOpacity: 68,
+      borderColor: "#8b3434",
+      inventoryBackground: "#201c17",
+      inventoryHeaderBackground: "#2a251e",
+      inventoryBorderColor: "#4a4238",
+      positiveColor: "#79c08b",
+      negativeColor: "#e07a7a",
+      stressColor: "#7aa8e0"
+    },
+    overlay: {
+      background: "#0c0b09",
+      backgroundOpacity: 68,
+      fieldBackground: "#1e1a15",
+      fieldOpacity: 85,
+      barColor: "#8f2727",
+      iconColor: "#e7c873",
+      iconTextColor: "#f5efe0",
+      buttonColor: "#5c2929"
+    },
+    dialog: {
+      background: "#191813",
+      backgroundOpacity: 72,
+      fieldBackground: "#201c17",
+      fieldOpacity: 88,
+      rollButtonText: "#f5efe0"
+    }
+  },
+  transparentWhite: {
+    charsheet: {
+      ...charsheetBase,
+      textColor: "#1c1a17",
+      backgroundColor: "#ffffff",
+      backgroundOpacity: 68,
+      borderColor: "#b8b0a2",
+      inventoryBackground: "#ffffff",
+      inventoryHeaderBackground: "#f1eee8",
+      inventoryBorderColor: "#d7d0c4",
+      positiveColor: "#2f6a45",
+      negativeColor: "#8f2727",
+      stressColor: "#3f6fae"
+    },
+    overlay: {
+      background: "#ffffff",
+      backgroundOpacity: 68,
+      fieldBackground: "#f1eee8",
+      fieldOpacity: 88,
+      barColor: "#8f2727",
+      iconColor: "#6b4e16",
+      iconTextColor: "#1c1a17",
+      buttonColor: "#e7ded0"
+    },
+    dialog: {
+      background: "#ffffff",
+      backgroundOpacity: 72,
+      fieldBackground: "#f7f4ee",
+      fieldOpacity: 88,
+      rollButtonText: "#191813"
+    }
+  },
+  cream: {
+    charsheet: {
+      ...charsheetBase,
+      textColor: "#3b2f25",
+      backgroundColor: "#f7ecd8",
+      backgroundOpacity: 100,
+      borderColor: "#b38a5d",
+      inventoryBackground: "#fff8ea",
+      inventoryHeaderBackground: "#efe2ca",
+      inventoryBorderColor: "#cdb896",
+      positiveColor: "#4b7a54",
+      negativeColor: "#9a3d3d",
+      stressColor: "#5a7fa8"
+    },
+    overlay: {
+      background: "#2c241b",
+      backgroundOpacity: 90,
+      fieldBackground: "#3a3025",
+      fieldOpacity: 100,
+      barColor: "#a34a35",
+      iconColor: "#e7c873",
+      iconTextColor: "#fff6e6",
+      buttonColor: "#8b5a3c"
+    },
+    dialog: {
+      background: "#f7ecd8",
+      backgroundOpacity: 100,
+      fieldBackground: "#fff8ea",
+      fieldOpacity: 100,
+      rollButtonText: "#3b2f25"
+    }
+  },
+  custom: null
+});
+
+export function colorThemePresetOptions(selected) {
+  return COLOR_THEME_PRESET_IDS.map(id => ({
+    id,
+    selected: id === selected,
+    label: game.i18n.localize(`YAUS.Theme.Presets.${id}`)
+  }));
+}

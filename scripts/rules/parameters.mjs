@@ -9,6 +9,7 @@ export const DEFAULT_THEME = Object.freeze({
   font: "default",
   textColor: "#191813",
   backgroundColor: "#f5efe0",
+  backgroundOpacity: 100,
   borderColor: "#8b3434",
   borderWidth: 1,
   borderOpacity: 100,
@@ -24,7 +25,9 @@ export const DEFAULT_THEME = Object.freeze({
 /** Global colors for the bottom character action overlay. */
 export const DEFAULT_ACTION_OVERLAY_THEME = Object.freeze({
   background: "#181410",
+  backgroundOpacity: 90,
   fieldBackground: "#2a231b",
+  fieldOpacity: 100,
   barColor: "#8f2727",
   iconColor: "#e7c873",
   iconTextColor: "#f5efe0",
@@ -34,7 +37,9 @@ export const DEFAULT_ACTION_OVERLAY_THEME = Object.freeze({
 /** Global colors for editable dialogs and menus. */
 export const DEFAULT_DIALOG_THEME = Object.freeze({
   background: "#f5efe0",
+  backgroundOpacity: 100,
   fieldBackground: "#fffdf7",
+  fieldOpacity: 100,
   rollButtonText: "#000000"
 });
 

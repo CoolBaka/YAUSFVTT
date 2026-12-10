@@ -207,6 +207,21 @@
   </section>
 
   <section class="settings-section">
+    <h2>{{labels.colorTheme}}</h2>
+    <p class="hint-line">{{labels.colorThemeHint}}</p>
+    <div class="settings-grid">
+      <label class="settings-field">
+        <span>{{labels.colorThemePreset}}</span>
+        <select name="colorThemePreset">
+          {{#each colorThemePresetOptions as |option|}}
+            <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="settings-section">
     <h2>{{labels.defaultTheme}}</h2>
     <p class="hint-line">{{labels.defaultThemeHint}}</p>
     <div class="theme-grid">
@@ -225,6 +240,10 @@
       <label class="theme-field">
         <span>{{labels.backgroundColor}}</span>
         <input type="color" name="backgroundColor" value="{{backgroundColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.backgroundColorOpacity}}</span>
+        <input type="number" name="backgroundColorOpacity" value="{{backgroundColorOpacity}}" min="0" max="100" step="1" />
       </label>
       <label class="theme-field">
         <span>{{labels.borderColor}}</span>
@@ -279,8 +298,16 @@
         <input type="color" name="overlayBackground" value="{{overlayTheme.background}}" />
       </label>
       <label class="theme-field">
+        <span>{{labels.overlayBackgroundOpacity}}</span>
+        <input type="number" name="overlayBackgroundOpacity" value="{{overlayTheme.backgroundOpacity}}" min="0" max="100" step="1" />
+      </label>
+      <label class="theme-field">
         <span>{{labels.overlayFieldBackground}}</span>
         <input type="color" name="overlayFieldBackground" value="{{overlayTheme.fieldBackground}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.overlayFieldOpacity}}</span>
+        <input type="number" name="overlayFieldOpacity" value="{{overlayTheme.fieldOpacity}}" min="0" max="100" step="1" />
       </label>
       <label class="theme-field">
         <span>{{labels.overlayBarColor}}</span>
@@ -310,8 +337,16 @@
         <input type="color" name="dialogBackground" value="{{dialogTheme.background}}" />
       </label>
       <label class="theme-field">
+        <span>{{labels.dialogBackgroundOpacity}}</span>
+        <input type="number" name="dialogBackgroundOpacity" value="{{dialogTheme.backgroundOpacity}}" min="0" max="100" step="1" />
+      </label>
+      <label class="theme-field">
         <span>{{labels.dialogFieldBackground}}</span>
         <input type="color" name="dialogFieldBackground" value="{{dialogTheme.fieldBackground}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.dialogFieldOpacity}}</span>
+        <input type="number" name="dialogFieldOpacity" value="{{dialogTheme.fieldOpacity}}" min="0" max="100" step="1" />
       </label>
       <label class="theme-field">
         <span>{{labels.dialogRollButtonText}}</span>

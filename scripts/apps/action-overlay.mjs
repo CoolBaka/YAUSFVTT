@@ -6,6 +6,7 @@ import {
   weaponAttackData
 } from "../helpers/items.mjs";
 import { getActionOverlayTheme } from "../settings.mjs";
+import { hexToRgba } from "../helpers/theme.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 import { YausRollDialog } from "./roll-dialog.mjs";
 
@@ -168,8 +169,14 @@ class ActionOverlay {
   applyTheme() {
     if (!this.element) return;
     const theme = getActionOverlayTheme();
-    this.element.style.setProperty("--yaus-action-bg", theme.background);
-    this.element.style.setProperty("--yaus-action-field-bg", theme.fieldBackground);
+    this.element.style.setProperty(
+      "--yaus-action-bg",
+      hexToRgba(theme.background, theme.backgroundOpacity)
+    );
+    this.element.style.setProperty(
+      "--yaus-action-field-bg",
+      hexToRgba(theme.fieldBackground, theme.fieldOpacity)
+    );
     this.element.style.setProperty("--yaus-action-bar-color", theme.barColor);
     this.element.style.setProperty("--yaus-action-icon-color", theme.iconColor);
     this.element.style.setProperty("--yaus-action-icon-text", theme.iconTextColor);

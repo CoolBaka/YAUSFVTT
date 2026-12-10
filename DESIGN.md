@@ -910,3 +910,15 @@ contracts except where stated.
 - **ROLL-001:** Difficulty buttons and the resource checkbox use the dialog
   field/text colors. The Roll button text color is configurable in global
   settings.
+
+## 22. Global color presets and settings headers
+
+- **THEME-001:** Global color preset choices are Default, Dark, White,
+  Transparent Dark, Transparent White, Cream, and Custom.
+- **THEME-002:** Choosing a preset fills all charsheet, actor-overlay, and
+  dialog color fields. Editing any custom color switches the preset to Custom.
+- **THEME-003:** Charsheet, actor-overlay, and dialog backgrounds and fields have
+  opacity controls where transparency matters.
+- **THEME-004:** The settings page headers are **Parameters customization**,
+  **Base Skills customization**, **Icon selection**, **Charsheet colors**, and
+  **Actor action overlay**.
