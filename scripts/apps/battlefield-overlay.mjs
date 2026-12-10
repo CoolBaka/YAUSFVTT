@@ -276,6 +276,11 @@ class BattlefieldOverlay {
       ?? actor?.system?.resources?.defense?.total
       ?? 0
     );
+    const initiative = Number(
+      actor?.system?.derived?.initiative
+      ?? actor?.system?.resources?.initiative?.total
+      ?? 0
+    );
     return {
       id: token.id,
       name: token.name ?? actor?.name ?? "",
@@ -290,6 +295,7 @@ class BattlefieldOverlay {
         text: `${hpValue} / ${hpMax}`
       },
       defense: Number.isFinite(defense) ? defense : 0,
+      initiative: Number.isFinite(initiative) ? initiative : 0,
       canMoveLeft: fieldIndex > 0,
       canMoveRight: fieldIndex >= 0 && fieldIndex < BATTLEFIELD_FIELDS.length - 1
     };

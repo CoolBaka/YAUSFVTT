@@ -3,9 +3,17 @@
     "Actor": {
       "character": "Character",
       "npc": "NPC"
+    },
+    "Item": {
+      "weapon": "Weapon",
+      "armor": "Armor",
+      "clothing": "Clothing",
+      "misc": "Misc"
     }
   },
   "YAUS.ActorSheet": "YAUS Actor Sheet",
+  "YAUS.ItemSheet.Title": "YAUS Item",
+  "YAUS.ItemSheet.Opening": "Opening item editor…",
   "YAUS.Tabs.main": "Main",
   "YAUS.Tabs.skills": "Skills",
   "YAUS.Tabs.features": "Features",
@@ -468,6 +476,7 @@
   "YAUS.Theme.OverlayButtonColor": "Action overlay button color",
   "YAUS.Theme.DialogBackground": "Dialog background",
   "YAUS.Theme.DialogFieldBackground": "Dialog field background",
+  "YAUS.Theme.DialogRollButtonText": "Roll button text color",
   "YAUS.Errors.unknownResource": "The selected resource no longer exists.",
   "YAUS.Errors.invalidResource": "The selected resource no longer exists.",
   "YAUS.Errors.insufficientResource": "Not enough {resource}: {cost} required, {available} available.",

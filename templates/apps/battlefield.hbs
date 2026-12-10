@@ -27,16 +27,19 @@
                 {{#if slot.token}}
                   <div class="battle-token {{#if slot.token.targeted}}targeted{{/if}}" draggable="{{#if @root.isGM}}true{{else}}false{{/if}}" data-battlefield-token data-token-id="{{slot.token.id}}" title="{{slot.token.name}}">
                     <img src="{{slot.token.img}}" alt="{{slot.token.name}}" />
-                    <span class="battle-token-name">{{slot.token.name}}</span>
+                    <div class="battle-token-name-row" title="{{localize 'YAUS.Stats.HP'}} {{slot.token.hp.value}} / {{slot.token.hp.max}}">
+                      <span class="battle-hp-fill" style="width: {{slot.token.hp.percent}}%"></span>
+                      <span class="battle-token-name">{{slot.token.name}}</span>
+                    </div>
                     <div class="battle-token-stats">
                       {{#if @root.isGM}}
                         <button type="button" class="battle-move-button" data-battlefield-move="left" data-token-id="{{slot.token.id}}" {{#unless slot.token.canMoveLeft}}disabled{{/unless}} title="{{localize 'YAUS.Battle.MoveLeft'}}">
                           <i class="fa-solid fa-chevron-left"></i>
                         </button>
                       {{/if}}
-                      <div class="battle-token-vitals" title="{{localize 'YAUS.Stats.HP'}} {{slot.token.hp.value}} / {{slot.token.hp.max}}">
-                        <div class="battle-hp-bar"><span class="battle-hp-fill" style="width: {{slot.token.hp.percent}}%"></span><strong class="battle-hp-value">{{slot.token.hp.value}}</strong></div>
+                      <div class="battle-token-vitals">
                         <span class="battle-defense"><i class="fa-solid fa-shield-halved"></i> {{slot.token.defense}}</span>
+                        <span class="battle-initiative"><i class="fa-solid fa-person-running"></i> {{slot.token.initiative}}</span>
                       </div>
                       {{#if @root.isGM}}
                         <button type="button" class="battle-move-button" data-battlefield-move="right" data-token-id="{{slot.token.id}}" {{#unless slot.token.canMoveRight}}disabled{{/unless}} title="{{localize 'YAUS.Battle.MoveRight'}}">
@@ -74,16 +77,19 @@
                       {{#if slot.token}}
                         <div class="battle-token {{#if slot.token.targeted}}targeted{{/if}}" draggable="{{#if @root.isGM}}true{{else}}false{{/if}}" data-battlefield-token data-token-id="{{slot.token.id}}" title="{{slot.token.name}}">
                           <img src="{{slot.token.img}}" alt="{{slot.token.name}}" />
-                          <span class="battle-token-name">{{slot.token.name}}</span>
+                          <div class="battle-token-name-row" title="{{localize 'YAUS.Stats.HP'}} {{slot.token.hp.value}} / {{slot.token.hp.max}}">
+                            <span class="battle-hp-fill" style="width: {{slot.token.hp.percent}}%"></span>
+                            <span class="battle-token-name">{{slot.token.name}}</span>
+                          </div>
                           <div class="battle-token-stats">
                             {{#if @root.isGM}}
                               <button type="button" class="battle-move-button" data-battlefield-move="left" data-token-id="{{slot.token.id}}" {{#unless slot.token.canMoveLeft}}disabled{{/unless}} title="{{localize 'YAUS.Battle.MoveLeft'}}">
                                 <i class="fa-solid fa-chevron-left"></i>
                               </button>
                             {{/if}}
-                            <div class="battle-token-vitals" title="{{localize 'YAUS.Stats.HP'}} {{slot.token.hp.value}} / {{slot.token.hp.max}}">
-                              <div class="battle-hp-bar"><span class="battle-hp-fill" style="width: {{slot.token.hp.percent}}%"></span><strong class="battle-hp-value">{{slot.token.hp.value}}</strong></div>
+                            <div class="battle-token-vitals">
                               <span class="battle-defense"><i class="fa-solid fa-shield-halved"></i> {{slot.token.defense}}</span>
+                              <span class="battle-initiative"><i class="fa-solid fa-person-running"></i> {{slot.token.initiative}}</span>
                             </div>
                             {{#if @root.isGM}}
                               <button type="button" class="battle-move-button" data-battlefield-move="right" data-token-id="{{slot.token.id}}" {{#unless slot.token.canMoveRight}}disabled{{/unless}} title="{{localize 'YAUS.Battle.MoveRight'}}">

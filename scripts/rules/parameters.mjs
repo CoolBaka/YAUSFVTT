@@ -34,7 +34,8 @@ export const DEFAULT_ACTION_OVERLAY_THEME = Object.freeze({
 /** Global colors for editable dialogs and menus. */
 export const DEFAULT_DIALOG_THEME = Object.freeze({
   background: "#f5efe0",
-  fieldBackground: "#fffdf7"
+  fieldBackground: "#fffdf7",
+  rollButtonText: "#000000"
 });
 
 /** Default NPC point offsets added to the number of base parameters. */

@@ -356,6 +356,7 @@
           <div class="inventory-table-wrap">
             <table class="inventory-table">
               <colgroup>
+                <col class="inventory-image-col" />
                 <col class="inventory-name-col" />
                 <col class="inventory-type-col" />
                 <col class="inventory-qty-col" />
@@ -365,6 +366,7 @@
               </colgroup>
               <thead>
                 <tr>
+                  <th class="inventory-image-col" title="{{localize 'YAUS.ItemDialog.Image'}}"><i class="fa-solid fa-image"></i></th>
                   <th class="inventory-name-col">{{localize "YAUS.Inventory.Item"}}</th>
                   <th class="inventory-type-col" title="{{localize 'YAUS.Inventory.Type'}}">{{localize "YAUS.Inventory.TypeShort"}}</th>
                   <th class="inventory-qty-col" title="{{localize 'YAUS.Inventory.Quantity'}}">{{localize "YAUS.Inventory.QuantityShort"}}</th>
@@ -376,6 +378,9 @@
               <tbody>
                 {{#each items as |item|}}
                   <tr class="inventory-row {{#if item.equipped}}equipped{{/if}}">
+                    <td class="inventory-image-cell">
+                      {{#if item.img}}<img src="{{item.img}}" alt="{{item.name}}" />{{/if}}
+                    </td>
                     <td class="inventory-name-cell">
                       <div class="inventory-name-wrap">
                         <button type="button" class="inventory-name-button" data-action="viewItem" data-item-id="{{item.id}}" title="{{localize 'YAUS.Inventory.View'}}">

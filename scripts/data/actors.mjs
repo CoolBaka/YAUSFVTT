@@ -12,7 +12,7 @@ import { getDefenseBase, getParameterDefinitions } from "../settings.mjs";
 
 const fields = foundry.data.fields;
 
-const effectSchema = () => new fields.SchemaField({
+export const effectSchema = () => new fields.SchemaField({
   category: new fields.StringField({
     required: true,
     blank: false,
@@ -71,14 +71,14 @@ const resourceSchema = () => new fields.SchemaField({
   })
 });
 
-const rangeModifiersSchema = () => new fields.SchemaField(
+export const rangeModifiersSchema = () => new fields.SchemaField(
   Object.fromEntries(RANGE_BANDS.map(band => [
     band.id,
     new fields.NumberField({ required: true, integer: true, initial: 0 })
   ]))
 );
 
-const rangeDisabledSchema = () => new fields.SchemaField(
+export const rangeDisabledSchema = () => new fields.SchemaField(
   Object.fromEntries(RANGE_BANDS.map(band => [
     band.id,
     new fields.BooleanField({ required: true, initial: false })

@@ -178,6 +178,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         dialogThemeHint: game.i18n.localize("YAUS.Settings.DialogTheme.Hint"),
         dialogBackground: game.i18n.localize("YAUS.Theme.DialogBackground"),
         dialogFieldBackground: game.i18n.localize("YAUS.Theme.DialogFieldBackground"),
+        dialogRollButtonText: game.i18n.localize("YAUS.Theme.DialogRollButtonText"),
         save: game.i18n.localize("YAUS.Common.Save")
       }
     };
@@ -226,7 +227,8 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         },
         dialogTheme: {
           background: raw.dialogBackground,
-          fieldBackground: raw.dialogFieldBackground
+          fieldBackground: raw.dialogFieldBackground,
+          rollButtonText: raw.dialogRollButtonText
         },
         itemIcons: {
           weapon: raw.itemIconWeapon,

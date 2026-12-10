@@ -35,6 +35,12 @@
     "Actor": {
       "character": {},
       "npc": {}
+    },
+    "Item": {
+      "weapon": {},
+      "armor": {},
+      "clothing": {},
+      "misc": {}
     }
   },
   "socket": false,

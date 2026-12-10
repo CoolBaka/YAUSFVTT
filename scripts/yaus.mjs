@@ -3,6 +3,7 @@ import {
   CharacterDataModel,
   NpcDataModel
 } from "./data/actors.mjs";
+import { ItemDataModel } from "./data/items.mjs";
 import {
   SETTINGS_MENU_ID,
   registerSettings,
@@ -22,6 +23,7 @@ import { collectEffectTotals } from "./rules/effects.mjs";
 import { actorSkillsFromDefaults } from "./rules/default-skills.mjs";
 import { applyGlobalAppearance } from "./helpers/theme.mjs";
 import { YausActorSheet } from "./sheets/actor-sheet.mjs";
+import { YausItemSheet } from "./sheets/item-sheet.mjs";
 import { YausSettingsApp } from "./apps/settings-app.mjs";
 import { YausCombat } from "./documents/combat.mjs";
 import { battlefieldOverlay } from "./apps/battlefield-overlay.mjs";
@@ -33,6 +35,10 @@ Hooks.once("init", () => {
 
   CONFIG.Actor.dataModels.character = CharacterDataModel;
   CONFIG.Actor.dataModels.npc = NpcDataModel;
+  for (const type of ["weapon", "armor", "clothing", "misc"]) {
+    CONFIG.Item.dataModels[type] = ItemDataModel;
+  }
+  CONFIG.Item.defaultType = "misc";
   CONFIG.Combat.documentClass = YausCombat;
   CONFIG.Combat.initiative.formula = "@resources.initiative.total";
   CONFIG.Combat.initiative.decimals = 0;
@@ -42,6 +48,11 @@ Hooks.once("init", () => {
     types: ["character", "npc"],
     makeDefault: true,
     label: "YAUS.ActorSheet"
+  });
+  foundry.documents.collections.Items.registerSheet(SYSTEM_ID, YausItemSheet, {
+    types: ["weapon", "armor", "clothing", "misc"],
+    makeDefault: true,
+    label: "YAUS.ItemSheet.Title"
   });
 
   registerSettings();
@@ -136,6 +147,23 @@ Hooks.on("createCombat", () => battlefieldOverlay.refresh());
 Hooks.on("updateCombat", () => battlefieldOverlay.refresh());
 Hooks.on("deleteCombat", () => battlefieldOverlay.refresh());
 Hooks.on("combatStart", () => battlefieldOverlay.refresh());
+
+Hooks.on("preCreateScene", (scene, data) => {
+  const update = {};
+  if (foundry.utils.getProperty(data, "tokenVision") === undefined) {
+    update.tokenVision = false;
+  }
+  if (foundry.utils.getProperty(data, "fog.mode") === undefined) {
+    update.fog = { mode: CONST.FOG_EXPLORATION_MODES.DISABLED };
+  }
+  if (foundry.utils.getProperty(data, "grid.type") === undefined) {
+    update.grid = { type: CONST.GRID_TYPES.GRIDLESS };
+  }
+  if (foundry.utils.getProperty(data, "environment.globalLight.enabled") === undefined) {
+    update.environment = { globalLight: { enabled: true } };
+  }
+  if (!foundry.utils.isEmpty(update)) scene.updateSource(update);
+});
 
 Hooks.on("preCreateActor", (actor, data) => {
   if (!["character", "npc"].includes(actor.type)) return;

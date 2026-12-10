@@ -540,6 +540,23 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     }
   }
 
+  async _onDropItem(event, item) {
+    if (!this.actor.isOwner) return null;
+    try {
+      const system = item.system.toObject?.() ?? { ...item.system };
+      await addItem(this.actor, {
+        ...system,
+        name: item.name,
+        img: item.img,
+        type: item.type
+      });
+      return item;
+    } catch (error) {
+      notifyError(error);
+      return null;
+    }
+  }
+
   static async _onIncreaseParameter(event, target) {
     try {
       await increaseParameter(this.actor, target.dataset.parameterId);

@@ -890,3 +890,23 @@ contracts except where stated.
   selected.
 - **CHAT-001:** Attack chat results show the hit damage as a large
   **Damage: N** line, matching the Total emphasis.
+
+## 21. World items, battlefield polish, and scene defaults
+
+- **ITEM-001:** The system registers four world Item subtypes: weapon, armor,
+  clothing, and misc, with misc as the default creation type.
+- **ITEM-002:** Opening a world Item uses the same YAUS item editor as the
+  character inventory. Saving updates the world Item.
+- **ITEM-003:** Dropping a world Item on a character sheet adds a copy to that
+  character's inventory.
+- **INV-001:** The inventory table has a leading thumbnail column and a compact
+  image header.
+- **BATTLE-001:** The battlefield token name row is a full-width HP bar with the
+  name centered over it. Defense and Initiative appear in the row below, using
+  the shield and running icons.
+- **SCENE-001:** New scenes default to Token Vision off, Fog of War disabled,
+  Gridless mode, and Global Illumination enabled unless the creation data
+  explicitly provides those settings.
+- **ROLL-001:** Difficulty buttons and the resource checkbox use the dialog
+  field/text colors. The Roll button text color is configurable in global
+  settings.

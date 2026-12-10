@@ -297,7 +297,7 @@ export function getActionOverlayTheme() {
   };
 }
 
-/** @returns {{background: string, fieldBackground: string}} */
+/** @returns {{background: string, fieldBackground: string, rollButtonText: string}} */
 export function getDialogTheme() {
   const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.DIALOG_THEME);
   const color = /^#[0-9a-f]{6}$/i;
@@ -307,7 +307,10 @@ export function getDialogTheme() {
       : DEFAULT_DIALOG_THEME.background,
     fieldBackground: color.test(raw?.fieldBackground)
       ? raw.fieldBackground
-      : DEFAULT_DIALOG_THEME.fieldBackground
+      : DEFAULT_DIALOG_THEME.fieldBackground,
+    rollButtonText: color.test(raw?.rollButtonText)
+      ? raw.rollButtonText
+      : DEFAULT_DIALOG_THEME.rollButtonText
   };
 }
 

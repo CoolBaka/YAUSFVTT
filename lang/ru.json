@@ -3,9 +3,17 @@
     "Actor": {
       "character": "Персонаж",
       "npc": "НПС"
+    },
+    "Item": {
+      "weapon": "Оружие",
+      "armor": "Броня",
+      "clothing": "Одежда",
+      "misc": "Разное"
     }
   },
   "YAUS.ActorSheet": "Лист YAUS",
+  "YAUS.ItemSheet.Title": "Предмет YAUS",
+  "YAUS.ItemSheet.Opening": "Открытие редактора предмета…",
   "YAUS.Tabs.main": "Главная",
   "YAUS.Tabs.skills": "Навыки",
   "YAUS.Tabs.features": "Особенности",
@@ -468,6 +476,7 @@
   "YAUS.Theme.OverlayButtonColor": "Цвет кнопок нижней панели",
   "YAUS.Theme.DialogBackground": "Фон диалогов",
   "YAUS.Theme.DialogFieldBackground": "Фон полей диалогов",
+  "YAUS.Theme.DialogRollButtonText": "Цвет текста кнопки броска",
   "YAUS.Errors.unknownResource": "Выбранный ресурс больше не существует.",
   "YAUS.Errors.invalidResource": "Выбранный ресурс больше не существует.",
   "YAUS.Errors.insufficientResource": "Недостаточно ресурса «{resource}»: требуется {cost}, доступно {available}.",

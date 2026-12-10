@@ -155,4 +155,5 @@ export function applyGlobalAppearance() {
   root.style.setProperty("--yaus-dialog-bg", dialog.background);
   root.style.setProperty("--yaus-dialog-field-bg", dialog.fieldBackground);
   root.style.setProperty("--yaus-dialog-text", readableTextColor(dialog.background));
+  root.style.setProperty("--yaus-roll-button-text", dialog.rollButtonText);
 }
