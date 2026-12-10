@@ -50,6 +50,7 @@ export async function openItemViewer(actor, itemId) {
       defense: game.i18n.localize("YAUS.ItemViewer.Defense"),
       resource: game.i18n.localize("YAUS.Roll.Resource"),
       description: game.i18n.localize("YAUS.ItemDialog.Description"),
+      changeImage: game.i18n.localize("YAUS.ItemDialog.ChooseImage"),
       convertResource: game.i18n.localize("YAUS.ItemConvert.Button"),
       noDetails: game.i18n.localize("YAUS.ItemViewer.NoDetails"),
       close: game.i18n.localize("YAUS.Common.Close")
@@ -102,6 +103,31 @@ export async function openItemViewer(actor, itemId) {
           if (!confirmed) return;
           await deleteItem(actor, itemId);
           await dialog.close();
+        } catch (error) {
+          notifyError(error);
+        }
+      });
+
+      root.querySelector("[data-item-image]")?.addEventListener("click", async () => {
+        try {
+          const current = (actor.system.equipment ?? []).find(entry => entry.id === itemId);
+          if (!current) return;
+          const picker = new FilePicker.implementation({
+            type: "image",
+            current: current.img ?? "",
+            callback: async path => {
+              try {
+                await updateItem(actor, itemId, { img: path });
+                const button = root.querySelector("[data-item-image]");
+                if (button) {
+                  button.innerHTML = `<img src="${foundry.utils.escapeHTML(path)}" alt="${foundry.utils.escapeHTML(current.name)}" />`;
+                }
+              } catch (error) {
+                notifyError(error);
+              }
+            }
+          });
+          await picker.browse();
         } catch (error) {
           notifyError(error);
         }

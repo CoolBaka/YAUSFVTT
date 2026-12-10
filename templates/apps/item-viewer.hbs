@@ -19,13 +19,13 @@
   </header>
 
   <div class="item-viewer-body">
-    <div class="item-viewer-image">
+    <button type="button" class="item-viewer-image" data-item-image title="{{labels.changeImage}}" aria-label="{{labels.changeImage}}">
       {{#if item.img}}
         <img src="{{item.img}}" alt="{{item.name}}" />
       {{else}}
         <i class="{{typeIcon}}"></i>
       {{/if}}
-    </div>
+    </button>
     <div class="item-viewer-details">
       {{#if effects.length}}
         <section>
