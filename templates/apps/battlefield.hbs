@@ -25,7 +25,7 @@
             {{#each row.slots as |slot|}}
               <div class="battle-slot {{#if slot.token}}filled{{/if}}" data-battlefield-slot data-field="{{slot.field}}" data-slot-index="{{slot.index}}">
                 {{#if slot.token}}
-                  <div class="battle-token {{#if slot.token.targeted}}targeted{{/if}}" draggable="{{#if @root.isGM}}true{{else}}false{{/if}}" data-battlefield-token data-token-id="{{slot.token.id}}" title="{{slot.token.name}} — {{localize 'YAUS.Battle.TargetToken'}}">
+                  <div class="battle-token {{#if slot.token.targeted}}targeted{{/if}}" draggable="{{#if @root.isGM}}true{{else}}false{{/if}}" data-battlefield-token data-token-id="{{slot.token.id}}" title="{{slot.token.name}}">
                     <img src="{{slot.token.img}}" alt="{{slot.token.name}}" />
                     <span class="battle-token-name">{{slot.token.name}}</span>
                     <div class="battle-token-stats">
@@ -72,7 +72,7 @@
                   {{#each row.slots as |slot|}}
                     <div class="battle-slot {{#if slot.token}}filled{{/if}}" data-battlefield-slot data-field="{{slot.field}}" data-slot-index="{{slot.index}}">
                       {{#if slot.token}}
-                        <div class="battle-token {{#if slot.token.targeted}}targeted{{/if}}" draggable="{{#if @root.isGM}}true{{else}}false{{/if}}" data-battlefield-token data-token-id="{{slot.token.id}}" title="{{slot.token.name}} — {{localize 'YAUS.Battle.TargetToken'}}">
+                        <div class="battle-token {{#if slot.token.targeted}}targeted{{/if}}" draggable="{{#if @root.isGM}}true{{else}}false{{/if}}" data-battlefield-token data-token-id="{{slot.token.id}}" title="{{slot.token.name}}">
                           <img src="{{slot.token.img}}" alt="{{slot.token.name}}" />
                           <span class="battle-token-name">{{slot.token.name}}</span>
                           <div class="battle-token-stats">

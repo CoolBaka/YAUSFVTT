@@ -1,0 +1,444 @@
+import { SYSTEM_ID } from "../config.mjs";
+import { sortedResourceEntries } from "../helpers/resources.mjs";
+import { customAttackData, weaponAttackData } from "../helpers/items.mjs";
+import { notifyError } from "../services/actor-state.mjs";
+import { YausRollDialog } from "./roll-dialog.mjs";
+
+const { renderTemplate } = foundry.applications.handlebars;
+const { DialogV2 } = foundry.applications.api;
+
+function actorTypeLabel(actor) {
+  return game.i18n.localize(`TYPES.Actor.${actor.type}`);
+}
+
+class ActionOverlay {
+  constructor() {
+    this.element = null;
+    this.panel = null;
+    this.toggle = null;
+    this.actor = null;
+    this.actorId = null;
+    this.mode = "actions";
+    this.initialized = false;
+    this.renderToken = 0;
+    this.localUpdate = false;
+  }
+
+  initialize() {
+    if (this.initialized) return;
+    this.initialized = true;
+    this.mode = game.user.getFlag(SYSTEM_ID, "actionOverlayMode") ?? this.mode ?? "actions";
+    this.actorId = game.user.getFlag(SYSTEM_ID, "actionOverlayActorId") ?? this.actorId ?? null;
+    this.resolveActor();
+    this.build();
+    this.applyMode();
+    this.render();
+  }
+
+  refresh() {
+    if (!this.initialized) return;
+    if (this.actorId) {
+      const actor = game.actors.get(this.actorId);
+      if (actor && ["character", "npc"].includes(actor.type)
+        && (game.user.isGM || actor.isOwner)) {
+        this.actor = actor;
+      } else {
+        this.actor = null;
+        this.actorId = null;
+        this.resolveActor();
+      }
+    } else {
+      this.resolveActor();
+    }
+    this.render();
+  }
+
+  getSelectableActors() {
+    return game.actors
+      .filter(actor => {
+        if (!["character", "npc"].includes(actor.type)) return false;
+        return game.user.isGM || actor.isOwner;
+      })
+      .sort((left, right) => left.name.localeCompare(right.name));
+  }
+
+  resolveActor() {
+    let actor = this.actorId ? game.actors.get(this.actorId) : null;
+    if (!actor || !["character", "npc"].includes(actor.type)) actor = null;
+    if (actor && !game.user.isGM && !actor.isOwner) actor = null;
+
+    if (!actor && game.user.isGM) {
+      actor = canvas?.tokens?.controlled
+        ?.map(token => token.actor)
+        .find(entry => entry && ["character", "npc"].includes(entry.type)) ?? null;
+    }
+    if (!actor && !game.user.isGM) {
+      const owned = this.getSelectableActors();
+      actor = owned.find(entry => entry.type === "character") ?? owned[0] ?? null;
+    }
+
+    this.actor = actor;
+    this.actorId = actor?.id ?? null;
+    if (actor) this.persistActor(actor.id);
+    return actor;
+  }
+
+  async persistActor(actorId) {
+    try {
+      await game.user.setFlag(SYSTEM_ID, "actionOverlayActorId", actorId);
+    } catch (error) {
+      console.error("YAUS | Failed to persist action overlay actor", error);
+    }
+  }
+
+  async persistMode() {
+    try {
+      await game.user.setFlag(SYSTEM_ID, "actionOverlayMode", this.mode);
+    } catch (error) {
+      console.error("YAUS | Failed to persist action overlay mode", error);
+    }
+  }
+
+  setActor(actor) {
+    const next = actor && ["character", "npc"].includes(actor.type) ? actor : null;
+    if (!next && !game.user.isGM) return;
+    this.actor = next;
+    this.actorId = next?.id ?? null;
+    if (next) this.persistActor(next.id);
+    this.render();
+  }
+
+  noteActor(actor) {
+    if (!actor || !["character", "npc"].includes(actor.type)) return;
+    if (!game.user.isGM && !actor.isOwner) return;
+    if (this.actorId === actor.id) return;
+    this.setActor(actor);
+  }
+
+  noteToken(token, controlled) {
+    if (!controlled) return;
+    const actor = token?.actor;
+    if (!actor || !["character", "npc"].includes(actor.type)) return;
+    if (!game.user.isGM && !actor.isOwner) return;
+    this.setActor(actor);
+  }
+
+  noteActorUpdate(actor) {
+    if (!actor || actor.id !== this.actorId) return;
+    this.actor = actor;
+    if (this.localUpdate) return;
+    this.render();
+  }
+
+  noteActorDeleted(actor) {
+    if (!this.initialized || !actor) return;
+    if (actor.id === this.actorId) {
+      this.actor = null;
+      this.actorId = null;
+      this.resolveActor();
+    }
+    this.render();
+  }
+
+  build() {
+    if (this.element) return;
+    const element = document.createElement("div");
+    element.id = "yaus-action-overlay";
+    element.innerHTML = `
+      <button type="button" class="action-mode-toggle" data-action="toggleMode">/s</button>
+      <div class="action-panel" data-action-panel></div>
+    `;
+    document.body.append(element);
+    this.element = element;
+    this.toggle = element.querySelector(".action-mode-toggle");
+    this.panel = element.querySelector("[data-action-panel]");
+    element.addEventListener("click", this._onClick.bind(this));
+    element.addEventListener("change", this._onChange.bind(this));
+    window.addEventListener("resize", () => {
+      if (this.mode === "scripts") this.alignToggleToHotbar();
+    });
+  }
+
+  applyMode() {
+    const actions = this.mode !== "scripts";
+    if (this.panel) this.panel.hidden = !actions;
+    document.querySelector("#hotbar")?.classList.toggle("yaus-action-hotbar-hidden", actions);
+    if (this.element) {
+      this.element.classList.toggle("scripts-mode", !actions);
+      if (actions) this.element.style.removeProperty("left");
+      else this.alignToggleToHotbar();
+    }
+    if (this.toggle) {
+      const label = game.i18n.localize(
+        actions ? "YAUS.ActionOverlay.SwitchToScripts" : "YAUS.ActionOverlay.SwitchToActions"
+      );
+      this.toggle.title = label;
+      this.toggle.setAttribute("aria-label", label);
+    }
+  }
+
+  alignToggleToHotbar() {
+    const hotbar = document.querySelector("#hotbar");
+    if (!this.element || !hotbar) return;
+    const rect = hotbar.getBoundingClientRect();
+    if (!rect.width) return;
+    this.element.style.left = `${rect.left}px`;
+  }
+
+  toggleMode() {
+    this.mode = this.mode === "scripts" ? "actions" : "scripts";
+    this.applyMode();
+    if (this.mode === "actions") this.render();
+    this.persistMode();
+  }
+
+  async render() {
+    if (!this.element) this.build();
+    const token = ++this.renderToken;
+    const context = this._buildContext();
+    const content = await renderTemplate(
+      `systems/${SYSTEM_ID}/templates/apps/action-overlay.hbs`,
+      context
+    );
+    if (token !== this.renderToken || !this.panel) return;
+    this.panel.innerHTML = content;
+    this.applyMode();
+  }
+
+  _buildContext() {
+    const actor = this.actor;
+    const labels = {
+      hp: game.i18n.localize("YAUS.Stats.HP"),
+      stress: game.i18n.localize("YAUS.Stats.Stress"),
+      fate: game.i18n.localize("YAUS.Stats.Fate"),
+      defense: game.i18n.localize("YAUS.Stats.Defense"),
+      initiative: game.i18n.localize("YAUS.Stats.Initiative"),
+      selectTargets: game.i18n.localize("YAUS.ActionOverlay.SelectTargets"),
+      defaultRoll: game.i18n.localize("YAUS.ActionOverlay.DefaultRoll"),
+      selectCharacter: game.i18n.localize("YAUS.ActionOverlay.SelectCharacter"),
+      chooseCharacter: game.i18n.localize("YAUS.ActionOverlay.ChooseCharacter"),
+      changeCharacter: game.i18n.localize("YAUS.ActionOverlay.ChangeCharacter")
+    };
+    if (!actor) {
+      return {
+        hasActor: false,
+        labels
+      };
+    }
+
+    const isEditable = game.user.isGM || actor.isOwner;
+    const naturalResources = sortedResourceEntries(actor.system.customResources ?? [])
+      .filter(resource => resource.type === "natural")
+      .map(resource => ({
+        ...resource,
+        path: `system.customResources.${resource.index}.value`
+      }));
+    const hpMax = Number(
+      actor.system.derived?.healthMax
+      ?? actor.system.resources.health.max
+      ?? 0
+    );
+    const stressMax = Number(
+      actor.system.derived?.stressMax
+      ?? actor.system.resources.stress.max
+      ?? 0
+    );
+    const hpValue = Number(actor.system.resources.health.value ?? 0);
+    const stressValue = Number(actor.system.resources.stress.value ?? 0);
+    const percent = (value, max) => {
+      return max > 0 ? Math.max(0, Math.min(100, Math.round((value / max) * 100))) : 0;
+    };
+
+    return {
+      hasActor: true,
+      isEditable,
+      actorName: actor.name,
+      actorImg: actor.token?.texture?.src
+        || actor.prototypeToken?.texture?.src
+        || actor.img,
+      showActorGear: !game.user.isGM && this.getSelectableActors().length > 1,
+      hp: {
+        value: hpValue,
+        max: hpMax,
+        percent: percent(hpValue, hpMax)
+      },
+      stress: {
+        value: stressValue,
+        max: stressMax,
+        percent: percent(stressValue, stressMax)
+      },
+      fate: {
+        value: Number(actor.system.resources.fate.value ?? 0),
+        max: Number(actor.system.derived?.fateMax ?? actor.system.resources.fate.max ?? 0)
+      },
+      nat1: naturalResources[0] ?? null,
+      nat2: naturalResources[1] ?? null,
+      nat3: naturalResources[2] ?? null,
+      nat4: naturalResources[3] ?? null,
+      defense: Number(actor.system.derived?.defense ?? actor.system.resources.defense.total ?? 0),
+      initiative: Number(
+        actor.system.derived?.initiative
+        ?? actor.system.resources.initiative.total
+        ?? 0
+      ),
+      naturalAttacks: Array.from(actor.system.attacks ?? []).slice(0, 3).map(attack => ({
+        id: attack.id,
+        name: attack.name
+      })),
+      weaponAttacks: Array.from(actor.system.equipment ?? [])
+        .filter(item => item.equipped && item.type === "weapon")
+        .map(item => ({
+          id: item.id,
+          name: item.name
+        })),
+      labels
+    };
+  }
+
+  async _onClick(event) {
+    const target = event.target.closest("[data-action]");
+    if (!target) return;
+    const action = target.dataset.action;
+    switch (action) {
+      case "toggleMode":
+        await this.toggleMode();
+        break;
+      case "selectActor":
+      case "changeActor":
+        await this.chooseActor();
+        break;
+      case "selectTargets":
+        await this.activateTargets();
+        break;
+      case "defaultRoll":
+        this.openDefaultRoll();
+        break;
+      case "rollAttack":
+        this.openAttackRoll(target.dataset.attackId);
+        break;
+      case "rollWeapon":
+        this.openWeaponRoll(target.dataset.itemId);
+        break;
+      default:
+        break;
+    }
+  }
+
+  async _onChange(event) {
+    const input = event.target.closest("[data-actor-field]");
+    if (!input || !this.actor) return;
+    const value = Number(input.value);
+    if (!Number.isInteger(value) || value < 0) {
+      this.render();
+      return;
+    }
+    this.localUpdate = true;
+    try {
+      await this.actor.update({ [input.dataset.actorField]: value });
+      this.updateBarFill(input);
+    } catch (error) {
+      notifyError(error);
+      this.render();
+    } finally {
+      this.localUpdate = false;
+    }
+  }
+
+  updateBarFill(input) {
+    const stat = input.closest(".action-bar-stat");
+    const fill = stat?.querySelector(".action-bar-fill");
+    const maxText = stat?.querySelector(".action-bar-max")?.textContent ?? "";
+    const max = Number(maxText.replace(/[^\d.-]/g, ""));
+    if (!fill || !Number.isFinite(max)) return;
+    const percent = max > 0
+      ? Math.max(0, Math.min(100, Math.round((Number(input.value) / max) * 100)))
+      : 0;
+    fill.style.width = `${percent}%`;
+  }
+
+  async chooseActor() {
+    const actors = this.getSelectableActors();
+    if (!actors.length) {
+      ui.notifications.warn(game.i18n.localize("YAUS.ActionOverlay.NoCharacters"));
+      return;
+    }
+    if (actors.length === 1) {
+      this.setActor(actors[0]);
+      return;
+    }
+    const options = actors.map(actor => {
+      const selected = actor.id === this.actorId ? " selected" : "";
+      return `<option value="${actor.id}"${selected}>${foundry.utils.escapeHTML(actor.name)} (${foundry.utils.escapeHTML(actorTypeLabel(actor))})</option>`;
+    }).join("");
+    const content = `
+      <div class="form-group">
+        <label>${foundry.utils.escapeHTML(game.i18n.localize("YAUS.ActionOverlay.ChooseCharacter"))}</label>
+        <select name="actorId">${options}</select>
+      </div>
+    `;
+    const result = await DialogV2.input({
+      window: { title: game.i18n.localize("YAUS.ActionOverlay.ChooseCharacter") },
+      content,
+      ok: { label: game.i18n.localize("YAUS.Common.Save") }
+    });
+    const actor = result?.actorId ? game.actors.get(result.actorId) : null;
+    if (actor) this.setActor(actor);
+  }
+
+  async activateTargets() {
+    try {
+      await ui.controls.activate({ control: "tokens", tool: "target" });
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  openDefaultRoll() {
+    if (!this.actor) return;
+    new YausRollDialog({ actor: this.actor }).render({ force: true });
+  }
+
+  openAttackRoll(attackId) {
+    if (!this.actor) return;
+    const attack = (this.actor.system.attacks ?? []).find(entry => entry.id === attackId);
+    if (!attack) return;
+    const data = customAttackData(attack, this.actor);
+    if (!data) return;
+    new YausRollDialog({
+      actor: this.actor,
+      parameterId: data.parameterId,
+      skillId: data.skillId,
+      modifier: data.modifier,
+      damageFormula: data.damage,
+      resourceId: data.resourceId,
+      resourceCost: data.resourceCost,
+      useResource: Boolean(data.resourceId && data.resourceCost > 0),
+      range: data.range,
+      melee: data.melee,
+      attack: true
+    }).render({ force: true });
+  }
+
+  openWeaponRoll(itemId) {
+    if (!this.actor) return;
+    const item = (this.actor.system.equipment ?? []).find(entry => entry.id === itemId);
+    if (!item) return;
+    const data = weaponAttackData(item, this.actor);
+    if (!data) return;
+    new YausRollDialog({
+      actor: this.actor,
+      parameterId: data.parameterId,
+      skillId: data.skillId,
+      modifier: data.modifier,
+      damageFormula: data.damage,
+      resourceId: data.resourceId,
+      resourceCost: data.resourceCost,
+      useResource: Boolean(data.resourceId && data.resourceCost > 0),
+      range: data.range,
+      melee: data.melee,
+      attack: true
+    }).render({ force: true });
+  }
+}
+
+export const actionOverlay = new ActionOverlay();

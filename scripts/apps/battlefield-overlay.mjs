@@ -359,7 +359,13 @@ class BattlefieldOverlay {
     const tokenChip = event.target.closest("[data-battlefield-token]");
     if (tokenChip) {
       event.preventDefault();
-      this._toggleTokenTarget(event, tokenChip.dataset.tokenId);
+      const targeting = game.activeTool === "target"
+        || ui.controls?.tool?.name === "target";
+      if (targeting) {
+        this._toggleTokenTarget(event, tokenChip.dataset.tokenId);
+      } else {
+        this._selectToken(tokenChip.dataset.tokenId);
+      }
       return;
     }
 
@@ -382,6 +388,13 @@ class BattlefieldOverlay {
     } catch (error) {
       notifyError(error);
     }
+  }
+
+  _selectToken(tokenId) {
+    const token = canvas.tokens.get(tokenId);
+    if (!token) return;
+    canvas.tokens.activate({ tool: "select" });
+    token.control({ releaseOthers: true });
   }
 
   _toggleTokenTarget(event, tokenId) {

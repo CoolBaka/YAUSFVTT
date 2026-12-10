@@ -825,3 +825,35 @@ contracts except where stated.
   text fields. `removedOn` is displayed at the bottom-right of the feature card.
 - **EQUIP-001:** Equipped item and attack rows use compact name-button line
   height so their vertical spacing matches the compact Fists row.
+
+## 19. Character action overlay
+
+- **ACTION-001:** A bottom-screen action overlay replaces the Foundry hotbar by
+  default. A small `/s` button to its left switches between the action overlay
+  and the script/macro hotbar. The selected mode is remembered per user.
+- **ACTION-002:** The overlay displays the current actor's token image on the
+  left, spanning the top two rows. The three rows contain:
+  - Top: editable HP bar with current/max, editable Fate with max, the second
+    natural resource if present, and the fourth natural resource or the actor's
+    name when no fourth natural resource exists.
+  - Middle: editable Stress bar with current/max, the first and third natural
+    resources if present, and a no-text Select Targets button.
+  - Bottom: non-editable Defense and Initiative, up to three natural attack
+    buttons, equipped weapon attack buttons, and a large default-roll d20 button.
+- **ACTION-003:** Natural resource values are editable and formatted like Fate:
+  name, editable current value, and optional `/ max`.
+- **ACTION-004:** Players default to an owned character. If they own multiple
+  characters, a top-left cogwheel button opens a character picker. The GM shows
+  the last selected character, or `SELECT CHARACTER` when none is selected; the
+  placeholder opens an actor picker.
+- **ACTION-005:** Opening an owned actor sheet or selecting an owned token updates
+  the overlay for players. For the GM, opening a character/NPC sheet or selecting
+  a token updates the last-selected actor.
+- **ACTION-006:** The overlay refreshes when its actor changes and persists the
+  chosen actor and action/scripts mode as user flags.
+- **ACTION-007:** Weapon item dialogs label the empty skill option
+  **No skill/Manual**.
+- **ACTION-008:** Battlefield token chips select their token on click by default.
+  They toggle Foundry targets only while the Select Targets tool is active.
+- **ACTION-009:** The HP and Stress bars share the same fixed width, so they line
+  up vertically. The width steps down at narrower viewport breakpoints.

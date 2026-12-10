@@ -1,0 +1,108 @@
+{{#if hasActor}}
+  <div class="action-top-area">
+    <div class="action-token-column">
+      <img src="{{actorImg}}" alt="{{actorName}}" title="{{actorName}}" />
+      {{#if showActorGear}}
+        <button type="button" class="action-actor-gear" data-action="changeActor" title="{{labels.changeCharacter}}" aria-label="{{labels.changeCharacter}}">
+          <i class="fa-solid fa-gear"></i>
+        </button>
+      {{/if}}
+    </div>
+
+    <div class="action-top-rows">
+      <div class="action-row action-row-top">
+        <label class="action-bar-stat hp">
+          <span class="action-stat-label">{{labels.hp}}</span>
+          <span class="action-bar-track">
+            <span class="action-bar-fill" style="width: {{hp.percent}}%"></span>
+            <input type="number" class="action-bar-input" data-actor-field="system.resources.health.value" value="{{hp.value}}" min="0" step="1" aria-label="{{labels.hp}}" {{#unless isEditable}}disabled{{/unless}} />
+            <span class="action-bar-max">/ {{hp.max}}</span>
+          </span>
+        </label>
+
+        <label class="action-resource-stat fate">
+          <span class="action-stat-label">{{labels.fate}}</span>
+          <input type="number" data-actor-field="system.resources.fate.value" value="{{fate.value}}" min="0" step="1" aria-label="{{labels.fate}}" {{#unless isEditable}}disabled{{/unless}} />
+          <span class="action-stat-max">/ {{fate.max}}</span>
+        </label>
+
+        {{#if nat2}}
+          <label class="action-resource-stat">
+            <span class="action-stat-label">{{nat2.name}}</span>
+            <input type="number" data-actor-field="{{nat2.path}}" value="{{nat2.value}}" min="0" step="1" aria-label="{{nat2.name}}" {{#unless isEditable}}disabled{{/unless}} />
+            {{#if nat2.hasMax}}<span class="action-stat-max">/ {{nat2.max}}</span>{{/if}}
+          </label>
+        {{/if}}
+
+        {{#if nat4}}
+          <label class="action-resource-stat">
+            <span class="action-stat-label">{{nat4.name}}</span>
+            <input type="number" data-actor-field="{{nat4.path}}" value="{{nat4.value}}" min="0" step="1" aria-label="{{nat4.name}}" {{#unless isEditable}}disabled{{/unless}} />
+            {{#if nat4.hasMax}}<span class="action-stat-max">/ {{nat4.max}}</span>{{/if}}
+          </label>
+        {{else}}
+          <div class="action-character-name" title="{{actorName}}">{{actorName}}</div>
+        {{/if}}
+      </div>
+
+      <div class="action-row action-row-middle">
+        <label class="action-bar-stat stress">
+          <span class="action-stat-label">{{labels.stress}}</span>
+          <span class="action-bar-track">
+            <span class="action-bar-fill" style="width: {{stress.percent}}%"></span>
+            <input type="number" class="action-bar-input" data-actor-field="system.resources.stress.value" value="{{stress.value}}" min="0" step="1" aria-label="{{labels.stress}}" {{#unless isEditable}}disabled{{/unless}} />
+            <span class="action-bar-max">/ {{stress.max}}</span>
+          </span>
+        </label>
+
+        {{#if nat1}}
+          <label class="action-resource-stat">
+            <span class="action-stat-label">{{nat1.name}}</span>
+            <input type="number" data-actor-field="{{nat1.path}}" value="{{nat1.value}}" min="0" step="1" aria-label="{{nat1.name}}" {{#unless isEditable}}disabled{{/unless}} />
+            {{#if nat1.hasMax}}<span class="action-stat-max">/ {{nat1.max}}</span>{{/if}}
+          </label>
+        {{/if}}
+
+        {{#if nat3}}
+          <label class="action-resource-stat">
+            <span class="action-stat-label">{{nat3.name}}</span>
+            <input type="number" data-actor-field="{{nat3.path}}" value="{{nat3.value}}" min="0" step="1" aria-label="{{nat3.name}}" {{#unless isEditable}}disabled{{/unless}} />
+            {{#if nat3.hasMax}}<span class="action-stat-max">/ {{nat3.max}}</span>{{/if}}
+          </label>
+        {{/if}}
+
+        <button type="button" class="action-target-button" data-action="selectTargets" title="{{labels.selectTargets}}" aria-label="{{labels.selectTargets}}">
+          <i class="fa-solid fa-bullseye"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="action-row action-row-bottom">
+    <span class="action-defense" title="{{labels.defense}}">
+      <i class="fa-solid fa-shield-halved"></i>
+      <strong>{{defense}}</strong>
+    </span>
+    <span class="action-initiative" title="{{labels.initiative}}">
+      <i class="fa-solid fa-person-running"></i>
+      <strong>{{initiative}}</strong>
+    </span>
+    <div class="action-attacks">
+      {{#each naturalAttacks as |attack|}}
+        <button type="button" class="action-attack-button" data-action="rollAttack" data-attack-id="{{attack.id}}">{{attack.name}}</button>
+      {{/each}}
+      {{#each weaponAttacks as |item|}}
+        <button type="button" class="action-attack-button" data-action="rollWeapon" data-item-id="{{item.id}}">{{item.name}}</button>
+      {{/each}}
+    </div>
+    <button type="button" class="action-roll-button" data-action="defaultRoll" title="{{labels.defaultRoll}}" aria-label="{{labels.defaultRoll}}">
+      <i class="fa-solid fa-dice-d20"></i>
+    </button>
+  </div>
+{{else}}
+  <div class="action-empty-panel">
+    <button type="button" class="action-select-character" data-action="selectActor">
+      {{labels.selectCharacter}}
+    </button>
+  </div>
+{{/if}}

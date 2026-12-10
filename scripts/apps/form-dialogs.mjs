@@ -422,7 +422,7 @@ export async function openItemDialog(item = null, { skills = [], resources = [] 
         damageHint: game.i18n.localize("YAUS.ItemDialog.DamageHint"),
         specialParameter: game.i18n.localize("YAUS.ItemDialog.SpecialParameter"),
         specialSkill: game.i18n.localize("YAUS.ItemDialog.SpecialSkill"),
-        noSkill: game.i18n.localize("YAUS.ItemDialog.NoSkill"),
+        noSkill: game.i18n.localize("YAUS.ItemDialog.NoSkillManual"),
         resource: game.i18n.localize("YAUS.ItemDialog.Resource"),
         resourceCost: game.i18n.localize("YAUS.ItemDialog.ResourceCost"),
         resourceCostHint: game.i18n.localize("YAUS.ItemDialog.ResourceCostHint"),

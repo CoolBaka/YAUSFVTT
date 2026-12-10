@@ -24,6 +24,7 @@ import { YausActorSheet } from "./sheets/actor-sheet.mjs";
 import { YausSettingsApp } from "./apps/settings-app.mjs";
 import { YausCombat } from "./documents/combat.mjs";
 import { battlefieldOverlay } from "./apps/battlefield-overlay.mjs";
+import { actionOverlay } from "./apps/action-overlay.mjs";
 import { forgetBattlefieldTokens } from "./services/battlefield.mjs";
 
 Hooks.once("init", () => {
@@ -86,10 +87,15 @@ Hooks.on("getSceneControlButtons", controls => {
   };
 });
 
-Hooks.on("canvasReady", () => battlefieldOverlay.refresh());
+Hooks.on("canvasReady", () => {
+  battlefieldOverlay.refresh();
+  actionOverlay.refresh();
+});
 Hooks.on("canvasTearDown", () => battlefieldOverlay.hide());
 Hooks.on("renderSceneControls", () => battlefieldOverlay.updateControlState());
 Hooks.on("targetToken", () => battlefieldOverlay.refresh());
+Hooks.on("renderHotbar", () => actionOverlay.applyMode());
+Hooks.on("controlToken", (token, controlled) => actionOverlay.noteToken(token, controlled));
 
 Hooks.on("updateScene", scene => {
   if (scene.id !== canvas.scene?.id) return;
@@ -97,7 +103,12 @@ Hooks.on("updateScene", scene => {
 });
 
 Hooks.on("createToken", () => battlefieldOverlay.refresh());
-Hooks.on("updateActor", () => battlefieldOverlay.refresh());
+Hooks.on("updateActor", actor => {
+  battlefieldOverlay.refresh();
+  actionOverlay.noteActorUpdate(actor);
+});
+Hooks.on("createActor", () => actionOverlay.refresh());
+Hooks.on("deleteActor", actor => actionOverlay.noteActorDeleted(actor));
 
 Hooks.on("updateToken", (token, changes) => {
   if (
@@ -189,6 +200,7 @@ Hooks.on("updateSetting", setting => {
 });
 
 Hooks.once("ready", () => {
+  actionOverlay.initialize();
   const definitions = getParameterDefinitions();
   const missing = [...game.actors].filter(actor => {
     if (!["character", "npc"].includes(actor.type)) return false;

@@ -90,6 +90,7 @@ import {
   openSkillDialog
 } from "../apps/form-dialogs.mjs";
 import { openItemViewer } from "../apps/item-viewer.mjs";
+import { actionOverlay } from "../apps/action-overlay.mjs";
 import { YausRollDialog } from "../apps/roll-dialog.mjs";
 import { YausGmEditor } from "../apps/gm-editor.mjs";
 import { YausSettingsApp } from "../apps/settings-app.mjs";
@@ -516,6 +517,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   _onRender(context, options) {
     super._onRender(context, options);
+    actionOverlay.noteActor(this.actor);
     for (const row of this.element?.querySelectorAll(".feature-row") ?? []) {
       row.addEventListener("keydown", event => {
         if (event.target !== row) return;
