@@ -212,7 +212,7 @@
   "YAUS.Theme.Fonts.sans": "Sans Serif",
   "YAUS.Theme.Fonts.mono": "Monospace",
   "YAUS.Theme.Fonts.fantasy": "Fantasy",
-  "YAUS.Theme.Presets.default": "Default",
+  "YAUS.Theme.Presets.default": "Default (current)",
   "YAUS.Theme.Presets.dark": "Dark",
   "YAUS.Theme.Presets.white": "White",
   "YAUS.Theme.Presets.transparentDark": "Transparent Dark",

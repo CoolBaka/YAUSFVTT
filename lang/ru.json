@@ -211,7 +211,7 @@
   "YAUS.Theme.Fonts.sans": "Без засечек",
   "YAUS.Theme.Fonts.mono": "Моноширинный",
   "YAUS.Theme.Fonts.fantasy": "Фэнтези",
-  "YAUS.Theme.Presets.default": "По умолчанию",
+  "YAUS.Theme.Presets.default": "По умолчанию (текущая)",
   "YAUS.Theme.Presets.dark": "Тёмная",
   "YAUS.Theme.Presets.white": "Белая",
   "YAUS.Theme.Presets.transparentDark": "Прозрачная тёмная",
