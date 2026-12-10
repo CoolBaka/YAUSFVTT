@@ -168,12 +168,12 @@ class ActionOverlay {
   applyTheme() {
     if (!this.element) return;
     const theme = getActionOverlayTheme();
-    this.element.style.setProperty("--action-bg", theme.background);
-    this.element.style.setProperty("--action-field-bg", theme.fieldBackground);
-    this.element.style.setProperty("--action-bar-color", theme.barColor);
-    this.element.style.setProperty("--action-icon-color", theme.iconColor);
-    this.element.style.setProperty("--action-icon-text", theme.iconTextColor);
-    this.element.style.setProperty("--action-button-color", theme.buttonColor);
+    this.element.style.setProperty("--yaus-action-bg", theme.background);
+    this.element.style.setProperty("--yaus-action-field-bg", theme.fieldBackground);
+    this.element.style.setProperty("--yaus-action-bar-color", theme.barColor);
+    this.element.style.setProperty("--yaus-action-icon-color", theme.iconColor);
+    this.element.style.setProperty("--yaus-action-icon-text", theme.iconTextColor);
+    this.element.style.setProperty("--yaus-action-button-color", theme.buttonColor);
   }
 
   applyMode() {

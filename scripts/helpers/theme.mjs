@@ -146,12 +146,12 @@ export function applyGlobalAppearance() {
   const overlay = getActionOverlayTheme();
   const dialog = getDialogTheme();
   const root = document.documentElement;
-  root.style.setProperty("--action-bg", overlay.background);
-  root.style.setProperty("--action-field-bg", overlay.fieldBackground);
-  root.style.setProperty("--action-bar-color", overlay.barColor);
-  root.style.setProperty("--action-icon-color", overlay.iconColor);
-  root.style.setProperty("--action-icon-text", overlay.iconTextColor);
-  root.style.setProperty("--action-button-color", overlay.buttonColor);
+  root.style.setProperty("--yaus-action-bg", overlay.background);
+  root.style.setProperty("--yaus-action-field-bg", overlay.fieldBackground);
+  root.style.setProperty("--yaus-action-bar-color", overlay.barColor);
+  root.style.setProperty("--yaus-action-icon-color", overlay.iconColor);
+  root.style.setProperty("--yaus-action-icon-text", overlay.iconTextColor);
+  root.style.setProperty("--yaus-action-button-color", overlay.buttonColor);
   root.style.setProperty("--yaus-dialog-bg", dialog.background);
   root.style.setProperty("--yaus-dialog-field-bg", dialog.fieldBackground);
   root.style.setProperty("--yaus-dialog-text", readableTextColor(dialog.background));
