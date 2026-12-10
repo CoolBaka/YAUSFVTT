@@ -2,6 +2,7 @@ import { SYSTEM_ID } from "../config.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 import { openItemDialog } from "../apps/form-dialogs.mjs";
 
+const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
 
 /**
@@ -9,7 +10,7 @@ const { ItemSheetV2 } = foundry.applications.sheets;
  * character inventory. Closing the temporary sheet avoids maintaining a second
  * item form.
  */
-export class YausItemSheet extends ItemSheetV2 {
+export class YausItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   static DEFAULT_OPTIONS = {
     classes: ["yaus", "item-sheet"],
     position: { width: 420, height: 220 },
