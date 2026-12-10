@@ -1,6 +1,6 @@
 import { ITEM_ICON_OPTIONS, ITEM_TYPES, MAX_BORDER_WIDTH, SYSTEM_ID } from "../config.mjs";
 import { baseParameterCount } from "../rules/parameters.mjs";
-import { getNpcPoolOffsets } from "../settings.mjs";
+import { getDefaultSkills, getNpcPoolOffsets } from "../settings.mjs";
 import {
   createParameter,
   removeParameter,
@@ -230,7 +230,11 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       select.addEventListener("change", async () => {
         try {
           await updateDefaultSkillWeaponDefault(select.dataset.skillId, select.value);
-          await this.render();
+          const skills = getDefaultSkills();
+          for (const field of this.element.querySelectorAll("[data-default-skill-weapon]")) {
+            const skill = skills.find(entry => entry.id === field.dataset.skillId);
+            if (skill) field.value = skill.weaponDefault ?? "";
+          }
         } catch (error) {
           notifyError(error);
         }
