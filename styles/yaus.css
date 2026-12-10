@@ -763,13 +763,6 @@
   background: var(--yaus-dialog-bg, #f5efe0);
 }
 
-.yaus-input-dialog .yaus-dialog-body,
-.yaus.roll-dialog .yaus-dialog-body,
-.yaus.settings-app .yaus-settings-body,
-.yaus.gm-editor .yaus-dialog-body {
-  background: var(--yaus-dialog-bg, transparent);
-}
-
 .yaus-input-dialog .form-field input,
 .yaus-input-dialog .form-field select,
 .yaus-input-dialog .form-field textarea,
