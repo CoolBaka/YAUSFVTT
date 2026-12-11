@@ -201,6 +201,11 @@ class ActionOverlay {
       this.toggle.title = label;
       this.toggle.setAttribute("aria-label", label);
     }
+    this._notifyLayout();
+  }
+
+  _notifyLayout() {
+    document.dispatchEvent(new CustomEvent("yausActionOverlayLayout"));
   }
 
   alignToggleToHotbar() {

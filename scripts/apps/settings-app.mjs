@@ -147,6 +147,13 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         ...option,
         selected: snapshot.fatePenaltyMode === option.id
       })),
+      battlefieldModeOptions: [
+        { id: "floating", label: game.i18n.localize("YAUS.Settings.Battlefield.Floating") },
+        { id: "fixed", label: game.i18n.localize("YAUS.Settings.Battlefield.Fixed") }
+      ].map(option => ({
+        ...option,
+        selected: snapshot.battlefieldMode === option.id
+      })),
       labels: {
         title: game.i18n.localize("YAUS.Settings.Title"),
         general: game.i18n.localize("YAUS.Settings.General"),
@@ -193,6 +200,10 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         fatePenalty: game.i18n.localize("YAUS.Settings.FatePenalty.Name"),
         fatePenaltyHint: game.i18n.localize("YAUS.Settings.FatePenalty.Hint"),
         fatePenaltyMode: game.i18n.localize("YAUS.Settings.FatePenalty.Mode"),
+        battlefield: game.i18n.localize("YAUS.Settings.Battlefield.Name"),
+        battlefieldHint: game.i18n.localize("YAUS.Settings.Battlefield.Hint"),
+        battlefieldMode: game.i18n.localize("YAUS.Settings.Battlefield.Mode"),
+        battlefieldModeHint: game.i18n.localize("YAUS.Settings.Battlefield.ModeHint"),
         critExp: game.i18n.localize("YAUS.Settings.CritExp.Name"),
         critExpHint: game.i18n.localize("YAUS.Settings.CritExp.Hint"),
         critFailExp: game.i18n.localize("YAUS.Settings.CritFailExp.Name"),
@@ -379,6 +390,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
           iconTextColor: raw.overlayIconTextColor,
           buttonColor: raw.overlayButtonColor
         },
+        battlefieldMode: raw.battlefieldMode,
         dialogTheme: {
           background: raw.dialogBackground,
           backgroundOpacity: raw.dialogBackgroundOpacity,

@@ -128,6 +128,7 @@ export async function startBattlefield(scene = canvas.scene) {
   assertGM();
   const state = getBattlefieldState(scene);
   state.active = true;
+  state.showAllNonce = Number(state.showAllNonce || 0) + 1;
   if (!state.initialized) initializeBattlefieldSlots(state, scene);
   await ensureCombat(state, scene);
   await syncCombat(state, scene);

@@ -23,6 +23,7 @@ import {
   SETTING_KEYS,
   getActionOverlayTheme,
   getAdvancementMultiplier,
+  getBattlefieldMode,
   getColorThemePreset,
   getDefaultTheme,
   getDefaultSkills,
@@ -340,6 +341,9 @@ export async function saveGeneralSettings(values) {
     "cream",
     "custom"
   ].includes(requestedPreset) ? requestedPreset : "custom";
+  const battlefieldMode = ["floating", "fixed"].includes(values.battlefieldMode)
+    ? values.battlefieldMode
+    : getBattlefieldMode();
 
   await game.settings.set("yaus", SETTING_KEYS.ADVANCEMENT_MULTIPLIER, multiplier);
   await game.settings.set("yaus", SETTING_KEYS.NPC_POOL_OFFSETS, { weak, normal, strong });
@@ -360,6 +364,7 @@ export async function saveGeneralSettings(values) {
   await game.settings.set("yaus", SETTING_KEYS.DIFFICULTY_PRESETS, difficulties);
   await game.settings.set("yaus", SETTING_KEYS.ITEM_TYPE_ICONS, itemIcons);
   await game.settings.set("yaus", SETTING_KEYS.ACTION_OVERLAY_THEME, overlayTheme);
+  await game.settings.set("yaus", SETTING_KEYS.BATTLEFIELD_MODE, battlefieldMode);
   await game.settings.set("yaus", SETTING_KEYS.DIALOG_THEME, dialogTheme);
   await game.settings.set("yaus", SETTING_KEYS.COLOR_THEME_PRESET, colorThemePreset);
   await game.settings.set("yaus", SETTING_KEYS.DEFAULT_THEME, {
@@ -420,6 +425,7 @@ export function settingsSnapshot() {
     negativeColor: theme.negativeColor,
     stressColor: theme.stressColor,
     overlayTheme: getActionOverlayTheme(),
+    battlefieldMode: getBattlefieldMode(),
     dialogTheme: getDialogTheme(),
     colorThemePreset: getColorThemePreset(),
     defaultSkills: getDefaultSkills(),

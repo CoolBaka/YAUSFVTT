@@ -272,6 +272,22 @@
   </section>
 
   <section class="settings-section">
+    <h2>{{labels.battlefield}}</h2>
+    <p class="hint-line">{{labels.battlefieldHint}}</p>
+    <div class="settings-grid">
+      <label class="settings-field">
+        <span>{{labels.battlefieldMode}}</span>
+        <select name="battlefieldMode">
+          {{#each battlefieldModeOptions as |option|}}
+            <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+          {{/each}}
+        </select>
+        <small>{{labels.battlefieldModeHint}}</small>
+      </label>
+    </div>
+  </section>
+
+  <section class="settings-section">
     <h2>{{labels.itemIcons}}</h2>
     <p class="hint-line">{{labels.itemIconsHint}}</p>
     <div class="settings-grid">

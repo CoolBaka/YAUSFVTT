@@ -17,6 +17,7 @@ import {
   startBattlefield,
   stopBattlefield
 } from "../services/battlefield.mjs";
+import { getBattlefieldMode } from "../settings.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 
 const { renderTemplate } = foundry.applications.handlebars;
@@ -26,13 +27,18 @@ class BattlefieldOverlay {
     this.element = null;
     this.drag = null;
     this.localHidden = false;
+    this.localMinimized = false;
     this.lastShowAllNonce = 0;
     this.lastPinned = false;
     this._canvasDropHandlerInstalled = false;
+    this._pinnedFrame = null;
+    this._fixedFrame = null;
     this._onPointerMove = this._onPointerMove.bind(this);
     this._onPointerUp = this._onPointerUp.bind(this);
     this._onWindowResize = this._onWindowResize.bind(this);
+    this._onActionOverlayLayout = this._onActionOverlayLayout.bind(this);
     window.addEventListener("resize", this._onWindowResize);
+    document.addEventListener("yausActionOverlayLayout", this._onActionOverlayLayout);
   }
 
   get scene() {
@@ -48,11 +54,15 @@ class BattlefieldOverlay {
     const state = getBattlefieldState(this.scene);
     try {
       if (state.active) {
+        const confirmed = await this._confirmEndBattle();
+        if (!confirmed) return;
         await stopBattlefield(this.scene);
         this.localHidden = false;
+        this.localMinimized = false;
         this.hide();
       } else {
         this.localHidden = false;
+        this.localMinimized = false;
         await startBattlefield(this.scene);
         await this.refresh();
       }
@@ -60,6 +70,15 @@ class BattlefieldOverlay {
     } catch (error) {
       notifyError(error);
     }
+  }
+
+  async _confirmEndBattle() {
+    return foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("YAUS.Battle.ConfirmEnd.Title") },
+      content: `<p>${foundry.utils.escapeHTML(
+        game.i18n.localize("YAUS.Battle.ConfirmEnd.Message")
+      )}</p>`
+    });
   }
 
   async showAllPlayers() {
@@ -94,11 +113,13 @@ class BattlefieldOverlay {
     if (state.showAllNonce !== this.lastShowAllNonce) {
       this.lastShowAllNonce = state.showAllNonce;
       this.localHidden = false;
+      this.localMinimized = false;
     }
     if (state.pinned !== this.lastPinned) {
       this.lastPinned = state.pinned;
       if (state.pinned) this.localHidden = false;
     }
+    if (getBattlefieldMode() === "fixed") this.localHidden = false;
     if (!state.active || this.localHidden) {
       this.hide();
       this.updateControlState();
@@ -114,6 +135,14 @@ class BattlefieldOverlay {
 
   hide() {
     document.removeEventListener("pointermove", this._onPointerMove);
+    if (this._pinnedFrame) {
+      cancelAnimationFrame(this._pinnedFrame);
+      this._pinnedFrame = null;
+    }
+    if (this._fixedFrame) {
+      cancelAnimationFrame(this._fixedFrame);
+      this._fixedFrame = null;
+    }
     this.element?.remove();
     this.element = null;
     this.drag = null;
@@ -186,6 +215,9 @@ class BattlefieldOverlay {
   async render(state) {
     const scene = this.scene;
     if (!scene) return;
+    const fixed = getBattlefieldMode() === "fixed";
+    if (!fixed) this.localMinimized = false;
+    const minimized = fixed && this.localMinimized;
     if (!this.element) {
       this.element = document.createElement("div");
       this.element.className = "yaus-battlefield-overlay";
@@ -200,8 +232,11 @@ class BattlefieldOverlay {
       document.body.append(this.element);
     }
     this.element.classList.toggle("readonly", !game.user.isGM);
-    this.element.classList.toggle("pinned", Boolean(state.pinned));
-    const context = this._buildContext(scene, state);
+    this.element.classList.toggle("pinned", !fixed && Boolean(state.pinned));
+    this.element.classList.toggle("fixed", fixed);
+    this.element.classList.toggle("minimized", minimized);
+    this._placeOnCanvasLayer(!fixed && Boolean(state.pinned));
+    const context = this._buildContext(scene, state, { fixed, minimized });
     const content = await renderTemplate(
       `systems/${SYSTEM_ID}/templates/apps/battlefield.hbs`,
       context
@@ -211,14 +246,16 @@ class BattlefieldOverlay {
     this._applyPosition(state);
   }
 
-  _buildContext(scene, state) {
+  _buildContext(scene, state, { fixed = false, minimized = false } = {}) {
     const notInBattle = BATTLEFIELD_FIELDS.find(field => field.id === "notInBattle");
     const distanceFields = BATTLEFIELD_FIELDS.filter(field => {
       return isBattlefieldDistanceField(field.id);
     });
     return {
       isGM: game.user.isGM,
-      pinned: Boolean(state.pinned),
+      pinned: !fixed && Boolean(state.pinned),
+      fixed,
+      minimized,
       notInBattle: this._buildField(scene, state, notInBattle),
       distanceFields: distanceFields.map(field => this._buildField(scene, state, field)),
       combat: this._combatContext(state)
@@ -323,12 +360,36 @@ class BattlefieldOverlay {
     };
   }
 
+  _placeOnCanvasLayer(pinned) {
+    if (!this.element) return;
+    const ui = document.querySelector("#interface");
+    if (pinned && ui) {
+      if (this.element.parentElement !== ui || this.element !== ui.firstElementChild) {
+        ui.insertBefore(this.element, ui.firstElementChild);
+      }
+      return;
+    }
+    if (this.element.parentElement !== document.body || this.element.nextSibling) {
+      document.body.append(this.element);
+    }
+  }
+
   _applyPosition(state) {
     if (!this.element) return;
+    if (getBattlefieldMode() === "fixed") {
+      this._applyFixedPosition();
+      return;
+    }
+    this.element.style.width = "";
+    this.element.style.right = "";
+    this.element.style.bottom = "";
+    this.element.style.removeProperty("--yaus-battlefield-max-height");
     if (state?.pinned && state.canvasPosition) {
       this._applyPinnedCanvasPosition(state.canvasPosition);
       return;
     }
+    this.element.style.transform = "none";
+    this.element.style.transformOrigin = "";
     const margin = 8;
     const position = state?.position;
     const rect = this.element.getBoundingClientRect();
@@ -340,21 +401,79 @@ class BattlefieldOverlay {
     this.element.style.top = `${Math.min(maxTop, Math.max(margin, top))}px`;
   }
 
+  _applyFixedPosition() {
+    if (!this.element) return;
+    const actionElement = document.querySelector("#yaus-action-overlay");
+    const actionPanel = actionElement?.querySelector(".action-panel");
+    const actionVisible = Boolean(actionElement && actionPanel && !actionPanel.hidden);
+    const fallbackWidth = Math.min(860, Math.max(120, window.innerWidth - 24));
+    let width = fallbackWidth;
+    let left = Math.max(8, (window.innerWidth - width) / 2);
+    let actionTop = window.innerHeight - 16;
+    if (actionElement) {
+      const rect = actionElement.getBoundingClientRect();
+      if (Number.isFinite(rect.top) && rect.height > 0) actionTop = rect.top;
+      if (actionVisible && rect.width > 40) {
+        width = rect.width;
+        left = rect.left;
+      }
+    }
+    width = Math.min(width, Math.max(120, window.innerWidth - 16));
+    left = Math.max(8, Math.min(window.innerWidth - width - 8, left));
+    const bottom = Math.max(8, window.innerHeight - actionTop + 8);
+    const maxHeight = Math.max(80, actionTop - 72);
+    this.element.style.transform = "none";
+    this.element.style.transformOrigin = "";
+    this.element.style.top = "auto";
+    this.element.style.right = "auto";
+    this.element.style.bottom = `${bottom}px`;
+    this.element.style.left = `${left}px`;
+    this.element.style.width = `${width}px`;
+    this.element.style.setProperty("--yaus-battlefield-max-height", `${maxHeight}px`);
+  }
+
+  _scheduleFixedPosition() {
+    if (!this.element || getBattlefieldMode() !== "fixed") return;
+    if (this._fixedFrame) cancelAnimationFrame(this._fixedFrame);
+    this._fixedFrame = requestAnimationFrame(() => {
+      this._fixedFrame = null;
+      if (getBattlefieldMode() === "fixed") this._applyFixedPosition();
+    });
+  }
+
+  _onActionOverlayLayout() {
+    this._scheduleFixedPosition();
+  }
+
   _applyPinnedCanvasPosition(canvasPosition) {
     if (!this.element || !canvas?.ready || !canvasPosition) return;
+    const scale = Math.max(0.01, Number(canvas.stage.scale.x) || 1);
     const client = canvas.clientCoordinatesFromCanvas({
       x: Number(canvasPosition.x) || 0,
       y: Number(canvasPosition.y) || 0
     });
+    this.element.style.transformOrigin = "top left";
+    this.element.style.transform = `scale(${scale})`;
     this.element.style.left = `${client.x}px`;
     this.element.style.top = `${client.y}px`;
   }
 
   applyPinnedPosition() {
     if (!this.element || !this.scene) return;
-    const state = getBattlefieldState(this.scene);
-    if (!state.pinned) return;
-    this._applyPinnedCanvasPosition(state.canvasPosition);
+    if (getBattlefieldMode() === "fixed") return;
+    const update = () => {
+      if (!this.element || !this.scene) return;
+      if (getBattlefieldMode() === "fixed") return;
+      const state = getBattlefieldState(this.scene);
+      if (!state.pinned) return;
+      this._applyPinnedCanvasPosition(state.canvasPosition);
+    };
+    update();
+    if (this._pinnedFrame) cancelAnimationFrame(this._pinnedFrame);
+    this._pinnedFrame = requestAnimationFrame(() => {
+      this._pinnedFrame = null;
+      update();
+    });
   }
 
   _onWindowResize() {
@@ -364,6 +483,7 @@ class BattlefieldOverlay {
 
   async _togglePinned() {
     if (!game.user.isGM || !this.scene || !this.element || !canvas?.ready) return;
+    if (getBattlefieldMode() === "fixed") return;
     const state = getBattlefieldState(this.scene);
     const rect = this.element.getBoundingClientRect();
     try {
@@ -385,6 +505,24 @@ class BattlefieldOverlay {
   }
 
   async _onClick(event) {
+    const minimize = event.target.closest("[data-battlefield-minimize]");
+    if (minimize) {
+      event.preventDefault();
+      if (getBattlefieldMode() !== "fixed") return;
+      this.localMinimized = true;
+      await this.refresh();
+      return;
+    }
+
+    const restore = event.target.closest("[data-battlefield-restore]");
+    if (restore) {
+      event.preventDefault();
+      if (getBattlefieldMode() !== "fixed") return;
+      this.localMinimized = false;
+      await this.refresh();
+      return;
+    }
+
     const pin = event.target.closest("[data-battlefield-pin]");
     if (pin) {
       event.preventDefault();
@@ -565,6 +703,7 @@ class BattlefieldOverlay {
 
   _onPointerDown(event) {
     if (!game.user.isGM) return;
+    if (getBattlefieldMode() === "fixed") return;
     if (event.button !== 0) return;
     const header = event.target.closest("[data-battlefield-drag]");
     if (!header || event.target.closest("button")) return;

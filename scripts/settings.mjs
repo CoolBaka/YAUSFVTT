@@ -46,6 +46,7 @@ export const SETTING_KEYS = Object.freeze({
   CRIT_FAIL_EXP: "critFailExp",
   CRIT_EXP_COOLDOWN: "critExpCooldownMinutes",
   ACTION_OVERLAY_THEME: "actionOverlayTheme",
+  BATTLEFIELD_MODE: "battlefieldMode",
   DIALOG_THEME: "dialogTheme",
   COLOR_THEME_PRESET: "colorThemePreset",
   BAR_BRAWL_DEFAULTS: "barBrawlDefaults",
@@ -254,6 +255,19 @@ export function registerSettings() {
     config: false,
     type: Object,
     default: { ...DEFAULT_ACTION_OVERLAY_THEME }
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.BATTLEFIELD_MODE, {
+    name: "YAUS.Settings.Battlefield.Name",
+    hint: "YAUS.Settings.Battlefield.Hint",
+    scope: "world",
+    config: false,
+    type: String,
+    default: "fixed",
+    choices: {
+      floating: "YAUS.Settings.Battlefield.Floating",
+      fixed: "YAUS.Settings.Battlefield.Fixed"
+    }
   });
 
   game.settings.register(SYSTEM_ID, SETTING_KEYS.DIALOG_THEME, {
@@ -475,6 +489,14 @@ export function getActionOverlayTheme() {
       ? raw.buttonColor
       : DEFAULT_ACTION_OVERLAY_THEME.buttonColor
   };
+}
+
+/** @returns {"floating"|"fixed"} */
+export function getBattlefieldMode() {
+  const raw = String(
+    game.settings.get(SYSTEM_ID, SETTING_KEYS.BATTLEFIELD_MODE) ?? "fixed"
+  );
+  return ["floating", "fixed"].includes(raw) ? raw : "fixed";
 }
 
 /** @returns {{background: string, fieldBackground: string, rollButtonText: string}} */

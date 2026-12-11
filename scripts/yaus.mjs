@@ -412,6 +412,9 @@ Hooks.on("updateSetting", setting => {
   if (setting?.key?.startsWith(`${SYSTEM_ID}.`)) {
     applyGlobalAppearance();
     actionOverlay.applyTheme();
+    if (setting.key === `${SYSTEM_ID}.${SETTING_KEYS.BATTLEFIELD_MODE}`) {
+      void battlefieldOverlay.refresh();
+    }
     for (const actor of game.actors) {
       if (!["character", "npc"].includes(actor.type)) continue;
       actor.prepareData();

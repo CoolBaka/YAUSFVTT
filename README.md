@@ -1,6 +1,6 @@
 # YAUS — Yet Another Universal System
 
-An initial-phase 2d6 system for Foundry VTT 14.371.
+A beta-stage 2d6 system for Foundry VTT 14.371.
 
 ## Development
 
@@ -18,6 +18,9 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Free-form ordinary/professional skills, features, and equipment.
 - Custom 2d6 rolls with face mapping, critical results, modifiers, and optional difficulty.
 - Per-level skill mechanical changes and linked item/resource quantities.
+- Battlefield with floating, fixed, and pinned modes plus Foundry Combat integration.
+- Character action overlay with script-hotbar switching.
+- Inventory transfer, world items, and item/resource conversion.
 - NPC Weak/Normal/Strong random generation.
 - Native portrait and token artwork fields.
 - Optional Bar Brawl token resource integration.

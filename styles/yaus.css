@@ -3235,6 +3235,97 @@
   user-select: none;
 }
 
+.yaus-battlefield-overlay.fixed {
+  z-index: 75;
+  max-width: calc(100vw - 16px);
+  color: var(--yaus-action-icon-text, #f5efe0);
+}
+
+.yaus-battlefield-overlay.fixed .battlefield-shell {
+  border-color: rgba(247, 239, 226, 0.25);
+  background: var(--yaus-action-bg, #181410);
+}
+
+.yaus-battlefield-overlay.fixed .battlefield-header {
+  border-bottom-color: rgba(247, 239, 226, 0.16);
+  background: rgba(0, 0, 0, 0.18);
+  cursor: default;
+}
+
+.yaus-battlefield-overlay.fixed .battlefield-body {
+  max-height: var(--yaus-battlefield-max-height, calc(100vh - 140px));
+}
+
+.yaus-battlefield-overlay.fixed .battlefield-title i,
+.yaus-battlefield-overlay.fixed .battle-defense,
+.yaus-battlefield-overlay.fixed .battle-initiative {
+  color: var(--yaus-action-icon-color, #e7c873);
+}
+
+.yaus-battlefield-overlay.fixed .battlefield-round {
+  color: var(--yaus-action-icon-text, #f5efe0);
+  opacity: 0.75;
+}
+
+.yaus-battlefield-overlay.fixed .battle-slot {
+  border-color: rgba(247, 239, 226, 0.22);
+  background: var(--yaus-action-field-bg, #2a231b);
+}
+
+.yaus-battlefield-overlay.fixed .battle-slot.filled {
+  border-color: rgba(247, 239, 226, 0.28);
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.yaus-battlefield-overlay.fixed .battle-token-name-row {
+  border-color: rgba(0, 0, 0, 0.35);
+  background: var(--yaus-action-field-bg, #2a231b);
+}
+
+.yaus-battlefield-overlay.fixed .battle-hp-fill {
+  background: var(--yaus-action-bar-color, #8f2727);
+}
+
+.yaus-battlefield-overlay.fixed .battle-move-button,
+.yaus-battlefield-overlay.fixed .battle-token-remove,
+.yaus-battlefield-overlay.fixed .battlefield-minimize {
+  border-color: rgba(247, 239, 226, 0.3);
+  background: var(--yaus-action-button-color, #5c2929);
+  color: var(--yaus-action-icon-color, #e7c873);
+}
+
+.yaus-battlefield-overlay.fixed .battle-move-button:hover:not(:disabled),
+.yaus-battlefield-overlay.fixed .battle-token-remove:hover,
+.yaus-battlefield-overlay.fixed .battlefield-minimize:hover {
+  border-color: var(--yaus-action-icon-color, #e7c873);
+  color: var(--yaus-action-icon-color, #e7c873);
+}
+
+.battlefield-minimized-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--yaus-action-icon-text, #f5efe0);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.battlefield-minimized-bar span {
+  flex: 1;
+  text-align: left;
+}
+
+.battlefield-minimized-bar:hover {
+  color: var(--yaus-action-icon-color, #e7c873);
+}
+
 .battlefield-shell {
   overflow: hidden;
   border: 1px solid rgba(247, 239, 226, 0.35);
@@ -3292,7 +3383,7 @@
 }
 
 .yaus-battlefield-overlay.pinned {
-  z-index: 30;
+  z-index: 29;
 }
 
 .yaus-battlefield-overlay.pinned .battlefield-shell {
@@ -3300,7 +3391,8 @@
 }
 
 .battlefield-pin,
-.battlefield-close {
+.battlefield-close,
+.battlefield-minimize {
   display: inline-grid;
   place-items: center;
   width: 25px;
@@ -3313,7 +3405,8 @@
 }
 
 .battlefield-pin:hover,
-.battlefield-close:hover {
+.battlefield-close:hover,
+.battlefield-minimize:hover {
   border-color: rgba(247, 239, 226, 0.6);
   background: rgba(255, 255, 255, 0.13);
 }

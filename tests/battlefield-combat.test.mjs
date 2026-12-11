@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   saveBattlefieldCanvasPosition,
   setBattlefieldPinned,
+  startBattlefield,
   stopBattlefield
 } from "../scripts/services/battlefield.mjs";
 
@@ -150,4 +151,51 @@ test("pinned canvas position updates only while pinned", async () => {
   await setBattlefieldPinned(scene, false);
   const unchanged = await saveBattlefieldCanvasPosition(scene, { x: 9, y: 9 });
   assert.equal(unchanged.canvasPosition, null);
+});
+
+test("starting the battlefield reveals it to every client", async () => {
+  const scene = makeScene({
+    active: false,
+    initialized: true,
+    showAllNonce: 3,
+    combatId: null,
+    combatCreated: false,
+    slots: {
+      notInBattle: [],
+      cqb: [],
+      close: [],
+      normal: [],
+      far: []
+    }
+  });
+  const combat = {
+    id: "combat-2",
+    active: true,
+    started: true,
+    combatants: [],
+    setupTurns: () => {},
+    activate: async () => {},
+    startCombat: async () => {},
+    createEmbeddedDocuments: async () => [],
+    updateEmbeddedDocuments: async () => {},
+    deleteEmbeddedDocuments: async () => {}
+  };
+  globalThis.Combat = {
+    create: async () => combat
+  };
+  globalThis.game = {
+    user: { isGM: true },
+    i18n: { localize: () => "Battlefield" },
+    combats: {
+      get: id => (id === combat.id ? combat : undefined),
+      find: () => undefined
+    }
+  };
+
+  const state = await startBattlefield(scene);
+
+  assert.equal(state.active, true);
+  assert.equal(state.showAllNonce, 4);
+  assert.equal(state.combatId, combat.id);
+  assert.equal(scene.persisted.showAllNonce, 4);
 });

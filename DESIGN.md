@@ -1,6 +1,6 @@
 # YAUS — Yet Another Universal System
 
-Implementation design for the initial phase.
+Design and implementation contract for the YAUS beta.
 
 | Field | Value |
 | --- | --- |
@@ -9,10 +9,11 @@ Implementation design for the initial phase.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Design status | Approved for initial-phase implementation |
+| Current release | 0.9.12 beta |
+| Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
-## 0.9.9 Target
+## 0.9.9 Release
 
 Implemented in 0.9.9:
 
@@ -61,11 +62,8 @@ Implemented in 0.9.9:
   add a **Roll result** mechanical change. Its value is added to all YAUS roll
   totals.
 
-Deferred:
-- Light-theme readability and remaining button customization fixes are deferred
-  for a later revision.
 
-## 0.9.10 Target
+## 0.9.10 Release
 
 Implemented in 0.9.10:
 
@@ -84,11 +82,8 @@ Implemented in 0.9.10:
 - **Linked actor data.** New prototype tokens default to **Link Actor Data**,
   and existing YAUS prototype tokens are migrated to linked actor data.
 
-Deferred:
-- Light-theme readability and remaining button customization fixes are deferred
-  for a later revision.
 
-## 0.9.11 Target
+## 0.9.11 Release
 
 Implemented in 0.9.11:
 
@@ -110,11 +105,8 @@ Implemented in 0.9.11:
 - **Inline resource editing.** Inline custom-resource value/max edits now use
   the resource update service so linked quantities and array data stay valid.
 
-Deferred:
-- Light-theme readability and remaining button customization fixes are deferred
-  for a later revision.
 
-## 0.9.12 Target
+## 0.9.12 Release
 
 Implemented in 0.9.12:
 
@@ -129,21 +121,46 @@ Implemented in 0.9.12:
   restores the floating window and its screen position. Stopping the battlefield
   from the Battle scene control still deletes it, ends the battle, and resets the
   pinned state.
+- **Fixed battlefield default.** The global Battlefield setting offers
+  **Floating** and **Fixed** display and defaults to **Fixed**. Fixed docks the
+  panel directly above the actor action overlay with an 8px gap, matches its
+  width and the action overlay colors, cannot be dragged, and has no pin or
+  close buttons.
+- **Battlefield minimize.** The fixed battlefield can be minimized by any user.
+  While minimized it shows **Battlefield minimized - battle is still ongoing**
+  and restores when clicked.
+- **Battlefield visibility.** Opening the battlefield reveals it to every
+  client, including users who previously closed it.
+- **End battle confirmation.** Closing an active battlefield from the Battle
+  scene control asks **Are you sure you want to end battle?** first. Confirming
+  clears every battlefield slot, removes the overlay for all players, resets
+  initialization and pinned state, and deletes the Combat created by the
+  battlefield.
 
-Deferred:
-- Light-theme readability and remaining button customization fixes are deferred
-  for a later revision.
+## 1.0 Remaining Work
+
+The beta feature set is complete. Only the following work remains before 1.0:
+
+- SimpleCalendar or similar module integration.
+- Bright theme testing.
+- Live QA.
+
 
 ## 1. Purpose of this document
 
-This is the normative contract for AI agents and developers implementing the
-initial phase of YAUS. Implement only what is described here. Later-phase features
-are explicitly out of scope.
+This is the normative contract for the YAUS beta. It records the implemented
+rules, UI behavior, and release history, and it defines the work that remains
+before 1.0.
 
-When this document and the rules source disagree, this document wins for the
-initial phase because it contains decisions confirmed with the project owner.
-Do not silently invent rules. If implementation reveals a genuine contradiction
-or blocker, record it and ask the project owner before proceeding.
+The beta is feature-complete and in active testing. Requirement IDs such as
+`ROLL-004` are stable references for commits, tests, and issue tracking. Beta
+changes MUST preserve documented behavior unless a requirement is explicitly
+revised with the project owner.
+
+When this document and the rules source disagree, this document wins because it
+contains decisions confirmed with the project owner. Do not silently invent
+rules. If implementation reveals a genuine contradiction or blocker, record it
+and ask the project owner before proceeding.
 
 Normative keywords **MUST**, **MUST NOT**, **SHOULD**, and **MAY** are
 intentional. Requirement IDs such as `ROLL-004` are stable references for
@@ -151,32 +168,39 @@ commits, tests, and issue tracking.
 
 ## 2. Phase boundaries
 
-### 2.1 Included
+### 2.1 Beta scope
 
-- Character and NPC actor types.
+The beta includes:
+
+- Character and NPC actor types with creation, confirmation, EXP advancement,
+  and refunds.
 - Four stable base parameters plus GM-defined additional parameters.
-- Free-form ordinary and professional skills.
-- Character creation point economy, confirmation lock, EXP advancement, and refunds.
-- Manual EXP editing by actor owners and GMs.
-- 2d6 rolls with face conversion, criticals, parameter, skill, manual modifier, and optional difficulty.
-- Derived Health, Stress maximum, Defense, Initiative, EXP, and Fate fields.
-- Manual modifier fields for derived attributes.
-- Free-form features and equipment descriptions.
-- NPC random parameter generation using Weak/Normal/Strong pools.
-- Main portrait and prototype-token artwork using native Foundry fields and file pickers.
-- Global default appearance and per-actor appearance overrides.
-- Complete English and Russian localization of system UI.
+- Free-form ordinary and professional skills, features, and equipment.
+- 2d6 rolls with face conversion, criticals, modifiers, optional difficulty,
+  rerolls, and chat cards.
+- Derived Health, Stress, Defense, Initiative, EXP, and Fate, plus custom
+  resources and attack costs.
+- Injury, stress, Fate, and critical-EXP rules and warnings.
+- NPC Weak/Normal/Strong random generation and boss randomization.
+- Native portrait and prototype-token artwork.
+- Global and per-actor appearance, color presets, and theme-aware dialogs.
+- Character action overlay with script-hotbar switching.
+- Battlefield with floating, fixed, and pinned presentation, plus Foundry Combat
+  integration.
+- Inventory transfers, world items, linked item resources, and per-level skill
+  effects.
+- Optional Bar Brawl token-resource integration.
+- Complete English and Russian localization.
 - GM-only global settings, including parameter management.
+- Scene defaults for vision, fog, grid, and global illumination.
 
-### 2.2 1.0 Target and supporting tasks
+### 2.2 1.0 remaining work
 
-The following work is planned for the 1.0 target. It is not part of the 0.9.9
-target.
+Only the following work remains before 1.0:
 
-- Battlefield as a placeable item on the canvas.
-- Magazines, reloading, and empty-weapon warnings.
-- Update old campaign modules for Foundry v14.
-- Integration with updated modules.
+- SimpleCalendar or similar module integration.
+- Bright theme testing.
+- Live QA.
 
 ## 3. Technical constraints
 
@@ -184,7 +208,7 @@ target.
 - **TARGET-002:** Use native Foundry v14 APIs only. Use `ActorSheetV2` (or a subclass through the ApplicationV2 mixin pattern), `foundry.abstract.TypeDataModel`, native file pickers, native localization, native settings, and native chat messages. Do not use legacy ApplicationV1 sheets.
 - **TARGET-003:** The runtime MUST be browser-native ES modules with Handlebars templates and CSS. Do not introduce a build step or runtime third-party dependencies.
 - **TARGET-004:** All rule calculations MUST live in pure JavaScript modules that do not import Foundry globals, so they can be unit-tested with Node's built-in test runner.
-- **TARGET-005:** The initial implementation MUST NOT require any Foundry module or external service. Optional integrations are permitted behind availability checks.
+- **TARGET-005:** The base system MUST NOT require any Foundry module or external service. Optional integrations are permitted behind availability checks.
 - **TARGET-006:** All persisted actor data changes MUST go through one actor update per user action unless an explicitly documented multi-actor operation requires otherwise. Recalculate and validate immediately before applying an update.
 
 ## 4. Canonical rules
@@ -608,7 +632,7 @@ actor documents and settings to those pure functions.
 
 ## 12. Implementation order
 
-Implement milestones in this order. Do not skip ahead to excluded features.
+This section records the milestone order used to build the beta.
 
 ### M0 — Repository and manifests
 - Initialize/confirm local Git repo and `.gitignore`.
@@ -782,16 +806,15 @@ Implement milestones in this order. Do not skip ahead to excluded features.
 - Defense always rounds down and its base is globally configurable.
 - NPCs are edited directly and do not spend creation points or EXP.
 - Starting pools are defaults, not retroactive migrations.
-- Initial-phase features and equipment are descriptive only.
+- Features and equipment remain descriptive only.
 
-No design questions remain open for the initial phase. Implement against the
-requirement IDs above and add tests before wiring UI where practical.
+No design questions remain open for the beta. Preserve the requirement IDs above
+and add tests before wiring UI where practical.
 
-## 16. Post-initial extension: resources, attack costs, and role colors
+## 16. Beta extension: resources, attack costs, and role colors
 
-This section records the approved extension implemented after the initial
-dashboard phase. It does not change the existing advancement, roll, or settings
-contracts except where stated.
+This section records the approved extension implemented during beta. It does not
+change the existing advancement, roll, or settings contracts except where stated.
 
 ### 16.1 Actor resources
 
@@ -941,6 +964,19 @@ contracts except where stated.
 - **BATTLE-015:** The pinned battlefield persists in the scene flag and is
   shared by all clients. It renders below Foundry application windows so
   character sheets and other windows can cover it comfortably.
+- **BATTLE-016:** Global battlefield settings choose between **Floating** and
+  **Fixed** display and default to **Fixed**. Floating keeps the movable panel
+  with pin and close controls. Fixed docks the panel directly above the actor
+  action overlay with an 8px gap and the same width, and it cannot be dragged.
+  Opening the battlefield reveals it to every client.
+- **BATTLE-017:** The fixed battlefield uses the actor action overlay colors,
+  hides the pin and close controls, and can be minimized by any user. While
+  minimized it shows **Battlefield minimized - battle is still ongoing** and
+  restores when clicked.
+- **BATTLE-018:** Closing an active battlefield from the Battle scene control
+  asks **Are you sure you want to end battle?** first. Confirming clears every
+  battlefield slot, removes the overlay for all players, resets initialization
+  and pinned state, and deletes the Combat created by the battlefield.
 
 ## 18. Sheet, roll, and feature refinements
 
@@ -1055,8 +1091,8 @@ contracts except where stated.
 - **THEME-003:** Charsheet, actor-overlay, and dialog backgrounds and fields have
   opacity controls where transparency matters.
 - **THEME-004:** The settings page headers are **Parameters customization**,
-  **Base Skills customization**, **Icon selection**, **Charsheet colors**, and
-  **Actor action overlay**.
+  **Base Skills customization**, **Battlefield**, **Icon selection**,
+  **Charsheet colors**, and **Actor action overlay**.
 - **THEME-005:** The default global color theme is the transparent dark preset,
   labeled **Default (Dark Transparent)**. The separate opaque default preset is
   removed.
