@@ -26,8 +26,19 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 
 The repository can be linked or copied into Foundry's `Data/systems/yaus` directory.
 
-## Installation through the Foundry package API
+## Installation through Foundry
 
-`system.json` is the canonical Foundry system manifest. `module.json` mirrors it
-for API installers that require a `module.json` path; install it as a system,
-not as a module. Keep both manifests identical when releasing a new version.
+Use this manifest URL in Foundry's **Install System** dialog:
+
+```text
+https://raw.githubusercontent.com/CoolBaka/YAUSFVTT/main/system.json
+```
+
+The latest packaged release can also be installed from:
+
+```text
+https://github.com/CoolBaka/YAUSFVTT/releases/latest/download/system.json
+```
+
+Do not use the GitHub repository page or the `blob` URL as the manifest URL;
+those return HTML instead of JSON.
