@@ -7,6 +7,7 @@ import {
 import { YausRuleError } from "../rules/errors.mjs";
 import { adjacentBattlefieldField } from "../rules/battlefield.mjs";
 import {
+  defaultBattlefieldState,
   findTokenBattlefieldField,
   getBattlefieldState
 } from "../helpers/battlefield.mjs";
@@ -47,6 +48,9 @@ async function ensureCombat(state, scene) {
       scene: scene.id,
       active: true
     });
+    state.combatCreated = true;
+  } else if (state.combatId !== combat.id) {
+    state.combatCreated = false;
   }
   if (!combat.active) await combat.activate();
   if (!combat.started) await combat.startCombat();
@@ -156,8 +160,13 @@ export async function moveTokenInBattlefield(scene, tokenId, direction) {
 export async function stopBattlefield(scene = canvas.scene) {
   assertGM();
   const state = getBattlefieldState(scene);
-  state.active = false;
+  const combat = state.combatCreated && state.combatId
+    ? game.combats.get(state.combatId)
+    : null;
+  const { position, showAllNonce } = state;
+  Object.assign(state, defaultBattlefieldState(), { position, showAllNonce });
   await persist(state, scene);
+  if (combat) await combat.delete();
   return state;
 }
 

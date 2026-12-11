@@ -16,6 +16,7 @@ export function defaultBattlefieldState() {
     initialized: false,
     showAllNonce: 0,
     combatId: null,
+    combatCreated: false,
     position: null,
     slots: defaultBattlefieldSlots()
   };
@@ -29,6 +30,7 @@ export function normalizeBattlefieldState(raw) {
   const showAllNonce = Number(raw.showAllNonce);
   state.showAllNonce = Number.isInteger(showAllNonce) && showAllNonce >= 0 ? showAllNonce : 0;
   state.combatId = typeof raw.combatId === "string" ? raw.combatId : null;
+  state.combatCreated = raw.combatCreated === true;
   if (raw.position && Number.isFinite(Number(raw.position.left)) && Number.isFinite(Number(raw.position.top))) {
     state.position = {
       left: Number(raw.position.left),

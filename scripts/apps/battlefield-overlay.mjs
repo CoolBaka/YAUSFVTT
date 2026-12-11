@@ -328,6 +328,10 @@ class BattlefieldOverlay {
     const close = event.target.closest("[data-battlefield-close]");
     if (close) {
       event.preventDefault();
+      if (game.user.isGM && this.scene && getBattlefieldState(this.scene).active) {
+        ui.notifications.warn(game.i18n.localize("YAUS.Battle.CloseWhileActive"));
+        return;
+      }
       this.hideLocally();
       return;
     }

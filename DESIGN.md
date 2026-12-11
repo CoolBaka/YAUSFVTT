@@ -749,6 +749,7 @@ contracts except where stated.
     initialized: true,
     showAllNonce: 0,
     combatId: "combat-id",
+    combatCreated: true,
     position: { left: 120, top: 90 },
     slots: {
       notInBattle: ["token-id"],
@@ -778,8 +779,10 @@ contracts except where stated.
   tokens on the current scene are placed in Not in Battle. Reopening an
   initialized battlefield preserves the existing slots.
 - **BATTLE-005:** Starting the battlefield creates or reactivates a Foundry
-  Combat for the scene. Tokens in distance fields become Combatants and receive
-  their derived Initiative once, when first added to battle.
+  Combat for the scene. A Combat created by the battlefield is tracked with
+  `combatCreated`; an existing Combat is reused without claiming ownership.
+  Tokens in distance fields become Combatants and receive their derived
+  Initiative once, when first added to battle.
 - **BATTLE-006:** Combatant sorting uses Initiative first, then effective AGI
   (higher first), then player characters before NPCs. A GM can edit initiative
   values in the normal combat tracker; existing combatants are not automatically
@@ -797,15 +800,21 @@ contracts except where stated.
   and recorded in chat and message flags. A distance marked disabled by the
   weapon cannot be attacked; the roll dialog blocks it and the service
   revalidates it.
-- **BATTLE-010:** The overlay close button hides the battlefield only for the
-  current user. The GM's **Show Battlefield to All Players** action activates the
-  battlefield, increments `showAllNonce`, and clears all clients' local hidden
-  state so every user sees it again.
+- **BATTLE-010:** The overlay close button hides the battlefield only for
+  players. While the battlefield is active, a GM cannot hide it with this
+  button; they receive a warning to stop it through the Battle control in the
+  left scene-control menu. The GM's **Show Battlefield to All Players** action
+  activates the battlefield, increments `showAllNonce`, and clears all clients'
+  local hidden state so every user sees it again.
 - **BATTLE-011:** The Add Item and Add Custom Attack dialogs are scrollable so
   their lower fields and footer remain reachable on small screens.
 - **BATTLE-012:** Token chips show the current HP number over the HP bar. Not in
   Battle starts with two centered slots and always keeps one empty slot; slots
   grow one at a time up to eight in the top row, then continue on the next row.
+- **BATTLE-013:** Stopping the battlefield through the Battle scene-control
+  action clears all slots and initialization, resets combat tracking, and
+  deletes the Foundry Combat created by the battlefield. Pre-existing Combat
+  encounters that were reused are left intact.
 
 ## 18. Sheet, roll, and feature refinements
 

@@ -5,6 +5,10 @@ import {
   distanceBandBetweenZones,
   distanceBandForGap
 } from "../scripts/rules/battlefield.mjs";
+import {
+  defaultBattlefieldState,
+  normalizeBattlefieldState
+} from "../scripts/helpers/battlefield.mjs";
 
 test("battlefield gaps map to CQB, Close, Normal, and Far", () => {
   assert.equal(distanceBandForGap(0), "cqb");
@@ -33,4 +37,16 @@ test("adjacent battlefield fields follow the displayed order", () => {
   assert.equal(adjacentBattlefieldField("cqb", "right"), "close");
   assert.equal(adjacentBattlefieldField("far", "left"), "normal");
   assert.equal(adjacentBattlefieldField("far", "right"), null);
+});
+
+test("battlefield state tracks Combat ownership", () => {
+  assert.equal(defaultBattlefieldState().combatCreated, false);
+  assert.equal(
+    normalizeBattlefieldState({ combatId: "combat-id", combatCreated: true }).combatCreated,
+    true
+  );
+  assert.equal(
+    normalizeBattlefieldState({ combatId: "combat-id" }).combatCreated,
+    false
+  );
 });

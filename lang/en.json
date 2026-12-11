@@ -544,6 +544,7 @@
   "YAUS.Battle.Round": "Round",
   "YAUS.Battle.CombatName": "Battlefield",
   "YAUS.Battle.GmOnly": "Only the GM can manage the battlefield.",
+  "YAUS.Battle.CloseWhileActive": "Battle is still in progress, use left menu to stop it",
   "YAUS.Roll.Range": "Distance",
   "YAUS.Roll.RangeModifier": "Range modifier",
   "YAUS.Roll.RangeDisabled": "Attacks are disabled at this distance.",

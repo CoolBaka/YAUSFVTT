@@ -544,6 +544,7 @@
   "YAUS.Battle.Round": "Раунд",
   "YAUS.Battle.CombatName": "Поле боя",
   "YAUS.Battle.GmOnly": "Только ГМ может управлять полем боя.",
+  "YAUS.Battle.CloseWhileActive": "Бой всё ещё идёт, остановите его через меню слева",
   "YAUS.Roll.Range": "Дистанция",
   "YAUS.Roll.RangeModifier": "Модификатор дистанции",
   "YAUS.Roll.RangeDisabled": "Атаки на этой дистанции запрещены.",
