@@ -348,6 +348,10 @@
         <input type="number" name="backgroundColorOpacity" value="{{backgroundColorOpacity}}" min="0" max="100" step="1" />
       </label>
       <label class="theme-field">
+        <span>{{labels.nameFieldBackground}}</span>
+        <input type="color" name="nameFieldBackground" value="{{nameFieldBackground}}" />
+      </label>
+      <label class="theme-field">
         <span>{{labels.borderColor}}</span>
         <input type="color" name="borderColor" value="{{borderColor}}" />
       </label>
@@ -426,6 +430,65 @@
       <label class="theme-field">
         <span>{{labels.overlayButtonColor}}</span>
         <input type="color" name="overlayButtonColor" value="{{overlayTheme.buttonColor}}" />
+      </label>
+    </div>
+  </section>
+
+  <section class="settings-section">
+    <h2>{{labels.chatTheme}}</h2>
+    <p class="hint-line">{{labels.chatThemeHint}}</p>
+    <div class="theme-grid">
+      <label class="theme-field">
+        <span>{{labels.chatFont}}</span>
+        <select name="chatFont">
+          {{#each chatFonts as |font|}}
+            <option value="{{font.id}}" {{#if font.selected}}selected{{/if}}>{{font.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="theme-field">
+        <span>{{labels.chatBackground}}</span>
+        <input type="color" name="chatBackground" value="{{chatTheme.background}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.chatBackgroundOpacity}}</span>
+        <input type="number" name="chatBackgroundOpacity" value="{{chatTheme.backgroundOpacity}}" min="0" max="100" step="1" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.chatWrapperBackground}}</span>
+        <input type="color" name="chatWrapperBackground" value="{{chatTheme.wrapperBackground}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.chatWrapperBackgroundOpacity}}</span>
+        <input type="number" name="chatWrapperBackgroundOpacity" value="{{chatTheme.wrapperBackgroundOpacity}}" min="0" max="100" step="1" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.chatBorderColor}}</span>
+        <input type="color" name="chatBorderColor" value="{{chatTheme.borderColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.chatTextColor}}</span>
+        <input type="color" name="chatTextColor" value="{{chatTheme.textColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.chatMutedTextColor}}</span>
+        <input type="color" name="chatMutedTextColor" value="{{chatTheme.mutedTextColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.chatHeaderTextColor}}</span>
+        <input type="color" name="chatHeaderTextColor" value="{{chatTheme.headerTextColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.chatAccentTextColor}}</span>
+        <input type="color" name="chatAccentTextColor" value="{{chatTheme.accentTextColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.chatPositiveTextColor}}</span>
+        <input type="color" name="chatPositiveTextColor" value="{{chatTheme.positiveTextColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.chatNegativeTextColor}}</span>
+        <input type="color" name="chatNegativeTextColor" value="{{chatTheme.negativeTextColor}}" />
       </label>
     </div>
   </section>

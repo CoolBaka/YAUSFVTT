@@ -21,4 +21,11 @@
     <label><input type="radio" name="dice" value="second" /> {{labels.second}}</label>
     <label><input type="radio" name="dice" value="both" checked /> {{labels.both}}</label>
   </fieldset>
+
+  {{#if canRerollDamage}}
+    <label class="checkbox-field">
+      <input type="checkbox" name="rerollDamage" />
+      <span>{{labels.rerollDamage}}</span>
+    </label>
+  {{/if}}
 </div>

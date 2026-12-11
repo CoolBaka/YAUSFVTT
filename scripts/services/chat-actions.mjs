@@ -23,6 +23,7 @@ async function openRerollDialog(message, actor) {
     `systems/${SYSTEM_ID}/templates/dialogs/reroll.hbs`,
     {
       resources,
+      canRerollDamage: Boolean(flags.isAttack && flags.damage?.formula),
       labels: {
         message: game.i18n.format("YAUS.Reroll.Message", { actor: escape(actor.name) }),
         resource: game.i18n.localize("YAUS.Reroll.Resource"),
@@ -30,7 +31,8 @@ async function openRerollDialog(message, actor) {
         dice: game.i18n.localize("YAUS.Reroll.Dice"),
         first: game.i18n.localize("YAUS.Reroll.First"),
         second: game.i18n.localize("YAUS.Reroll.Second"),
-        both: game.i18n.localize("YAUS.Reroll.Both")
+        both: game.i18n.localize("YAUS.Reroll.Both"),
+        rerollDamage: game.i18n.localize("YAUS.Reroll.RerollDamage")
       }
     }
   );
@@ -60,7 +62,10 @@ async function openRerollDialog(message, actor) {
     await rerollRollMessage(message, actor, {
       resourceId: String(result.resourceId ?? "fate"),
       amount: Math.max(1, Math.trunc(Number(result.amount) || 1)),
-      dice: ["first", "second", "both"].includes(result.dice) ? result.dice : "both"
+      dice: ["first", "second", "both"].includes(result.dice) ? result.dice : "both",
+      rerollDamage: result.rerollDamage === true
+        || result.rerollDamage === "true"
+        || result.rerollDamage === "on"
     });
   } catch (error) {
     notifyError(error);

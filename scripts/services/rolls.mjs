@@ -67,10 +67,17 @@ function rollPenalties(actor) {
   };
 }
 
-function rerollText(resourceName, amount) {
-  return amount > 1
+function rerollText(reroll) {
+  const resourceName = reroll?.resourceName ?? "";
+  const amount = Number(reroll?.amount ?? 1);
+  const base = amount > 1
     ? game.i18n.format("YAUS.Chat.RerolledWithAmount", { resource: resourceName, amount })
     : game.i18n.format("YAUS.Chat.RerolledWith", { resource: resourceName });
+  const newDice = Array.isArray(reroll?.newDice) ? reroll.newDice : [];
+  if (!newDice.length) return base;
+  return `${base}, ${game.i18n.format("YAUS.Chat.NewRoll", {
+    dice: newDice.join(", ")
+  })}`;
 }
 
 function buildCardContext({
@@ -90,6 +97,7 @@ function buildCardContext({
   targetSummary,
   resource,
   isAttack,
+  attackName,
   meleeWarning,
   critExp,
   rerolls
@@ -106,7 +114,7 @@ function buildCardContext({
     }));
   const rerollRows = (rerolls ?? []).map(reroll => ({
     ...reroll,
-    text: rerollText(reroll.resourceName, reroll.amount)
+    text: rerollText(reroll)
   }));
   const critExpInfo = critExp?.amount > 0
     ? {
@@ -162,6 +170,7 @@ function buildCardContext({
     hasRange: Boolean(distanceBand),
     rangeModifierText: signed(rangeModifier),
     isAttack: Boolean(isAttack),
+    attackName: isAttack ? String(attackName ?? "").trim() : "",
     meleeWarning: Boolean(meleeWarning),
     attackTargets,
     hasAttackTargets: attackTargets.length > 0,
@@ -335,7 +344,8 @@ export async function executeRoll(actor, {
   resourceCost = 0,
   distance = null,
   range = null,
-  meleeWarning = false
+  meleeWarning = false,
+  attackName = ""
 } = {}) {
   assertCanEdit(actor);
 
@@ -464,6 +474,7 @@ export async function executeRoll(actor, {
     targetSummary,
     resource,
     isAttack,
+    attackName,
     meleeWarning,
     critExp,
     rerolls
@@ -511,6 +522,7 @@ export async function executeRoll(actor, {
           meleeWarning: Boolean(meleeWarning),
           damage: damage ? { ...damage } : null,
           isAttack: Boolean(isAttack),
+          attackName: isAttack ? String(attackName ?? "").trim() : "",
           targets: attackTargets.map(target => ({ ...target })),
           targetSummary: targetSummary.map(target => ({ ...target })),
           critExp: critExp ? { ...critExp } : null,
@@ -530,7 +542,8 @@ export async function executeRoll(actor, {
 export async function rerollRollMessage(message, actor, {
   resourceId = "fate",
   amount = 1,
-  dice = "both"
+  dice = "both",
+  rerollDamage = false
 } = {}) {
   const flags = message.flags?.[SYSTEM_ID]?.roll;
   if (!flags) throw new YausRuleError("unknownRoll");
@@ -538,6 +551,9 @@ export async function rerollRollMessage(message, actor, {
   const definition = getParameterDefinitions().find(entry => entry.id === flags.parameterId);
   if (!definition) throw new YausRuleError("unknownParameter");
 
+  // Penalties are based on the state before spending the re-roll resource,
+  // so the first re-roll does not suffer a Fate penalty caused by its own cost.
+  const penalties = rollPenalties(actor);
   const spent = await spendActorResource(actor, resourceId, amount);
   if (flags.critExp?.amount) await refundCritExp(actor, flags.critExp);
 
@@ -549,7 +565,6 @@ export async function rerollRollMessage(message, actor, {
       ? [previous[0], rolledDice[1]]
       : rolledDice;
 
-  const penalties = rollPenalties(actor);
   const modifier = Number(flags.modifier ?? 0);
   const rangeModifier = Number(flags.range?.modifier ?? 0);
   const totalModifier = modifier
@@ -566,6 +581,13 @@ export async function rerollRollMessage(message, actor, {
   });
 
   const critExp = await awardCritExp(actor, resolved);
+  let damage = flags.damage ? { ...flags.damage } : null;
+  if (rerollDamage && damage?.formula && Roll.validate(damage.formula)) {
+    const damageRoll = new Roll(damage.formula);
+    await damageRoll.evaluate();
+    damage = { formula: damage.formula, total: damageRoll.total };
+  }
+  const damageTotal = damage ? Number(damage.total ?? 0) : null;
   const attackTargets = (flags.targets ?? []).map(target => {
     const defense = Number(target.defense);
     const hit = Number.isFinite(defense) ? resolved.total >= defense : Boolean(target.hit);
@@ -573,9 +595,15 @@ export async function rerollRollMessage(message, actor, {
       ...target,
       hit,
       result: hit ? "hit" : "miss",
-      resultLabel: game.i18n.localize(hit ? "YAUS.Equipped.Hit" : "YAUS.Equipped.Miss")
+      resultLabel: game.i18n.localize(hit ? "YAUS.Equipped.Hit" : "YAUS.Equipped.Miss"),
+      damage: hit && damageTotal !== null ? damageTotal : null
     };
   });
+  const newDice = dice === "first"
+    ? [rawDice[0]]
+    : dice === "second"
+      ? [rawDice[1]]
+      : [rawDice[0], rawDice[1]];
   const rerolls = [
     ...(flags.rerolls ?? []),
     {
@@ -583,6 +611,7 @@ export async function rerollRollMessage(message, actor, {
       resourceName: spent.name,
       amount: spent.amount,
       dice,
+      newDice,
       at: Date.now()
     }
   ];
@@ -599,11 +628,12 @@ export async function rerollRollMessage(message, actor, {
     range: null,
     distanceBand: flags.range?.id ?? null,
     rangeModifier,
-    damage: flags.damage,
+    damage,
     attackTargets,
     targetSummary: flags.targetSummary ?? [],
     resource: flags.resource,
     isAttack: Boolean(flags.isAttack),
+    attackName: flags.attackName ?? "",
     meleeWarning: Boolean(flags.meleeWarning),
     critExp,
     rerolls
@@ -622,6 +652,7 @@ export async function rerollRollMessage(message, actor, {
     fatePenalty: penalties.fatePenalty,
     stressPenalty: penalties.stressPenalty,
     effectModifier: penalties.effectModifier,
+    damage: damage ? { ...damage } : null,
     targets: attackTargets,
     critExp: critExp ? { ...critExp } : null,
     rerolls,

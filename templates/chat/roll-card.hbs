@@ -11,6 +11,10 @@
     </button>
   </header>
 
+  {{#if attackName}}
+    <div class="chat-attack-name">{{attackName}}</div>
+  {{/if}}
+
   <div class="chat-subject">
     <strong>{{parameter.label}}</strong>
     {{#if skill}}

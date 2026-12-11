@@ -1,6 +1,7 @@
 import { FONT_OPTIONS, MAX_BORDER_WIDTH, fontFamilyFor, isValidFont } from "../config.mjs";
 import {
   getActionOverlayTheme,
+  getChatTheme,
   getColorThemePreset,
   getDefaultTheme,
   getDialogTheme
@@ -64,6 +65,9 @@ export function effectiveTheme(actorTheme) {
     backgroundOpacity: customized
       ? safeOpacity(actorTheme?.backgroundOpacity, defaults.backgroundOpacity)
       : safeOpacity(defaults.backgroundOpacity, 100),
+    nameFieldBackground: customized
+      ? safeColor(actorTheme?.nameFieldBackground, defaults.nameFieldBackground)
+      : safeColor(defaults.nameFieldBackground, "#2a231b"),
     borderColor: customized
       ? safeColor(actorTheme?.borderColor, defaults.borderColor)
       : safeColor(defaults.borderColor, "#8b3434"),
@@ -104,6 +108,7 @@ export function themeFromForm({
   textColor,
   backgroundColor,
   backgroundOpacity,
+  nameFieldBackground,
   borderColor,
   borderWidth,
   borderOpacity,
@@ -123,6 +128,7 @@ export function themeFromForm({
     textColor: safeColor(textColor, defaults.textColor),
     backgroundColor: safeColor(backgroundColor, defaults.backgroundColor),
     backgroundOpacity: safeOpacity(backgroundOpacity, defaults.backgroundOpacity),
+    nameFieldBackground: safeColor(nameFieldBackground, defaults.nameFieldBackground),
     borderColor: safeColor(borderColor, defaults.borderColor),
     borderWidth: safeBorderWidth(borderWidth, defaults.borderWidth),
     borderOpacity: safeOpacity(borderOpacity, defaults.borderOpacity),
@@ -156,11 +162,12 @@ function readableTextColor(background) {
   return luminance > 0.58 ? "#191813" : "#f5efe0";
 }
 
-/** Publish the global action-overlay and dialog colors as CSS variables. */
+/** Publish the global action-overlay, chat, and dialog colors as CSS variables. */
 export function applyGlobalAppearance() {
   if (typeof document === "undefined") return;
   const theme = getDefaultTheme();
   const overlay = getActionOverlayTheme();
+  const chat = getChatTheme();
   const dialog = getDialogTheme();
   const root = document.documentElement;
   root.style.setProperty("--yaus-theme-text", theme.textColor);
@@ -176,6 +183,22 @@ export function applyGlobalAppearance() {
   root.style.setProperty("--yaus-action-icon-color", overlay.iconColor);
   root.style.setProperty("--yaus-action-icon-text", overlay.iconTextColor);
   root.style.setProperty("--yaus-action-button-color", overlay.buttonColor);
+  root.style.setProperty("--yaus-chat-font", fontFamilyFor(chat.font));
+  root.style.setProperty(
+    "--yaus-chat-bg",
+    hexToRgba(chat.background, chat.backgroundOpacity)
+  );
+  root.style.setProperty(
+    "--yaus-chat-wrapper-bg",
+    hexToRgba(chat.wrapperBackground, chat.wrapperBackgroundOpacity)
+  );
+  root.style.setProperty("--yaus-chat-border", chat.borderColor);
+  root.style.setProperty("--yaus-chat-text", chat.textColor);
+  root.style.setProperty("--yaus-chat-muted", chat.mutedTextColor);
+  root.style.setProperty("--yaus-chat-header-text", chat.headerTextColor);
+  root.style.setProperty("--yaus-chat-accent", chat.accentTextColor);
+  root.style.setProperty("--yaus-chat-positive", chat.positiveTextColor);
+  root.style.setProperty("--yaus-chat-negative", chat.negativeTextColor);
   root.style.setProperty(
     "--yaus-dialog-bg",
     hexToRgba(dialog.background, dialog.backgroundOpacity)

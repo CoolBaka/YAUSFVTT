@@ -218,6 +218,7 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
           max: 100,
           initial: 100
         }),
+        nameFieldBackground: new fields.StringField({ required: true, blank: false, initial: "#2a231b" }),
         borderColor: new fields.StringField({ required: true, blank: false, initial: "#8b3434" }),
         borderWidth: new fields.NumberField({
           required: true,

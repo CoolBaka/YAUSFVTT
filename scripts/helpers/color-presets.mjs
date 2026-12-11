@@ -1,5 +1,6 @@
 import {
   DEFAULT_ACTION_OVERLAY_THEME,
+  DEFAULT_CHAT_THEME,
   DEFAULT_DIALOG_THEME,
   DEFAULT_THEME
 } from "../rules/parameters.mjs";
@@ -28,7 +29,8 @@ export const COLOR_THEME_PRESETS = Object.freeze({
   transparentDark: {
     charsheet: { ...DEFAULT_THEME },
     overlay: { ...DEFAULT_ACTION_OVERLAY_THEME },
-    dialog: { ...DEFAULT_DIALOG_THEME }
+    dialog: { ...DEFAULT_DIALOG_THEME },
+    chat: { ...DEFAULT_CHAT_THEME }
   },
   dark: {
     charsheet: {
@@ -36,6 +38,7 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       textColor: "#f5efe0",
       backgroundColor: "#191813",
       backgroundOpacity: 100,
+      nameFieldBackground: "#2a251e",
       borderColor: "#8b3434",
       inventoryBackground: "#201c17",
       inventoryHeaderBackground: "#2a251e",
@@ -60,6 +63,20 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       fieldBackground: "#201c17",
       fieldOpacity: 100,
       rollButtonText: "#f5efe0"
+    },
+    chat: {
+      font: "default",
+      background: "#191813",
+      backgroundOpacity: 100,
+      wrapperBackground: "#0c0b09",
+      wrapperBackgroundOpacity: 100,
+      borderColor: "#8b3434",
+      textColor: "#f5efe0",
+      mutedTextColor: "#c7b8a8",
+      headerTextColor: "#f5efe0",
+      accentTextColor: "#e7c873",
+      positiveTextColor: "#79c08b",
+      negativeTextColor: "#e07a7a"
     }
   },
   white: {
@@ -68,6 +85,7 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       textColor: "#1c1a17",
       backgroundColor: "#ffffff",
       backgroundOpacity: 100,
+      nameFieldBackground: "#f1eee8",
       borderColor: "#b8b0a2",
       inventoryBackground: "#ffffff",
       inventoryHeaderBackground: "#f1eee8",
@@ -92,6 +110,20 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       fieldBackground: "#f7f4ee",
       fieldOpacity: 100,
       rollButtonText: "#191813"
+    },
+    chat: {
+      font: "default",
+      background: "#ffffff",
+      backgroundOpacity: 100,
+      wrapperBackground: "#f1eee8",
+      wrapperBackgroundOpacity: 100,
+      borderColor: "#b8b0a2",
+      textColor: "#1c1a17",
+      mutedTextColor: "#6b6258",
+      headerTextColor: "#1c1a17",
+      accentTextColor: "#8b3434",
+      positiveTextColor: "#2f6a45",
+      negativeTextColor: "#8f2727"
     }
   },
   transparentWhite: {
@@ -100,6 +132,7 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       textColor: "#1c1a17",
       backgroundColor: "#ffffff",
       backgroundOpacity: 68,
+      nameFieldBackground: "#f1eee8",
       borderColor: "#b8b0a2",
       inventoryBackground: "#ffffff",
       inventoryHeaderBackground: "#f1eee8",
@@ -124,6 +157,20 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       fieldBackground: "#f7f4ee",
       fieldOpacity: 88,
       rollButtonText: "#191813"
+    },
+    chat: {
+      font: "default",
+      background: "#ffffff",
+      backgroundOpacity: 80,
+      wrapperBackground: "#f1eee8",
+      wrapperBackgroundOpacity: 68,
+      borderColor: "#b8b0a2",
+      textColor: "#1c1a17",
+      mutedTextColor: "#6b6258",
+      headerTextColor: "#1c1a17",
+      accentTextColor: "#8b3434",
+      positiveTextColor: "#2f6a45",
+      negativeTextColor: "#8f2727"
     }
   },
   cream: {
@@ -132,6 +179,7 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       textColor: "#3b2f25",
       backgroundColor: "#f7ecd8",
       backgroundOpacity: 100,
+      nameFieldBackground: "#efe2ca",
       borderColor: "#b38a5d",
       inventoryBackground: "#fff8ea",
       inventoryHeaderBackground: "#efe2ca",
@@ -156,6 +204,20 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       fieldBackground: "#fff8ea",
       fieldOpacity: 100,
       rollButtonText: "#3b2f25"
+    },
+    chat: {
+      font: "default",
+      background: "#f7ecd8",
+      backgroundOpacity: 100,
+      wrapperBackground: "#efe2ca",
+      wrapperBackgroundOpacity: 100,
+      borderColor: "#b38a5d",
+      textColor: "#3b2f25",
+      mutedTextColor: "#7a6a58",
+      headerTextColor: "#3b2f25",
+      accentTextColor: "#8b5a3c",
+      positiveTextColor: "#4b7a54",
+      negativeTextColor: "#9a3d3d"
     }
   },
   custom: null

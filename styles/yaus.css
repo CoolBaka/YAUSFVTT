@@ -249,7 +249,7 @@
   min-width: 0;
   flex: 1;
   height: auto;
-  padding: 2px 0;
+  padding: 2px 6px;
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
@@ -454,10 +454,6 @@
   border: 1px solid var(--yaus-border);
   border-radius: 5px;
   background: var(--yaus-panel-alt);
-}
-
-.compact-parameter.additional {
-  border-style: dashed;
 }
 
 .compact-parameter-roll {
@@ -776,6 +772,18 @@
 .yaus-settings-body select {
   background: var(--yaus-dialog-field-bg, color-mix(in srgb, var(--yaus-surface) 94%, white));
   color: var(--yaus-dialog-text, var(--yaus-ink));
+}
+
+.yaus-sheet input.actor-name,
+.yaus-sheet .player-name-field input {
+  background: var(--yaus-name-field-bg, color-mix(in srgb, var(--yaus-surface) 94%, white));
+  color: var(--yaus-ink);
+}
+
+.yaus-sheet input.actor-name::placeholder,
+.yaus-sheet .player-name-field input::placeholder {
+  color: var(--yaus-muted);
+  opacity: 1;
 }
 
 .yaus-input-dialog .window-content,
@@ -2929,12 +2937,33 @@
   padding: 8px 10px;
 }
 
+.chat-message:not(.whisper):not(.blind):not(.emote) {
+  background: var(--yaus-chat-wrapper-bg, var(--chat-message-background));
+  border-color: var(--yaus-chat-border, var(--chat-message-border-color));
+  color: var(--yaus-chat-text, var(--color-dark-1));
+}
+
+.chat-message:not(.whisper):not(.blind):not(.emote) .message-header {
+  color: var(--yaus-chat-header-text, var(--color-dark-4));
+}
+
 .yaus.chat-card {
+  --yaus-chat-border-strong: color-mix(in srgb, var(--yaus-chat-border, #8b3434) 45%, transparent);
+  --yaus-chat-border-soft: color-mix(in srgb, var(--yaus-chat-border, #8b3434) 25%, transparent);
+  --yaus-chat-border-faint: color-mix(in srgb, var(--yaus-chat-border, #8b3434) 18%, transparent);
+  --yaus-chat-tint: color-mix(in srgb, var(--yaus-chat-border, #8b3434) 7%, transparent);
+  --yaus-chat-positive-bg: color-mix(in srgb, var(--yaus-chat-positive, #2f6a45) 10%, transparent);
+  --yaus-chat-negative-bg: color-mix(in srgb, var(--yaus-chat-negative, #8f2727) 10%, transparent);
   overflow: hidden;
-  border: 1px solid rgba(80, 30, 30, 0.25);
+  border: 1px solid var(--yaus-chat-border-soft);
   border-radius: 7px;
-  background: linear-gradient(145deg, rgba(255, 252, 245, 0.96), rgba(240, 230, 216, 0.92));
-  color: #201b18;
+  background: var(--yaus-chat-bg, #fffaf2);
+  color: var(--yaus-chat-text, #201b18);
+  font-family: var(--yaus-chat-font, inherit);
+}
+
+.yaus.chat-card button {
+  font-family: inherit;
 }
 
 .chat-header {
@@ -2942,14 +2971,14 @@
   gap: 9px;
   align-items: center;
   padding: 8px 10px;
-  border-bottom: 1px solid rgba(80, 30, 30, 0.18);
-  background: rgba(139, 52, 52, 0.08);
+  border-bottom: 1px solid var(--yaus-chat-border-faint);
+  background: var(--yaus-chat-tint);
 }
 
 .chat-actor-img {
   width: 38px;
   height: 38px;
-  border: 1px solid rgba(80, 30, 30, 0.3);
+  border: 1px solid var(--yaus-chat-border-strong);
   border-radius: 50%;
   object-fit: cover;
 }
@@ -2961,14 +2990,23 @@
 
 .chat-header h3 {
   border: none;
+  color: var(--yaus-chat-header-text, #201b18);
   font-size: 15px;
 }
 
 .chat-header p {
-  color: #765c51;
+  color: var(--yaus-chat-muted, #765c51);
   font-size: 10px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.chat-attack-name {
+  padding: 9px 10px 0;
+  color: var(--yaus-chat-accent, #8b3434);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .chat-subject {
@@ -2981,7 +3019,7 @@
 }
 
 .chat-subject > span {
-  color: #765c51;
+  color: var(--yaus-chat-muted, #765c51);
 }
 
 .dice-breakdown {
@@ -2990,7 +3028,7 @@
   align-items: center;
   justify-content: center;
   padding: 8px 10px;
-  background: rgba(139, 52, 52, 0.06);
+  background: var(--yaus-chat-tint);
 }
 
 .dice-breakdown > div {
@@ -3001,19 +3039,20 @@
 }
 
 .dice-breakdown span {
-  color: #765c51;
+  color: var(--yaus-chat-muted, #765c51);
   font-size: 9px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .dice-breakdown strong {
+  color: var(--yaus-chat-text, #201b18);
   font-size: 20px;
   line-height: 1.1;
 }
 
 .dice-breakdown > i {
-  color: #9d8277;
+  color: var(--yaus-chat-muted, #765c51);
 }
 
 .roll-calculation {
@@ -3031,12 +3070,13 @@
 }
 
 .roll-calculation dt {
-  color: #765c51;
+  color: var(--yaus-chat-muted, #765c51);
   font-weight: 400;
 }
 
 .roll-calculation dd {
   margin: 0;
+  color: var(--yaus-chat-text, #201b18);
   font-weight: 600;
 }
 
@@ -3044,7 +3084,7 @@
   flex-basis: 100%;
   justify-content: space-between;
   padding-top: 5px;
-  border-top: 1px dashed rgba(80, 30, 30, 0.25);
+  border-top: 1px dashed var(--yaus-chat-border-soft);
   font-size: 15px;
 }
 
@@ -3055,24 +3095,25 @@
   align-items: center;
   margin: 0;
   padding: 6px 10px 0;
-  border-top: 1px dashed rgba(80, 30, 30, 0.25);
+  border-top: 1px dashed var(--yaus-chat-border-soft);
   font-size: 12px;
 }
 
 .roll-targets > span:first-child {
-  color: #765c51;
+  color: var(--yaus-chat-muted, #765c51);
 }
 
 .roll-target {
   display: inline-flex;
   gap: 4px;
   align-items: center;
+  color: var(--yaus-chat-text, #201b18);
 }
 
 .roll-target img {
   width: 20px;
   height: 20px;
-  border: 1px solid rgba(80, 30, 30, 0.25);
+  border: 1px solid var(--yaus-chat-border-soft);
   border-radius: 3px;
   object-fit: cover;
 }
@@ -3080,9 +3121,9 @@
 .roll-warning {
   margin: 0;
   padding: 6px 10px;
-  border-top: 1px dashed rgba(80, 30, 30, 0.25);
-  background: rgba(163, 58, 58, 0.1);
-  color: #8f2727;
+  border-top: 1px dashed var(--yaus-chat-border-soft);
+  background: var(--yaus-chat-negative-bg);
+  color: var(--yaus-chat-negative, #8f2727);
   font-size: 12px;
   font-weight: 600;
 }
@@ -3097,7 +3138,7 @@
   gap: 12px;
   margin: 0;
   padding: 6px 10px 0;
-  border-top: 1px dashed rgba(80, 30, 30, 0.25);
+  border-top: 1px dashed var(--yaus-chat-border-soft);
   font-size: 12px;
 }
 
@@ -3109,13 +3150,14 @@
 
 .roll-damage dt,
 .roll-resource dt {
-  color: #765c51;
+  color: var(--yaus-chat-muted, #765c51);
   font-weight: 400;
 }
 
 .roll-damage dd,
 .roll-resource dd {
   margin: 0;
+  color: var(--yaus-chat-text, #201b18);
   font-weight: 600;
 }
 
@@ -3124,8 +3166,8 @@
   flex-direction: column;
   gap: 4px;
   padding: 8px 10px;
-  border-top: 1px solid rgba(80, 30, 30, 0.18);
-  background: rgba(139, 52, 52, 0.07);
+  border-top: 1px solid var(--yaus-chat-border-faint);
+  background: var(--yaus-chat-tint);
   font-size: 12px;
 }
 
@@ -3142,20 +3184,20 @@
 }
 
 .attack-result.hit {
-  color: #295f3b;
+  color: var(--yaus-chat-positive, #295f3b);
 }
 
 .attack-result.miss {
-  color: #8b2727;
+  color: var(--yaus-chat-negative, #8b2727);
 }
 
 .attack-target-name {
-  color: #765c51;
+  color: var(--yaus-chat-muted, #765c51);
 }
 
 .attack-damage {
   flex-basis: 100%;
-  color: #201b18;
+  color: var(--yaus-chat-text, #201b18);
   font-size: 15px;
   font-weight: 700;
 }
@@ -3166,26 +3208,26 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 10px;
-  border-top: 1px solid rgba(80, 30, 30, 0.18);
-  background: rgba(139, 52, 52, 0.07);
+  border-top: 1px solid var(--yaus-chat-border-faint);
+  background: var(--yaus-chat-tint);
   font-size: 12px;
 }
 
 .roll-outcome > span {
-  color: #765c51;
+  color: var(--yaus-chat-muted, #765c51);
   text-transform: uppercase;
 }
 
 .roll-outcome.success,
 .roll-outcome.criticalSuccess {
-  color: #295f3b;
-  background: rgba(47, 106, 69, 0.1);
+  color: var(--yaus-chat-positive, #295f3b);
+  background: var(--yaus-chat-positive-bg);
 }
 
 .roll-outcome.failure,
 .roll-outcome.criticalFailure {
-  color: #8b2727;
-  background: rgba(143, 39, 39, 0.1);
+  color: var(--yaus-chat-negative, #8b2727);
+  background: var(--yaus-chat-negative-bg);
 }
 
 .roll-outcome.critical {
@@ -4210,49 +4252,53 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
-  border: 1px solid var(--yaus-card-border, #8b3434);
+  border: 1px solid var(--yaus-chat-border-strong);
   border-radius: 5px;
   background: transparent;
-  color: inherit;
+  color: var(--yaus-chat-accent, #8b3434);
   cursor: pointer;
   font-size: 0.8rem;
 }
 
 .chat-reroll-button:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--yaus-chat-tint);
 }
 
 .penalty-row dd {
-  color: var(--yaus-negative, #8f2727);
+  color: var(--yaus-chat-negative, #8f2727);
 }
 
 .roll-rerolls,
 .roll-injury-warnings {
   margin-top: 8px;
   padding-top: 6px;
-  border-top: 1px dashed var(--yaus-card-border, #8b3434);
+  border-top: 1px dashed var(--yaus-chat-border-strong);
 }
 
 .roll-reroll-row {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--yaus-ink, #191813);
+  color: var(--yaus-chat-text, #201b18);
   font-size: 0.9rem;
+}
+
+.roll-reroll-row i {
+  color: var(--yaus-chat-accent, #8b3434);
 }
 
 .roll-crit-exp {
   margin-top: 8px;
   padding: 5px 8px;
-  border: 1px solid var(--yaus-positive, #2f6a45);
+  border: 1px solid var(--yaus-chat-positive, #2f6a45);
   border-radius: 5px;
-  color: var(--yaus-positive, #2f6a45);
+  color: var(--yaus-chat-positive, #2f6a45);
   font-weight: 700;
 }
 
 .roll-crit-exp.suppressed {
-  border-color: var(--yaus-card-border, #8b3434);
-  color: var(--yaus-ink, #191813);
+  border-color: var(--yaus-chat-border-strong);
+  color: var(--yaus-chat-muted, #765c51);
   font-weight: 400;
 }
 
@@ -4262,18 +4308,18 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   gap: 6px;
   margin-top: 4px;
   padding: 5px 8px;
-  border: 1px solid var(--yaus-negative, #8f2727);
+  border: 1px solid var(--yaus-chat-negative, #8f2727);
   border-radius: 5px;
-  color: var(--yaus-negative, #8f2727);
+  color: var(--yaus-chat-negative, #8f2727);
   font-weight: 700;
 }
 
 .system-warning {
-  border-color: #d84a4a;
+  border-color: var(--yaus-chat-negative, #8f2727);
 }
 
 .system-warning-header {
-  color: #d84a4a;
+  color: var(--yaus-chat-negative, #8f2727);
   font-weight: 700;
 }
 

@@ -472,7 +472,8 @@ class ActionOverlay {
       damageMode: "fists",
       parameterIds: ["agi", "str"],
       melee: true,
-      attack: true
+      attack: true,
+      attackName: game.i18n.localize("YAUS.Equipped.Fists")
     }).render({ force: true });
   }
 
@@ -493,7 +494,8 @@ class ActionOverlay {
       useResource: Boolean(data.resourceId && data.resourceCost > 0),
       range: data.range,
       melee: data.melee,
-      attack: true
+      attack: true,
+      attackName: attack.name
     }).render({ force: true });
   }
 
@@ -514,7 +516,8 @@ class ActionOverlay {
       useResource: Boolean(data.resourceId && data.resourceCost > 0),
       range: data.range,
       melee: data.melee,
-      attack: true
+      attack: true,
+      attackName: item.name
     }).render({ force: true });
   }
 }

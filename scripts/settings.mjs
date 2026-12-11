@@ -8,6 +8,7 @@ import {
 } from "./config.mjs";
 import {
   DEFAULT_ACTION_OVERLAY_THEME,
+  DEFAULT_CHAT_THEME,
   DEFAULT_DIALOG_THEME,
   DEFAULT_NPC_POOL_OFFSETS,
   DEFAULT_THEME,
@@ -47,6 +48,7 @@ export const SETTING_KEYS = Object.freeze({
   CRIT_EXP_COOLDOWN: "critExpCooldownMinutes",
   ACTION_OVERLAY_THEME: "actionOverlayTheme",
   BATTLEFIELD_MODE: "battlefieldMode",
+  CHAT_THEME: "chatTheme",
   DIALOG_THEME: "dialogTheme",
   COLOR_THEME_PRESET: "colorThemePreset",
   BAR_BRAWL_DEFAULTS: "barBrawlDefaults",
@@ -270,6 +272,15 @@ export function registerSettings() {
     }
   });
 
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.CHAT_THEME, {
+    name: "YAUS.Settings.ChatTheme.Name",
+    hint: "YAUS.Settings.ChatTheme.Hint",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: { ...DEFAULT_CHAT_THEME }
+  });
+
   game.settings.register(SYSTEM_ID, SETTING_KEYS.DIALOG_THEME, {
     name: "YAUS.Settings.DialogTheme.Name",
     hint: "YAUS.Settings.DialogTheme.Hint",
@@ -417,7 +428,7 @@ export function getCritExpCooldownMinutes() {
   return numberSetting(SETTING_KEYS.CRIT_EXP_COOLDOWN, 360, { min: 0, max: 999999 });
 }
 
-/** @returns {{font: string, textColor: string, backgroundColor: string, borderColor: string, borderWidth: number, borderOpacity: number, panelBorders: boolean, inventoryBackground: string, inventoryHeaderBackground: string, inventoryBorderColor: string, positiveColor: string, negativeColor: string, stressColor: string}} */
+/** @returns {{font: string, textColor: string, backgroundColor: string, backgroundOpacity: number, nameFieldBackground: string, borderColor: string, borderWidth: number, borderOpacity: number, panelBorders: boolean, inventoryBackground: string, inventoryHeaderBackground: string, inventoryBorderColor: string, positiveColor: string, negativeColor: string, stressColor: string}} */
 export function getDefaultTheme() {
   const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.DEFAULT_THEME);
   const color = /^#[0-9a-f]{6}$/i;
@@ -426,6 +437,9 @@ export function getDefaultTheme() {
     textColor: color.test(raw?.textColor) ? raw.textColor : DEFAULT_THEME.textColor,
     backgroundColor: color.test(raw?.backgroundColor) ? raw.backgroundColor : DEFAULT_THEME.backgroundColor,
     backgroundOpacity: clampInteger(raw?.backgroundOpacity, DEFAULT_THEME.backgroundOpacity, 0, 100),
+    nameFieldBackground: color.test(raw?.nameFieldBackground)
+      ? raw.nameFieldBackground
+      : DEFAULT_THEME.nameFieldBackground,
     borderColor: color.test(raw?.borderColor) ? raw.borderColor : DEFAULT_THEME.borderColor,
     borderWidth: clampInteger(raw?.borderWidth, DEFAULT_THEME.borderWidth, 0, MAX_BORDER_WIDTH),
     borderOpacity: clampInteger(raw?.borderOpacity, DEFAULT_THEME.borderOpacity, 0, 100),
@@ -497,6 +511,37 @@ export function getBattlefieldMode() {
     game.settings.get(SYSTEM_ID, SETTING_KEYS.BATTLEFIELD_MODE) ?? "fixed"
   );
   return ["floating", "fixed"].includes(raw) ? raw : "fixed";
+}
+
+/** @returns {{font: string, background: string, backgroundOpacity: number, wrapperBackground: string, wrapperBackgroundOpacity: number, borderColor: string, textColor: string, mutedTextColor: string, headerTextColor: string, accentTextColor: string, positiveTextColor: string, negativeTextColor: string}} */
+export function getChatTheme() {
+  const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.CHAT_THEME);
+  const color = /^#[0-9a-f]{6}$/i;
+  const pick = (key, fallback) => color.test(raw?.[key]) ? raw[key] : fallback;
+  return {
+    font: isValidFont(raw?.font) ? raw.font : DEFAULT_CHAT_THEME.font,
+    background: pick("background", DEFAULT_CHAT_THEME.background),
+    backgroundOpacity: clampInteger(
+      raw?.backgroundOpacity,
+      DEFAULT_CHAT_THEME.backgroundOpacity,
+      0,
+      100
+    ),
+    wrapperBackground: pick("wrapperBackground", DEFAULT_CHAT_THEME.wrapperBackground),
+    wrapperBackgroundOpacity: clampInteger(
+      raw?.wrapperBackgroundOpacity,
+      DEFAULT_CHAT_THEME.wrapperBackgroundOpacity,
+      0,
+      100
+    ),
+    borderColor: pick("borderColor", DEFAULT_CHAT_THEME.borderColor),
+    textColor: pick("textColor", DEFAULT_CHAT_THEME.textColor),
+    mutedTextColor: pick("mutedTextColor", DEFAULT_CHAT_THEME.mutedTextColor),
+    headerTextColor: pick("headerTextColor", DEFAULT_CHAT_THEME.headerTextColor),
+    accentTextColor: pick("accentTextColor", DEFAULT_CHAT_THEME.accentTextColor),
+    positiveTextColor: pick("positiveTextColor", DEFAULT_CHAT_THEME.positiveTextColor),
+    negativeTextColor: pick("negativeTextColor", DEFAULT_CHAT_THEME.negativeTextColor)
+  };
 }
 
 /** @returns {{background: string, fieldBackground: string, rollButtonText: string}} */

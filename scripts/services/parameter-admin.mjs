@@ -7,6 +7,7 @@ import {
 } from "../config.mjs";
 import {
   DEFAULT_ACTION_OVERLAY_THEME,
+  DEFAULT_CHAT_THEME,
   DEFAULT_DIALOG_THEME,
   DEFAULT_THEME
 } from "../rules/parameters.mjs";
@@ -24,6 +25,7 @@ import {
   getActionOverlayTheme,
   getAdvancementMultiplier,
   getBattlefieldMode,
+  getChatTheme,
   getColorThemePreset,
   getDefaultTheme,
   getDefaultSkills,
@@ -265,6 +267,9 @@ export async function saveGeneralSettings(values) {
     0,
     100
   );
+  const nameFieldBackground = color.test(values.nameFieldBackground)
+    ? values.nameFieldBackground
+    : DEFAULT_THEME.nameFieldBackground;
   const borderColor = color.test(values.borderColor)
     ? values.borderColor
     : DEFAULT_THEME.borderColor;
@@ -332,6 +337,22 @@ export async function saveGeneralSettings(values) {
       ];
     })
   );
+  const currentChat = getChatTheme();
+  const chatTheme = Object.fromEntries(
+    Object.entries(DEFAULT_CHAT_THEME).map(([key, fallback]) => {
+      const candidate = values.chatTheme?.[key];
+      if (key === "font") {
+        return [key, isValidFont(candidate) ? candidate : currentChat.font];
+      }
+      if (key.endsWith("Opacity")) {
+        return [key, clampInt(candidate ?? currentChat[key] ?? fallback, 0, 100)];
+      }
+      return [
+        key,
+        color.test(candidate) ? candidate : currentChat[key] ?? fallback
+      ];
+    })
+  );
   const requestedPreset = String(values.colorThemePreset ?? getColorThemePreset());
   const colorThemePreset = [
     "dark",
@@ -365,6 +386,7 @@ export async function saveGeneralSettings(values) {
   await game.settings.set("yaus", SETTING_KEYS.ITEM_TYPE_ICONS, itemIcons);
   await game.settings.set("yaus", SETTING_KEYS.ACTION_OVERLAY_THEME, overlayTheme);
   await game.settings.set("yaus", SETTING_KEYS.BATTLEFIELD_MODE, battlefieldMode);
+  await game.settings.set("yaus", SETTING_KEYS.CHAT_THEME, chatTheme);
   await game.settings.set("yaus", SETTING_KEYS.DIALOG_THEME, dialogTheme);
   await game.settings.set("yaus", SETTING_KEYS.COLOR_THEME_PRESET, colorThemePreset);
   await game.settings.set("yaus", SETTING_KEYS.DEFAULT_THEME, {
@@ -372,6 +394,7 @@ export async function saveGeneralSettings(values) {
     textColor,
     backgroundColor,
     backgroundOpacity,
+    nameFieldBackground,
     borderColor,
     borderWidth,
     borderOpacity,
@@ -414,6 +437,7 @@ export function settingsSnapshot() {
     textColor: theme.textColor,
     backgroundColor: theme.backgroundColor,
     backgroundColorOpacity: theme.backgroundOpacity,
+    nameFieldBackground: theme.nameFieldBackground,
     borderColor: theme.borderColor,
     borderWidth: theme.borderWidth,
     borderOpacity: theme.borderOpacity,
@@ -426,6 +450,7 @@ export function settingsSnapshot() {
     stressColor: theme.stressColor,
     overlayTheme: getActionOverlayTheme(),
     battlefieldMode: getBattlefieldMode(),
+    chatTheme: getChatTheme(),
     dialogTheme: getDialogTheme(),
     colorThemePreset: getColorThemePreset(),
     defaultSkills: getDefaultSkills(),

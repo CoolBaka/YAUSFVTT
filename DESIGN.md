@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.9.13 beta |
+| Current release | 0.9.14 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -161,12 +161,39 @@ Implemented in 0.9.13:
 - **Dialog text colors.** Fate spending uses the Roll button text color, and
   item range-modifier labels and hints use the dialog theme text color.
 
+## 0.9.14 Release
+
+Implemented in 0.9.14:
+
+- **Name field background.** Character and player name fields have a dedicated
+  background color option in global and per-actor appearance settings. Every
+  built-in preset defines a readable value.
+- **Additional parameter header.** Additional parameters in the character header
+  no longer use a distinct dashed border and match default parameters.
+- **Attack names on chat cards.** Weapon, natural attack, and Fists names appear
+  in large text below the actor header and survive re-rolls.
+- **Damage re-roll.** Attack re-roll dialogs include a separate **Re-roll
+  damage** checkbox. The card and target damage display update when damage is
+  re-rolled.
+- **Re-roll history.** Each re-roll row lists the new result of every re-rolled
+  die, for example `Re-rolled with Fate, new roll: 4`.
+- **Re-roll Fate timing.** Re-roll penalties are calculated before spending the
+  re-roll resource, so a re-roll does not create its own Fate penalty.
+- **Chat message customization.** Global chat settings cover font, inner card
+  background and opacity, Foundry wrapper background and opacity, border color,
+  and primary, secondary, header, accent, positive, and negative text colors.
+- **Chat wrapper theming.** The Foundry chat message wrapper uses the configured
+  theme for normal messages, including player messages. Whisper, blind, and
+  emote messages retain Foundry's special styling.
+- **Dark default chat theme.** The **Default (Dark Transparent)** chat theme now
+  uses dark, translucent colors consistent with the other menus. Every built-in
+  preset includes chat and wrapper colors.
+
 ## 1.0 Remaining Work
 
 The beta feature set is complete. Only the following work remains before 1.0:
 
 - SimpleCalendar or similar module integration.
-- Bright theme testing.
 - Live QA.
 
 
@@ -223,7 +250,6 @@ The beta includes:
 Only the following work remains before 1.0:
 
 - SimpleCalendar or similar module integration.
-- Bright theme testing.
 - Live QA.
 
 ## 3. Technical constraints
@@ -1021,6 +1047,17 @@ change the existing advancement, roll, or settings contracts except where stated
   small token image and the target's display name.
 - **ROLL-021:** Non-attack roll dialogs default to **No Difficulty**. Difficulty
   remains selectable through the normal buttons and custom field.
+- **ROLL-022:** Attack chat cards show the weapon, natural attack, or Fists name
+  in large text directly below the actor header and re-roll button. The name is
+  preserved when the card is re-rolled.
+- **ROLL-023:** Attack re-roll dialogs with damage include a separate
+  **Re-roll damage** checkbox. Re-rolled damage updates the card and hit-target
+  damage display.
+- **ROLL-024:** Re-roll history lists the new result of each die that was
+  re-rolled after the resource description.
+- **ROLL-025:** Re-roll penalties are calculated before spending the re-roll
+  resource. A re-roll therefore does not create its own Fate penalty; a later
+  re-roll uses the Fate value present before that later resource spend.
 - **FEATURE-003:** Feature cards place small edit/delete buttons to the left of
   the far-right type icon. Feature descriptions remain clamped to three lines.
 - **FEATURE-004:** Temporary features store optional `addedOn` and `removedOn`
@@ -1125,16 +1162,28 @@ change the existing advancement, roll, or settings contracts except where stated
 
 - **THEME-001:** Global color preset choices are Default, Dark, White,
   Transparent Dark, Transparent White, Cream, and Custom.
-- **THEME-002:** Choosing a preset fills all charsheet, actor-overlay, and
-  dialog color fields. Editing any custom color switches the preset to Custom.
-- **THEME-003:** Charsheet, actor-overlay, and dialog backgrounds and fields have
-  opacity controls where transparency matters.
+- **THEME-002:** Choosing a preset fills all charsheet, actor-overlay, dialog,
+  and chat color fields, including chat wrapper colors. Editing any custom color
+  switches the preset to Custom.
+- **THEME-003:** Charsheet, actor-overlay, dialog, and chat backgrounds and
+  fields have opacity controls where transparency matters.
 - **THEME-004:** The settings page headers are **Parameters customization**,
   **Base Skills customization**, **Battlefield**, **Icon selection**,
-  **Charsheet colors**, and **Actor action overlay**.
+  **Charsheet colors**, **Actor action overlay**, and **Chat messages**.
 - **THEME-005:** The default global color theme is the transparent dark preset,
   labeled **Default (Dark Transparent)**. The separate opaque default preset is
   removed.
+- **THEME-011:** The **Chat messages** settings include font, inner card
+  background and opacity, Foundry wrapper background and opacity, border color,
+  and primary, secondary, header, accent, positive, and negative text colors.
+  Every built-in preset defines values for all chat options.
+- **THEME-012:** Foundry chat message wrappers use the configured wrapper
+  background and opacity, border color, primary text color, and header text
+  color for normal messages, including player messages. Whisper, blind, and
+  emote messages retain Foundry's special background and border styling.
+- **THEME-013:** Character and player name fields use a dedicated **Name field
+  background** option, available in global and per-actor appearance settings.
+  Every built-in preset defines a readable value.
 
 ## 23. Item sharing, resources, and weapon defaults
 

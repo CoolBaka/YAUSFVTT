@@ -616,7 +616,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       stressWarning,
       npcBoss: Boolean(system.npc?.boss),
       theme,
-      themeStyle: `--yaus-font:${theme.fontFamily};--yaus-ink:${theme.textColor};--yaus-surface:${hexToRgba(theme.backgroundColor, theme.backgroundOpacity)};--yaus-card-border:${cardBorder};--yaus-card-border-width:${theme.borderWidth}px;--yaus-panel-border:${panelBorder};--yaus-panel-border-width:${theme.borderWidth}px;--yaus-inventory-bg:${theme.inventoryBackground};--yaus-inventory-header-bg:${theme.inventoryHeaderBackground};--yaus-inventory-border:${theme.inventoryBorderColor};--yaus-positive:${theme.positiveColor};--yaus-negative:${theme.negativeColor};--yaus-stress:${theme.stressColor};`,
+      themeStyle: `--yaus-font:${theme.fontFamily};--yaus-ink:${theme.textColor};--yaus-surface:${hexToRgba(theme.backgroundColor, theme.backgroundOpacity)};--yaus-name-field-bg:${theme.nameFieldBackground};--yaus-card-border:${cardBorder};--yaus-card-border-width:${theme.borderWidth}px;--yaus-panel-border:${panelBorder};--yaus-panel-border-width:${theme.borderWidth}px;--yaus-inventory-bg:${theme.inventoryBackground};--yaus-inventory-header-bg:${theme.inventoryHeaderBackground};--yaus-inventory-border:${theme.inventoryBorderColor};--yaus-positive:${theme.positiveColor};--yaus-negative:${theme.negativeColor};--yaus-stress:${theme.stressColor};`,
       maxBorderWidth: MAX_BORDER_WIDTH,
       fonts: fontOptionsContext(theme.font),
       themePresetOptions: colorThemePresetOptions(theme.preset),
@@ -1102,7 +1102,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         useResource: Boolean(attack.resourceId && attack.resourceCost > 0),
         range: attack.range,
         melee: attack.melee,
-        attack: true
+        attack: true,
+        attackName: item.name
       }).render({ force: true });
     } catch (error) {
       notifyError(error);
@@ -1127,7 +1128,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         useResource: Boolean(data.resourceId && data.resourceCost > 0),
         range: data.range,
         melee: data.melee,
-        attack: true
+        attack: true,
+        attackName: attack.name
       }).render({ force: true });
     } catch (error) {
       notifyError(error);
@@ -1164,7 +1166,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         damageMode: "fists",
         parameterIds: ["agi", "str"],
         melee: true,
-        attack: true
+        attack: true,
+        attackName: game.i18n.localize("YAUS.Equipped.Fists")
       }).render({ force: true });
     } catch (error) {
       notifyError(error);
@@ -1222,6 +1225,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     set("textColor", charsheet.textColor);
     set("backgroundColor", charsheet.backgroundColor);
     set("backgroundOpacity", charsheet.backgroundOpacity);
+    set("nameFieldBackground", charsheet.nameFieldBackground);
     set("borderColor", charsheet.borderColor);
     set("borderWidth", charsheet.borderWidth);
     set("borderOpacity", charsheet.borderOpacity);
@@ -1242,6 +1246,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const textColor = this.element.querySelector("[data-theme-field='textColor']")?.value;
       const backgroundColor = this.element.querySelector("[data-theme-field='backgroundColor']")?.value;
       const backgroundOpacity = this.element.querySelector("[data-theme-field='backgroundOpacity']")?.value;
+      const nameFieldBackground = this.element.querySelector("[data-theme-field='nameFieldBackground']")?.value;
       const borderColor = this.element.querySelector("[data-theme-field='borderColor']")?.value;
       const borderWidth = this.element.querySelector("[data-theme-field='borderWidth']")?.value;
       const borderOpacity = this.element.querySelector("[data-theme-field='borderOpacity']")?.value;
@@ -1259,6 +1264,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
           textColor,
           backgroundColor,
           backgroundOpacity,
+          nameFieldBackground,
           borderColor,
           borderWidth,
           borderOpacity,

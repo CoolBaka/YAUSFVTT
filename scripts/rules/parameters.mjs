@@ -10,6 +10,7 @@ export const DEFAULT_THEME = Object.freeze({
   textColor: "#f5efe0",
   backgroundColor: "#191813",
   backgroundOpacity: 68,
+  nameFieldBackground: "#2a231b",
   borderColor: "#8b3434",
   borderWidth: 1,
   borderOpacity: 100,
@@ -41,6 +42,22 @@ export const DEFAULT_DIALOG_THEME = Object.freeze({
   fieldBackground: "#201c17",
   fieldOpacity: 88,
   rollButtonText: "#f5efe0"
+});
+
+/** Global colors and font for YAUS chat cards. */
+export const DEFAULT_CHAT_THEME = Object.freeze({
+  font: "default",
+  background: "#191813",
+  backgroundOpacity: 72,
+  wrapperBackground: "#0c0b09",
+  wrapperBackgroundOpacity: 72,
+  borderColor: "#8b3434",
+  textColor: "#f5efe0",
+  mutedTextColor: "#c7b8a8",
+  headerTextColor: "#f5efe0",
+  accentTextColor: "#e7c873",
+  positiveTextColor: "#79c08b",
+  negativeTextColor: "#e07a7a"
 });
 
 /** Default NPC point offsets added to the number of base parameters. */

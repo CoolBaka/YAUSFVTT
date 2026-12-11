@@ -213,7 +213,8 @@ export async function openItemViewer(actor, itemId) {
             useResource: Boolean(data.resourceId && data.resourceCost > 0),
             range: data.range,
             melee: data.melee,
-            attack: true
+            attack: true,
+            attackName: current.name
           }).render({ force: true });
         } catch (error) {
           notifyError(error);

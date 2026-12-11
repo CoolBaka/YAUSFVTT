@@ -687,6 +687,10 @@
             <input type="number" data-theme-field="backgroundOpacity" value="{{theme.backgroundOpacity}}" min="0" max="100" step="1" {{#unless isEditable}}disabled{{/unless}} />
           </label>
           <label class="theme-field">
+            <span>{{localize "YAUS.Theme.NameFieldBackground"}}</span>
+            <input type="color" data-theme-field="nameFieldBackground" value="{{theme.nameFieldBackground}}" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="theme-field">
             <span>{{localize "YAUS.Theme.BorderColor"}}</span>
             <input type="color" data-theme-field="borderColor" value="{{theme.borderColor}}" {{#unless isEditable}}disabled{{/unless}} />
           </label>

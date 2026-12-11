@@ -124,6 +124,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       })),
       maxBorderWidth: MAX_BORDER_WIDTH,
       fonts: fontOptionsContext(snapshot.font),
+      chatFonts: fontOptionsContext(snapshot.chatTheme.font),
       colorThemePresetOptions: colorThemePresetOptions(snapshot.colorThemePreset),
       injuryThresholdModeOptions: [
         { id: "half", label: game.i18n.localize("YAUS.Settings.InjuryThreshold.Half") },
@@ -234,6 +235,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         textColor: game.i18n.localize("YAUS.Theme.TextColor"),
         backgroundColor: game.i18n.localize("YAUS.Theme.BackgroundColor"),
         backgroundColorOpacity: game.i18n.localize("YAUS.Theme.BackgroundOpacity"),
+        nameFieldBackground: game.i18n.localize("YAUS.Theme.NameFieldBackground"),
         borderColor: game.i18n.localize("YAUS.Theme.BorderColor"),
         borderWidth: game.i18n.localize("YAUS.Theme.BorderWidth"),
         borderOpacity: game.i18n.localize("YAUS.Theme.BorderOpacity"),
@@ -255,6 +257,20 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         overlayIconColor: game.i18n.localize("YAUS.Theme.OverlayIconColor"),
         overlayIconTextColor: game.i18n.localize("YAUS.Theme.OverlayIconTextColor"),
         overlayButtonColor: game.i18n.localize("YAUS.Theme.OverlayButtonColor"),
+        chatTheme: game.i18n.localize("YAUS.Settings.ChatTheme.Name"),
+        chatThemeHint: game.i18n.localize("YAUS.Settings.ChatTheme.Hint"),
+        chatFont: game.i18n.localize("YAUS.Theme.ChatFont"),
+        chatBackground: game.i18n.localize("YAUS.Theme.ChatBackground"),
+        chatBackgroundOpacity: game.i18n.localize("YAUS.Theme.ChatBackgroundOpacity"),
+        chatWrapperBackground: game.i18n.localize("YAUS.Theme.ChatWrapperBackground"),
+        chatWrapperBackgroundOpacity: game.i18n.localize("YAUS.Theme.ChatWrapperBackgroundOpacity"),
+        chatBorderColor: game.i18n.localize("YAUS.Theme.ChatBorderColor"),
+        chatTextColor: game.i18n.localize("YAUS.Theme.ChatTextColor"),
+        chatMutedTextColor: game.i18n.localize("YAUS.Theme.ChatMutedTextColor"),
+        chatHeaderTextColor: game.i18n.localize("YAUS.Theme.ChatHeaderTextColor"),
+        chatAccentTextColor: game.i18n.localize("YAUS.Theme.ChatAccentTextColor"),
+        chatPositiveTextColor: game.i18n.localize("YAUS.Theme.ChatPositiveTextColor"),
+        chatNegativeTextColor: game.i18n.localize("YAUS.Theme.ChatNegativeTextColor"),
         dialogTheme: game.i18n.localize("YAUS.Settings.DialogTheme.Name"),
         dialogThemeHint: game.i18n.localize("YAUS.Settings.DialogTheme.Hint"),
         dialogBackground: game.i18n.localize("YAUS.Theme.DialogBackground"),
@@ -307,6 +323,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
     set("textColor", charsheet.textColor);
     set("backgroundColor", charsheet.backgroundColor);
     set("backgroundColorOpacity", charsheet.backgroundOpacity);
+    set("nameFieldBackground", charsheet.nameFieldBackground);
     set("borderColor", charsheet.borderColor);
     set("borderWidth", charsheet.borderWidth);
     set("borderOpacity", charsheet.borderOpacity);
@@ -328,6 +345,20 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
     set("overlayIconColor", overlay.iconColor);
     set("overlayIconTextColor", overlay.iconTextColor);
     set("overlayButtonColor", overlay.buttonColor);
+
+    const chat = preset.chat;
+    set("chatFont", chat.font);
+    set("chatBackground", chat.background);
+    set("chatBackgroundOpacity", chat.backgroundOpacity);
+    set("chatWrapperBackground", chat.wrapperBackground);
+    set("chatWrapperBackgroundOpacity", chat.wrapperBackgroundOpacity);
+    set("chatBorderColor", chat.borderColor);
+    set("chatTextColor", chat.textColor);
+    set("chatMutedTextColor", chat.mutedTextColor);
+    set("chatHeaderTextColor", chat.headerTextColor);
+    set("chatAccentTextColor", chat.accentTextColor);
+    set("chatPositiveTextColor", chat.positiveTextColor);
+    set("chatNegativeTextColor", chat.negativeTextColor);
 
     const dialog = preset.dialog;
     set("dialogBackground", dialog.background);
@@ -370,6 +401,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         textColor: raw.textColor,
         backgroundColor: raw.backgroundColor,
         backgroundColorOpacity: raw.backgroundColorOpacity,
+        nameFieldBackground: raw.nameFieldBackground,
         borderColor: raw.borderColor,
         borderWidth: raw.borderWidth,
         borderOpacity: raw.borderOpacity,
@@ -391,6 +423,20 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
           buttonColor: raw.overlayButtonColor
         },
         battlefieldMode: raw.battlefieldMode,
+        chatTheme: {
+          font: raw.chatFont,
+          background: raw.chatBackground,
+          backgroundOpacity: raw.chatBackgroundOpacity,
+          wrapperBackground: raw.chatWrapperBackground,
+          wrapperBackgroundOpacity: raw.chatWrapperBackgroundOpacity,
+          borderColor: raw.chatBorderColor,
+          textColor: raw.chatTextColor,
+          mutedTextColor: raw.chatMutedTextColor,
+          headerTextColor: raw.chatHeaderTextColor,
+          accentTextColor: raw.chatAccentTextColor,
+          positiveTextColor: raw.chatPositiveTextColor,
+          negativeTextColor: raw.chatNegativeTextColor
+        },
         dialogTheme: {
           background: raw.dialogBackground,
           backgroundOpacity: raw.dialogBackgroundOpacity,

@@ -48,7 +48,8 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     range = null,
     distance = "",
     melee = false,
-    attack = false
+    attack = false,
+    attackName = ""
   } = {}) {
     super();
     this.actor = actor;
@@ -65,6 +66,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.initialDistance = String(distance ?? "");
     this.isMelee = Boolean(melee);
     this.isAttack = Boolean(attack);
+    this.attackName = String(attackName ?? "").trim();
   }
 
   static DEFAULT_OPTIONS = {
@@ -378,6 +380,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         range: this.range,
         meleeWarning,
         isAttack: this.isAttack,
+        attackName: this.attackName,
         targets
       });
       await this.close();
