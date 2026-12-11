@@ -150,10 +150,12 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
       resources: new fields.SchemaField({
         health: new fields.SchemaField({
           value: new fields.NumberField({ required: true, integer: true, initial: 12 }),
+          max: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
           modifier: new fields.NumberField({ required: true, integer: true, initial: 0 })
         }),
         stress: new fields.SchemaField({
           value: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
+          max: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
           modifier: new fields.NumberField({ required: true, integer: true, initial: 0 })
         }),
         defense: new fields.SchemaField({

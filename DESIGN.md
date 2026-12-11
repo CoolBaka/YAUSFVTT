@@ -65,6 +65,29 @@ Deferred:
 - Light-theme readability and remaining button customization fixes are deferred
   for a later revision.
 
+## 0.9.10 Target
+
+Implemented in 0.9.10:
+
+- **Bar Brawl integration.** When the Bar Brawl module is active, the system
+  settings include a **Bar Brawl Integration** menu with separate **Player
+  default token** and **NPC default token** sections. Each section exposes both
+  the native token resource settings (display bars, bar 1 attribute, bar 2
+  attribute) and the full Bar Brawl resource-bar configuration.
+- **Token presets.** **Save** stores the section as the preset for newly created
+  actors of that type. **Apply to existing** applies the current section to every
+  existing actor of that type and to placed tokens on the active scene.
+- **Discoverable resource bars.** HP, Stress, Fate, and custom resources are
+  available as token bar attributes. HP and Stress expose derived maxima, Fate
+  exposes its current/max pair, and custom resources expose both bar and value
+  paths.
+- **Linked actor data.** New prototype tokens default to **Link Actor Data**,
+  and existing YAUS prototype tokens are migrated to linked actor data.
+
+Deferred:
+- Light-theme readability and remaining button customization fixes are deferred
+  for a later revision.
+
 ## 1. Purpose of this document
 
 This is the normative contract for AI agents and developers implementing the
@@ -115,7 +138,7 @@ target.
 - **TARGET-002:** Use native Foundry v14 APIs only. Use `ActorSheetV2` (or a subclass through the ApplicationV2 mixin pattern), `foundry.abstract.TypeDataModel`, native file pickers, native localization, native settings, and native chat messages. Do not use legacy ApplicationV1 sheets.
 - **TARGET-003:** The runtime MUST be browser-native ES modules with Handlebars templates and CSS. Do not introduce a build step or runtime third-party dependencies.
 - **TARGET-004:** All rule calculations MUST live in pure JavaScript modules that do not import Foundry globals, so they can be unit-tested with Node's built-in test runner.
-- **TARGET-005:** The initial implementation MUST NOT require any Foundry module or external service.
+- **TARGET-005:** The initial implementation MUST NOT require any Foundry module or external service. Optional integrations are permitted behind availability checks.
 - **TARGET-006:** All persisted actor data changes MUST go through one actor update per user action unless an explicitly documented multi-actor operation requires otherwise. Recalculate and validate immediately before applying an update.
 
 ## 4. Canonical rules
@@ -452,7 +475,7 @@ from UI and call a single `actor.update()`.
 - **IMG-002:** The token slot writes native `actor.prototypeToken.texture.src`.
 - **IMG-003:** Both slots use Foundry's native FilePicker and image previews; clicking either opens a larger preview where practical.
 - **IMG-004:** Do not copy, re-encode, or store a second image URL under system data.
-- **IMG-005:** Existing placed tokens are governed by native Foundry prototype-token behavior; do not mass-update tokens.
+- **IMG-005:** Existing placed tokens are governed by native Foundry prototype-token behavior; do not mass-update tokens for artwork. The Bar Brawl Integration menu is the explicit exception for token resource presets.
 
 ### 9.3 Appearance
 
@@ -1009,3 +1032,34 @@ contracts except where stated.
 - **THEME-007:** The actor Appearance panel has a preset selector. Choosing a
   preset fills the fields; Apply saves it. Editing a field switches the preset
   to Custom.
+
+## 25. Bar Brawl integration
+
+- **BRAWL-001:** Bar Brawl integration is optional. The system MUST continue to
+  work without the module installed.
+- **BRAWL-002:** The **Bar Brawl Integration** settings menu is registered only
+  when the Bar Brawl module is active and is restricted to GMs.
+- **BRAWL-003:** The menu has two sections: **Player default token** for
+  characters and **NPC default token** for NPCs.
+- **BRAWL-004:** Each section exposes the native token resource settings
+  (`displayBars`, `bar1.attribute`, and `bar2.attribute`) and the complete Bar
+  Brawl `resourceBars` configuration, including attribute, value/max, colors,
+  visibility, hide rules, position, indentation, style, label, inversion,
+  approximation, images, and opacity.
+- **BRAWL-005:** **Save** stores the section as the default preset for new
+  actors of that type and mirrors the bar configuration into Bar Brawl's
+  per-type defaults. **Apply to existing** updates every actor of that type and
+  placed tokens on the active scene.
+- **BRAWL-006:** HP, Stress, Fate, and custom resources are valid token bar
+  attributes. HP and Stress expose derived maximum fields so Foundry treats
+  them as bar resources. Custom resources expose `customResources.N` and
+  `customResources.N.value` paths.
+- **BRAWL-007:** Custom-resource token bar updates are converted into one
+  `system.customResources` array update so the data model remains valid.
+- **BRAWL-008:** New YAUS prototype tokens default to **Link Actor Data**.
+  Existing YAUS prototype tokens are migrated to linked actor data on world
+  load. Placed tokens are not retroactively relinked by this migration.
+- **BRAWL-009:** The native token resource fields in the integration menu are
+  synchronized with the Bar Brawl `bar1` and `bar2` entries. When a native bar
+  attribute is set without a matching Bar Brawl entry, a default entry is
+  created.

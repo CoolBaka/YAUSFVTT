@@ -5,6 +5,7 @@ import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
 const en = JSON.parse(fs.readFileSync(path.join(root, "lang/en.json"), "utf8"));
+const ru = JSON.parse(fs.readFileSync(path.join(root, "lang/ru.json"), "utf8"));
 
 function walk(directory, files = []) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -31,6 +32,22 @@ test("every statically referenced YAUS localization key exists", () => {
     if (key === "YAUS.Tabs") return false; // TABS labelPrefix, expanded by ApplicationV2.
     return !(key in en);
   }).sort();
+  assert.deepEqual(missing, []);
+});
+
+test("every statically referenced Bar Brawl localization key exists", () => {
+  const files = [
+    ...walk(path.join(root, "scripts")),
+    ...walk(path.join(root, "templates"))
+  ];
+  const refs = new Set();
+  for (const file of files) {
+    const text = fs.readFileSync(file, "utf8");
+    for (const match of text.matchAll(/["'](barbrawl\.[A-Za-z0-9_.-]+)["']/g)) {
+      refs.add(match[1]);
+    }
+  }
+  const missing = [...refs].filter(key => !(key in en) || !(key in ru)).sort();
   assert.deepEqual(missing, []);
 });
 

@@ -1,0 +1,376 @@
+<div class="yaus-bar-brawl-body">
+  {{#each sections as |section|}}
+    <section class="settings-section bar-brawl-section" data-section="{{section.id}}">
+      <h2>{{section.label}}</h2>
+      <p class="hint-line">{{section.hint}}</p>
+
+      <fieldset class="settings-fieldset native-token-resources">
+        <legend>{{../labels.nativeSection}}</legend>
+        <p class="hint-line">{{../labels.nativeHint}}</p>
+        <div class="settings-grid">
+          <label class="settings-field">
+            <span>{{../labels.displayBars}}</span>
+            <select name="{{section.prefix}}.native.displayBars">
+              {{#each section.displayModes as |option|}}
+                <option value="{{option.value}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+
+          <label class="settings-field">
+            <span>{{../labels.bar1}}</span>
+            <select name="{{section.prefix}}.native.bar1" data-native-bar="bar1">
+              {{selectOptions section.nativeAttributes selected=section.nativeBar1 localize=false}}
+            </select>
+          </label>
+
+          <label class="settings-field">
+            <span>{{../labels.bar2}}</span>
+            <select name="{{section.prefix}}.native.bar2" data-native-bar="bar2">
+              {{selectOptions section.nativeAttributes selected=section.nativeBar2 localize=false}}
+            </select>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="settings-fieldset bar-brawl-resources">
+        <legend>{{../labels.barBrawlSection}}</legend>
+        <p class="hint-line">{{../labels.barBrawlHint}}</p>
+        <input type="hidden" name="{{section.prefix}}.barCount" value="{{section.bars.length}}">
+
+        {{#if section.bars.length}}
+          <nav class="sheet-tabs tabs bar-brawl-bar-tabs" data-group="{{section.barsGroup}}">
+            {{#each section.bars as |bar|}}
+              <span class="bar-tab-wrap">
+                <a data-action="tab" data-group="{{../barsGroup}}" data-tab="{{bar.id}}"
+                   {{#if (eq ../activeBar bar.id)}}class="active"{{/if}}>
+                  <span>{{bar.tabLabel}}</span>
+                </a>
+                <a class="bar-tab-delete" data-action="deleteBar" data-section="{{../id}}"
+                   data-bar-id="{{bar.id}}" title="{{../../labels.removeBar}}">
+                  <i class="fa-solid fa-xmark"></i>
+                </a>
+              </span>
+            {{/each}}
+            <a data-action="addBar" data-section="{{section.id}}">
+              <i class="fa-solid fa-plus"></i> {{../labels.addBar}}
+            </a>
+          </nav>
+
+          {{#each section.bars as |bar|}}
+            <section class="tab bar-brawl-bar-card{{#if (eq ../activeBar bar.id)}} active{{/if}}"
+                     data-group="{{../barsGroup}}" data-tab="{{bar.id}}" data-bar-card="{{bar.id}}">
+              <input type="hidden" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.id" value="{{bar.id}}">
+              <input type="hidden" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.order" value="{{@index}}">
+
+              <div class="form-group">
+                <label>{{localize "barbrawl.config.attribute"}}:</label>
+                <div class="form-fields">
+                  <select class="brawlbar-attribute bar-attribute"
+                          data-bar-attribute data-bar-id="{{bar.id}}"
+                          name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.attribute">
+                    {{selectOptions ../barAttributes selected=bar.attribute localize=false}}
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>{{localize "barbrawl.config.value"}}:</label>
+                <div class="form-fields">
+                  <input type="number" class="bar-value"
+                         name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.value"
+                         value="{{bar.value}}" {{#if (ne bar.attribute "custom")}}disabled{{/if}}>
+                  <span class="sep">/</span>
+                  <input type="number" class="bar-max"
+                         name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.max"
+                         value="{{bar.max}}">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>{{localize "barbrawl.config.color"}}:</label>
+                <div class="form-fields">
+                  <color-picker name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.mincolor" value="{{bar.mincolor}}"></color-picker>
+                  <color-picker name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.maxcolor" value="{{bar.maxcolor}}"></color-picker>
+                </div>
+              </div>
+
+              <nav class="sheet-tabs tabs" data-group="{{../barGroup}}">
+                <a data-action="tab" data-group="{{../barGroup}}" data-tab="visibility"
+                   {{#if (eq ../activeTab "visibility")}}class="active"{{/if}}>
+                  <span>{{localize "barbrawl.config.tabs.visibility"}}</span>
+                </a>
+                <a data-action="tab" data-group="{{../barGroup}}" data-tab="position"
+                   {{#if (eq ../activeTab "position")}}class="active"{{/if}}>
+                  <span>{{localize "barbrawl.config.tabs.position"}}</span>
+                </a>
+                <a data-action="tab" data-group="{{../barGroup}}" data-tab="value"
+                   {{#if (eq ../activeTab "value")}}class="active"{{/if}}>
+                  <span>{{localize "barbrawl.config.tabs.value"}}</span>
+                </a>
+                <a data-action="tab" data-group="{{../barGroup}}" data-tab="display"
+                   {{#if (eq ../activeTab "display")}}class="active"{{/if}}>
+                  <span>{{localize "barbrawl.config.tabs.display"}}</span>
+                </a>
+              </nav>
+
+              <section class="tab{{#if (eq ../activeTab "visibility")}} active{{/if}}"
+                       data-group="{{../barGroup}}" data-tab="visibility">
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.otherVisibility"}}:</label>
+                  <div class="form-fields">
+                    <select name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.otherVisibility" data-dtype="Number">
+                      <option value="50" {{#if (eq bar.otherVisibility 50)}}selected{{/if}}>{{localize "barbrawl.visibility.always"}}</option>
+                      <option value="30" {{#if (eq bar.otherVisibility 30)}}selected{{/if}}>{{localize "barbrawl.visibility.hover"}}</option>
+                      <option value="0" {{#if (eq bar.otherVisibility 0)}}selected{{/if}}>{{localize "barbrawl.visibility.none"}}</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.ownerVisibility"}}:</label>
+                  <div class="form-fields">
+                    <select name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.ownerVisibility" data-dtype="Number">
+                      <option value="-1" {{#if (eq bar.ownerVisibility -1)}}selected{{/if}}>{{localize "barbrawl.visibility.inheritFromOther"}}</option>
+                      <option value="50" {{#if (eq bar.ownerVisibility 50)}}selected{{/if}}>{{localize "barbrawl.visibility.always"}}</option>
+                      <option value="35" {{#if (eq bar.ownerVisibility 35)}}selected{{/if}}>{{localize "barbrawl.visibility.hoverOrControl"}}</option>
+                      <option value="30" {{#if (eq bar.ownerVisibility 30)}}selected{{/if}}>{{localize "barbrawl.visibility.hover"}}</option>
+                      <option value="10" {{#if (eq bar.ownerVisibility 10)}}selected{{/if}}>{{localize "barbrawl.visibility.control"}}</option>
+                      <option value="0" {{#if (eq bar.ownerVisibility 0)}}selected{{/if}}>{{localize "barbrawl.visibility.none"}}</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.gmVisibility"}}:</label>
+                  <div class="form-fields">
+                    <select name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.gmVisibility" data-dtype="Number">
+                      <option value="-1" {{#if (eq bar.gmVisibility -1)}}selected{{/if}}>{{localize "barbrawl.visibility.inheritFromOwner"}}</option>
+                      <option value="50" {{#if (eq bar.gmVisibility 50)}}selected{{/if}}>{{localize "barbrawl.visibility.always"}}</option>
+                      <option value="35" {{#if (eq bar.gmVisibility 35)}}selected{{/if}}>{{localize "barbrawl.visibility.hoverOrControl"}}</option>
+                      <option value="30" {{#if (eq bar.gmVisibility 30)}}selected{{/if}}>{{localize "barbrawl.visibility.hover"}}</option>
+                      <option value="10" {{#if (eq bar.gmVisibility 10)}}selected{{/if}}>{{localize "barbrawl.visibility.control"}}</option>
+                      <option value="0" {{#if (eq bar.gmVisibility 0)}}selected{{/if}}>{{localize "barbrawl.visibility.none"}}</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.hide"}}:</label>
+                  <div class="form-fields">
+                    <div class="bb-form-field-col">
+                      <label>
+                        <input type="checkbox" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.hideFull" {{checked bar.hideFull}}>
+                        <span>{{localize "barbrawl.config.hideFull"}}</span>
+                      </label>
+                      <label>
+                        <input type="checkbox" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.hideEmpty" {{checked bar.hideEmpty}}>
+                        <span>{{localize "barbrawl.config.hideEmpty"}}</span>
+                      </label>
+                    </div>
+                    <div class="bb-form-field-col">
+                      <label>
+                        <input type="checkbox" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.hideCombat" {{checked bar.hideCombat}}>
+                        <span>{{localize "barbrawl.config.hideCombat"}}</span>
+                      </label>
+                      <label>
+                        <input type="checkbox" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.hideNoCombat" {{checked bar.hideNoCombat}}>
+                        <span>{{localize "barbrawl.config.hideNoCombat"}}</span>
+                      </label>
+                    </div>
+                  </div>
+                  <p class="hint">{{localize "barbrawl.config.hideHint"}}</p>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.hideHud"}}:</label>
+                  <div class="form-fields">
+                    <input type="checkbox" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.hideHud" {{checked bar.hideHud}}>
+                  </div>
+                </div>
+              </section>
+
+              <section class="tab{{#if (eq ../activeTab "position")}} active{{/if}}"
+                       data-group="{{../barGroup}}" data-tab="position">
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.position"}}:</label>
+                  <div class="form-fields">
+                    <select name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.position">
+                      {{selectOptions ../../constants.positions selected=bar.position localize=true}}
+                    </select>
+                    <button type="button" data-action="moveBarOut" data-section="{{../id}}" data-bar-id="{{bar.id}}"
+                            title="{{localize "barbrawl.config.moveOutHint"}}" {{#if @first}}disabled{{/if}}>
+                      <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <button type="button" data-action="moveBarIn" data-section="{{../id}}" data-bar-id="{{bar.id}}"
+                            title="{{localize "barbrawl.config.moveInHint"}}" {{#if @last}}disabled{{/if}}>
+                      <i class="fas fa-chevron-right"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.shareHeight"}}:</label>
+                  <div class="form-fields">
+                    <input type="checkbox" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.shareHeight" {{checked bar.shareHeight}}>
+                  </div>
+                  <p class="hint">{{localize "barbrawl.config.shareHeightHint"}}</p>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.indent"}}:</label>
+                  <div class="form-fields">
+                    <label>
+                      <input type="number" class="indent-input" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.indentLeft"
+                             min="-100" max="100" value="{{bar.indentLeft}}">
+                      <span>% {{localize "barbrawl.config.indentLeft"}}</span>
+                    </label>
+                    <span class="sep">-</span>
+                    <label>
+                      <input type="number" class="indent-input" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.indentRight"
+                             min="-100" max="100" value="{{bar.indentRight}}">
+                      <span>% {{localize "barbrawl.config.indentRight"}}</span>
+                    </label>
+                  </div>
+                  <p class="hint">{{localize "barbrawl.config.indentHint"}}</p>
+                </div>
+              </section>
+
+              <section class="tab{{#if (eq ../activeTab "value")}} active{{/if}}"
+                       data-group="{{../barGroup}}" data-tab="value">
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.style"}}:</label>
+                  <div class="form-fields">
+                    <select name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.style">
+                      {{selectOptions ../../constants.styles selected=bar.style localize=true}}
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.label"}}:</label>
+                  <div class="form-fields">
+                    <input type="text" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.label" value="{{bar.label}}">
+                  </div>
+                  <p class="hint">{{localize "barbrawl.config.labelHint"}}</p>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.invert"}}:</label>
+                  <div class="form-fields">
+                    <input type="checkbox" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.invert" {{checked bar.invert}}>
+                  </div>
+                  <p class="hint">{{localize "barbrawl.config.invertHint"}}</p>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.ignoreLimits"}}:</label>
+                  <div class="form-fields">
+                    <label>
+                      <input class="ignore-limit" type="checkbox"
+                             name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.ignoreMin"
+                             {{checked bar.ignoreMin}} {{#if (ne bar.attribute "custom")}}disabled{{/if}}>
+                      <span>{{localize "barbrawl.config.ignoreMin"}}</span>
+                    </label>
+                    <span class="sep">-</span>
+                    <label>
+                      <input class="ignore-limit" type="checkbox"
+                             name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.ignoreMax"
+                             {{checked bar.ignoreMax}} {{#if (ne bar.attribute "custom")}}disabled{{/if}}>
+                      <span>{{localize "barbrawl.config.ignoreMax"}}</span>
+                    </label>
+                  </div>
+                  <p class="hint">{{localize "barbrawl.config.ignoreLimitsHint"}}</p>
+                </div>
+
+                <div class="form-group slim">
+                  <label>{{localize "barbrawl.config.approximate"}}:</label>
+                  <div class="form-fields">
+                    <input type="number" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.subdivisions"
+                           min="0" max="20" value="{{bar.subdivisions}}">
+                  </div>
+                  <p class="hint">{{localize "barbrawl.config.approximateHint"}}</p>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.approximateOwner"}}:</label>
+                  <div class="form-fields">
+                    <input type="checkbox" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.subdivisionsOwner" {{checked bar.subdivisionsOwner}}>
+                  </div>
+                  <p class="hint">{{localize "barbrawl.config.approximateOwnerHint"}}</p>
+                </div>
+              </section>
+
+              <section class="tab{{#if (eq ../activeTab "display")}} active{{/if}}"
+                       data-group="{{../barGroup}}" data-tab="display">
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.invertDirection"}}:</label>
+                  <div class="form-fields">
+                    <input type="checkbox" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.invertDirection" {{checked bar.invertDirection}}>
+                  </div>
+                  <p class="hint">{{localize "barbrawl.config.invertDirectionHint"}}</p>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.fgImage"}}:</label>
+                  <div class="form-fields">
+                    <file-picker name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.fgImage"
+                                 type="imagevideo" value="{{bar.fgImage}}"></file-picker>
+                  </div>
+                  <p class="hint">{{localize "barbrawl.config.fgImageHint"}}</p>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.bgImage"}}:</label>
+                  <div class="form-fields">
+                    <file-picker name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.bgImage"
+                                 type="imagevideo" value="{{bar.bgImage}}"></file-picker>
+                  </div>
+                  <p class="hint">{{localize "barbrawl.config.bgImageHint"}}</p>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.hideBg"}}:</label>
+                  <div class="form-fields">
+                    <input type="checkbox" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.hideBg" {{checked bar.hideBg}}>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label>{{localize "barbrawl.config.opacity"}}:</label>
+                  <div class="form-fields">
+                    <label>
+                      <input type="number" class="indent-input" name="{{../prefix}}.flags.barbrawl.resourceBars.{{bar.id}}.opacity"
+                             min="0" max="100" value="{{bar.opacity}}">
+                      <span>%</span>
+                    </label>
+                  </div>
+                </div>
+              </section>
+            </section>
+          {{/each}}
+        {{else}}
+          <p class="empty-state">{{../labels.noBars}}</p>
+          <button type="button" class="secondary-button" data-action="addBar" data-section="{{section.id}}">
+            <i class="fa-solid fa-plus"></i> {{../labels.addBar}}
+          </button>
+        {{/if}}
+      </fieldset>
+
+      <footer class="bar-brawl-actions">
+        <div class="bar-brawl-action">
+          <button type="button" class="secondary-button" data-action="saveDefaults" data-section="{{section.id}}">
+            <i class="fa-solid fa-floppy-disk"></i> {{../labels.save}}
+          </button>
+          <small>{{../labels.saveHint}}</small>
+        </div>
+        <div class="bar-brawl-action">
+          <button type="button" class="secondary-button" data-action="applyDefaults" data-section="{{section.id}}">
+            <i class="fa-solid fa-users"></i> {{../labels.apply}}
+          </button>
+          <small>{{../labels.applyHint}}</small>
+        </div>
+      </footer>
+    </section>
+  {{/each}}
+</div>

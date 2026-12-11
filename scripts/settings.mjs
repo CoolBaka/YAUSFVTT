@@ -47,7 +47,8 @@ export const SETTING_KEYS = Object.freeze({
   CRIT_EXP_COOLDOWN: "critExpCooldownMinutes",
   ACTION_OVERLAY_THEME: "actionOverlayTheme",
   DIALOG_THEME: "dialogTheme",
-  COLOR_THEME_PRESET: "colorThemePreset"
+  COLOR_THEME_PRESET: "colorThemePreset",
+  BAR_BRAWL_DEFAULTS: "barBrawlDefaults"
 });
 
 export const DEFAULT_FISTS_DAMAGE_FORMULA = "{parameter} + {skill}";
@@ -271,6 +272,15 @@ export function registerSettings() {
     type: String,
     default: "transparentDark"
   });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.BAR_BRAWL_DEFAULTS, {
+    name: "YAUS.BarBrawl.Menu.Name",
+    hint: "YAUS.BarBrawl.Menu.Hint",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: {}
+  });
 }
 
 function numberSetting(key, fallback, { min = 0, max = Number.MAX_SAFE_INTEGER } = {}) {
@@ -485,6 +495,16 @@ export function getDialogTheme() {
       ? raw.rollButtonText
       : DEFAULT_DIALOG_THEME.rollButtonText
   };
+}
+
+/** @returns {object} Raw Bar Brawl Integration presets keyed by actor type. */
+export function getBarBrawlDefaults() {
+  const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.BAR_BRAWL_DEFAULTS);
+  return raw && typeof raw === "object" ? raw : {};
+}
+
+export async function setBarBrawlDefaults(defaults) {
+  await game.settings.set(SYSTEM_ID, SETTING_KEYS.BAR_BRAWL_DEFAULTS, defaults ?? {});
 }
 
 /** @returns {string} One of the COLOR_THEME_PRESET_IDS values. */

@@ -7,6 +7,7 @@ import { ItemDataModel } from "./data/items.mjs";
 import {
   SETTINGS_MENU_ID,
   SETTING_KEYS,
+  getBarBrawlDefaults,
   registerSettings,
   getDefaultSkills,
   getDefaultTheme,
@@ -27,6 +28,9 @@ import { COLOR_THEME_PRESETS } from "./helpers/color-presets.mjs";
 import { YausActorSheet } from "./sheets/actor-sheet.mjs";
 import { YausItemSheet } from "./sheets/item-sheet.mjs";
 import { YausSettingsApp } from "./apps/settings-app.mjs";
+import { YausBarBrawlSettingsApp } from "./apps/bar-brawl-settings.mjs";
+import { normalizePreset } from "./helpers/bar-brawl.mjs";
+import { appendCustomResourceAttributes } from "./helpers/bar-brawl-attributes.mjs";
 import { YausCombat } from "./documents/combat.mjs";
 import { battlefieldOverlay } from "./apps/battlefield-overlay.mjs";
 import { actionOverlay } from "./apps/action-overlay.mjs";
@@ -38,6 +42,7 @@ import {
 import { registerChatActions } from "./services/chat-actions.mjs";
 
 const actorDirectoryDropTargets = new WeakSet();
+const BAR_BRAWL_MENU_ID = "barBrawlIntegration";
 
 function tokenAtCanvasPosition(tokens, x, y) {
   if (!tokens?.quadtree || !Number.isFinite(x) || !Number.isFinite(y)) return null;
@@ -67,6 +72,44 @@ function installActorDirectoryDropTarget(app, element) {
     event.stopPropagation();
     void handleInventoryTransferData(data, actor);
   }, true);
+}
+
+/**
+ * Add actor-specific custom resources to the native token resource tab before
+ * Bar Brawl renders its replacement UI.
+ */
+function patchTokenResourceAttributes() {
+  let proto = CONFIG.Token.prototypeSheetClass?.prototype;
+  while (proto && !Object.prototype.hasOwnProperty.call(proto, "_prepareResourcesTab")) {
+    proto = Object.getPrototypeOf(proto);
+  }
+  if (!proto || proto.__yausResourceAttributesPatched) return;
+  const original = proto._prepareResourcesTab;
+  if (typeof original !== "function") return;
+  proto._prepareResourcesTab = async function (...args) {
+    const context = await original.apply(this, args);
+    const actor = this.actor ?? this.token?.actor;
+    if (actor && ["character", "npc"].includes(actor.type)) {
+      appendCustomResourceAttributes(context, actor);
+    }
+    return context;
+  };
+  proto.__yausResourceAttributesPatched = true;
+}
+
+/** Link actor data for every YAUS prototype token in the world. */
+async function ensureLinkedPrototypeTokens() {
+  if (!game.user.isGM) return;
+  const updates = game.actors
+    .filter(actor => ["character", "npc"].includes(actor.type))
+    .filter(actor => actor.prototypeToken?.actorLink !== true)
+    .map(actor => ({ _id: actor.id, "prototypeToken.actorLink": true }));
+  if (!updates.length) return;
+  try {
+    await Actor.updateDocuments(updates);
+  } catch (error) {
+    console.error("YAUS | Failed to link prototype token actor data", error);
+  }
 }
 
 Hooks.on("renderActorDirectory", (app, element) => {
@@ -99,6 +142,35 @@ Hooks.once("init", () => {
   CONFIG.Combat.initiative.decimals = 0;
   battlefieldOverlay.installCanvasDropHandler();
   registerChatActions();
+
+  Hooks.on("preCreateToken", (token, data) => {
+    if (!["character", "npc"].includes(token.actor?.type)) return;
+    if (foundry.utils.getProperty(data, "actorLink") === undefined) {
+      token.updateSource({ actorLink: true });
+    }
+  });
+
+  Hooks.on("modifyTokenAttribute", ({ attribute, value, isDelta, isBar }, updates, actor) => {
+    if (!["character", "npc"].includes(actor?.type)) return;
+    const match = /^customResources\.(\d+)(?:\.value)?$/.exec(String(attribute ?? ""));
+    if (!match) return;
+    const index = Number(match[1]);
+    const resources = actor.system.toObject().customResources ?? [];
+    const resource = resources[index];
+    if (!resource) return false;
+    const current = Math.max(0, Number(resource.value) || 0);
+    let next = isDelta ? current + Number(value) : Number(value);
+    if (!Number.isFinite(next)) return false;
+    if (isBar && resource.max !== null && resource.max !== undefined) {
+      next = Math.min(Math.max(0, next), Math.max(0, Number(resource.max) || 0));
+    } else {
+      next = Math.max(0, next);
+    }
+    resources[index] = { ...resource, value: Math.trunc(next) };
+    delete updates[`system.${attribute}`];
+    updates["system.customResources"] = resources;
+    return true;
+  });
 
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, YausActorSheet, {
     types: ["character", "npc"],
@@ -229,6 +301,9 @@ Hooks.on("preCreateActor", (actor, data) => {
   const parameters = materializeParameterValues(sourceParameters, definitions);
   const isCharacter = actor.type === "character";
   const update = { "system.parameters": parameters };
+  if (foundry.utils.getProperty(data, "prototypeToken.actorLink") === undefined) {
+    update["prototypeToken.actorLink"] = true;
+  }
   const providedSkills = foundry.utils.getProperty(data, "system.skills") !== undefined;
   const defaultSkills = !providedSkills && !(actor.system.skills?.length)
     ? actorSkillsFromDefaults(getDefaultSkills())
@@ -287,6 +362,36 @@ Hooks.on("updateSetting", setting => {
 });
 
 Hooks.once("ready", async () => {
+  patchTokenResourceAttributes();
+  await ensureLinkedPrototypeTokens();
+  if (game.modules.get("barbrawl")?.active) {
+    game.settings.registerMenu(SYSTEM_ID, BAR_BRAWL_MENU_ID, {
+      name: "YAUS.BarBrawl.Menu.Name",
+      label: "YAUS.BarBrawl.Menu.Name",
+      hint: "YAUS.BarBrawl.Menu.Hint",
+      icon: "fa-solid fa-chart-bar",
+      type: YausBarBrawlSettingsApp,
+      restricted: true
+    });
+
+    Hooks.on("preCreateActor", (actor, data) => {
+      if (actor._stats?.createdTime) return;
+      if (!["character", "npc"].includes(actor.type)) return;
+      const preset = getBarBrawlDefaults()[actor.type];
+      if (!preset) return;
+      const normalized = normalizePreset(preset);
+      const update = {
+        "prototypeToken.flags.barbrawl.resourceBars": normalized.bars,
+        "prototypeToken.bar1.attribute": normalized.nativeBar1 || null,
+        "prototypeToken.bar2.attribute": normalized.nativeBar2 || null
+      };
+      if (Number.isFinite(normalized.displayBars)) {
+        update["prototypeToken.displayBars"] = normalized.displayBars;
+      }
+      actor.updateSource(update);
+    });
+  }
+
   try {
     if (game.user.isGM
       && game.settings.get(SYSTEM_ID, SETTING_KEYS.COLOR_THEME_PRESET) === "default") {

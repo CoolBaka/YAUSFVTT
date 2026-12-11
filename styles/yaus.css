@@ -2688,6 +2688,95 @@
   border-top: 1px solid var(--color-border-light-tertiary, #bbb);
 }
 
+/* Bar Brawl integration --------------------------------------------------- */
+
+.yaus-bar-brawl-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px;
+}
+
+.yaus-bar-brawl-body .tab {
+  display: none;
+}
+
+.yaus-bar-brawl-body .tab.active {
+  display: block;
+}
+
+.bar-brawl-section {
+  gap: 12px;
+}
+
+.bar-brawl-bar-tabs {
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.bar-tab-wrap {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--color-border-light-tertiary, #bbb);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.bar-tab-wrap > a[data-action="tab"] {
+  padding: 4px 7px;
+  line-height: 1.2;
+}
+
+.bar-tab-delete {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  border-left: 1px solid var(--color-border-light-tertiary, #bbb);
+  color: var(--color-text-secondary, #666);
+}
+
+.bar-tab-delete:hover {
+  color: #8f2727;
+  background: rgba(143, 39, 39, 0.08);
+}
+
+.bar-brawl-bar-card {
+  padding-top: 8px;
+}
+
+.bar-brawl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-light-tertiary, #bbb);
+}
+
+.bar-brawl-action {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bar-brawl-action small {
+  max-width: 360px;
+  color: var(--color-text-secondary, #666);
+  font-size: 11px;
+}
+
+.bar-brawl-section .bb-form-field-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bar-brawl-section .bb-form-field-col label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
 /* Chat -------------------------------------------------------------------- */
 
 .item-transfer-card {
