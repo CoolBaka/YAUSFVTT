@@ -25,3 +25,9 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 ## Installation during development
 
 The repository can be linked or copied into Foundry's `Data/systems/yaus` directory.
+
+## Installation through the Foundry package API
+
+`system.json` is the canonical Foundry system manifest. `module.json` mirrors it
+for API installers that require a `module.json` path; install it as a system,
+not as a module. Keep both manifests identical when releasing a new version.

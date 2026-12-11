@@ -12,6 +12,33 @@ Implementation design for the initial phase.
 | Design status | Approved for initial-phase implementation |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
+## 0.9.9 Target
+
+The following features are planned for the 0.9.9 release. They are not part of
+the current implementation contract until this section is promoted into the
+normative requirements.
+
+- **Buyable parameters over 6 with EXP.** Allow parameter levels above the
+  normal maximum of 6 to be purchased with EXP.
+- **Fate rerolls and Fate spending.** Add a Fate-spending window opened by a
+  button on top of roll result messages. The player may reroll the first die,
+  the second die, or both dice. Fate spending is reported in chat.
+- **Injury warnings.** Add an injury threshold to the character sheet UI. When
+  damage taken exceeds the threshold, post a chat warning with a button to add
+  a temporary feature; the GM decides whether to apply it.
+- **High Stress warnings.** Add automated warnings for high Stress, surfaced in
+  the character sheet and/or actor action overlay; final placement is to be
+  confirmed.
+- **Critical EXP claims.** Critical failures and successes create a one-time-use
+  claim button on the roll result message. Claiming grants EXP and posts a chat
+  message. If the same claim was already used within the past 6 hours, show a
+  warning instead. GMs can configure the critical/failure EXP values in global
+  settings.
+- **Character export/import.** Add character export and import, and fix the
+  actor list UI as part of this work.
+- **Light-theme and button customization fixes.** Fix light-theme readability
+  and extend button customization to controls that were previously missed.
+
 ## 1. Purpose of this document
 
 This is the normative contract for AI agents and developers implementing the
@@ -46,21 +73,15 @@ commits, tests, and issue tracking.
 - Complete English and Russian localization of system UI.
 - GM-only global settings, including parameter management.
 
-### 2.2 Excluded from the initial phase
+### 2.2 1.0 Target and supporting tasks
 
-These are intentionally deferred and **MUST NOT** be implemented without a new
-approved design revision:
+The following work is planned for the 1.0 target. It is not part of the 0.9.9
+target.
 
-- Automated reloading. Battles will go through the Battlefield window.
-- Inventory automation, item sheets, compendium packs, or automated equipment modifiers.
-- Automatic Fate spending, rerolls, Fate penalties, or Fate recovery.
-- Automated injuries, Stress penalties, hysteria, or recovery.
-- Automatic session EXP awards, critical-success EXP awards, or critical-failure EXP awards.
-- Active effects, condition automation, or timed effects.
-- Character import/export, macros, or integrations with other modules.
-
-Free-form descriptions on skills, features, and equipment are display text;
-mechanical bonuses are configured separately as structured effects.
+- Battlefield as a placeable item on the canvas.
+- Magazines, reloading, and empty-weapon warnings.
+- Update old campaign modules for Foundry v14.
+- Integration with updated modules.
 
 ## 3. Technical constraints
 
