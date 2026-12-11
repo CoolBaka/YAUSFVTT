@@ -1,7 +1,6 @@
 import {
   MAX_BORDER_WIDTH,
   MAX_SKILL_LEVEL,
-  PROFESSIONAL_CREATION_LIMIT,
   SYSTEM_ID
 } from "../config.mjs";
 import {
@@ -28,7 +27,8 @@ import {
   getMaxEquippedArmor,
   getNpcPoolOffsets,
   getParameterDefinitions,
-  getParameterLimit
+  getParameterLimit,
+  getProfessionalSkillLimit
 } from "../settings.mjs";
 import {
   parameterAbbreviation,
@@ -243,6 +243,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const experience = Number(system.experience);
     const skillList = Array.from(system.skills ?? []);
     const professionalTotal = professionalCount(skillList);
+    const professionalLimit = getProfessionalSkillLimit();
     const effectSources = collectEffectSources({
       skills: skillList,
       features: system.features ?? [],
@@ -380,7 +381,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const professionalBlocked = phase === PHASES.CREATION
         && isProfessional
         && skill.level === 0
-        && professionalTotal >= PROFESSIONAL_CREATION_LIMIT;
+        && professionalTotal >= professionalLimit;
       const enough = isNpc || funds >= nextCost;
       const canIncrease = isEditable
         && skill.level < max
@@ -433,13 +434,13 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       && phase === PHASES.CREATION
       && parameterPoints === 0
       && skillPoints === 0
-      && professionalTotal <= PROFESSIONAL_CREATION_LIMIT
+      && professionalTotal <= professionalLimit
       && !invalidParameter
       && !invalidSkill;
     let confirmHint = "";
     if (parameterPoints !== 0 || skillPoints !== 0) {
       confirmHint = game.i18n.localize("YAUS.Hints.unspentCreationPoints");
-    } else if (professionalTotal > PROFESSIONAL_CREATION_LIMIT) {
+    } else if (professionalTotal > professionalLimit) {
       confirmHint = game.i18n.localize("YAUS.Errors.professionalLimit");
     } else if (invalidParameter) {
       confirmHint = game.i18n.localize("YAUS.Hints.parameterOutOfRange");
@@ -567,7 +568,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       skills,
       skillCount: skills.length,
       professionalTotal,
-      professionalLimit: PROFESSIONAL_CREATION_LIMIT,
+      professionalLimit,
       features: Array.from(system.features ?? []).map(feature => ({
         ...feature,
         kindLabel: game.i18n.localize(`YAUS.FeatureKind.${feature.kind}`),

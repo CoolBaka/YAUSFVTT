@@ -452,6 +452,8 @@
   "YAUS.Settings.MaxEquippedArmor.Hint": "Number of armor items that can be equipped without a warning. Default is 1.",
   "YAUS.Settings.ParameterLimit.Name": "Parameter Limit",
   "YAUS.Settings.ParameterLimit.Hint": "Maximum parameter level available through normal EXP advancement. Default is 8.",
+  "YAUS.Settings.ProfessionalSkillLimit.Name": "Maximum professional skills on start",
+  "YAUS.Settings.ProfessionalSkillLimit.Hint": "Maximum number of professional skills at positive level during character creation. Default is 2.",
   "YAUS.Settings.InjuryThreshold.Name": "Injury threshold",
   "YAUS.Settings.InjuryThreshold.Hint": "When an attack deals at least this much damage, the roll card reports an injury.",
   "YAUS.Settings.InjuryThreshold.Mode": "Threshold",

@@ -82,6 +82,12 @@
   {{/if}}
 
   {{#if isAttack}}
+    {{#if critical}}
+      <div class="roll-outcome {{outcome}} critical">
+        <span>{{labels.outcome}}</span>
+        <strong>{{outcomeLabel}}</strong>
+      </div>
+    {{/if}}
     {{#if hasAttackTargets}}
       <div class="attack-results">
         {{#each attackTargets as |target|}}

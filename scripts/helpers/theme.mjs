@@ -208,5 +208,7 @@ export function applyGlobalAppearance() {
     hexToRgba(dialog.fieldBackground, dialog.fieldOpacity)
   );
   root.style.setProperty("--yaus-dialog-text", readableTextColor(dialog.background));
+  root.style.setProperty("--yaus-dialog-positive", theme.positiveColor);
+  root.style.setProperty("--yaus-dialog-negative", theme.negativeColor);
   root.style.setProperty("--yaus-roll-button-text", dialog.rollButtonText);
 }

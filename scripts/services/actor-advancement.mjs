@@ -1,4 +1,4 @@
-import { MAX_SKILL_LEVEL, PROFESSIONAL_CREATION_LIMIT } from "../config.mjs";
+import { MAX_SKILL_LEVEL } from "../config.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
 import { normalizeEffects } from "../rules/effects.mjs";
 import {
@@ -37,7 +37,8 @@ import {
 import {
   getAdvancementMultiplier,
   getParameterDefinitions,
-  getParameterLimit
+  getParameterLimit,
+  getProfessionalSkillLimit
 } from "../settings.mjs";
 
 /**
@@ -108,7 +109,7 @@ export async function increaseSkill(actor, skillId) {
 
   const phase = currentPhase(actor);
   if (phase === PHASES.CREATION && skill.professional && skill.level === 0) {
-    if (professionalCount(skills, skill.id) >= PROFESSIONAL_CREATION_LIMIT) {
+    if (professionalCount(skills, skill.id) >= getProfessionalSkillLimit()) {
       throw new YausRuleError("professionalLimit");
     }
   }
@@ -204,7 +205,7 @@ export async function updateSkill(actor, skillId, patch = {}) {
   let balanceUpdate = {};
   if (next.professional !== skill.professional && skill.level > 0) {
     if (phase === PHASES.CREATION && next.professional) {
-      if (professionalCount(skills, skill.id) >= PROFESSIONAL_CREATION_LIMIT) {
+      if (professionalCount(skills, skill.id) >= getProfessionalSkillLimit()) {
         throw new YausRuleError("professionalLimit");
       }
     }
@@ -289,7 +290,7 @@ export async function confirmCreation(actor) {
   if (skills.some(skill => skill.level < 0 || skill.level > MAX_SKILL_LEVEL)) {
     throw new YausRuleError("creationSkillOutOfRange");
   }
-  if (professionalCount(skills) > PROFESSIONAL_CREATION_LIMIT) {
+  if (professionalCount(skills) > getProfessionalSkillLimit()) {
     throw new YausRuleError("professionalLimit");
   }
 

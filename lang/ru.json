@@ -452,6 +452,8 @@
   "YAUS.Settings.MaxEquippedArmor.Hint": "Сколько брони можно надеть без предупреждения. По умолчанию 1.",
   "YAUS.Settings.ParameterLimit.Name": "Предел параметров",
   "YAUS.Settings.ParameterLimit.Hint": "Максимальный уровень параметра, доступный при обычном развитии за опыт. По умолчанию 8.",
+  "YAUS.Settings.ProfessionalSkillLimit.Name": "Максимум профессиональных навыков при создании",
+  "YAUS.Settings.ProfessionalSkillLimit.Hint": "Максимальное число профессиональных навыков с положительным уровнем при создании персонажа. По умолчанию 2.",
   "YAUS.Settings.InjuryThreshold.Name": "Порог травмы",
   "YAUS.Settings.InjuryThreshold.Hint": "Если атака наносит не меньше этого урона, в карточке броска появляется сообщение о травме.",
   "YAUS.Settings.InjuryThreshold.Mode": "Порог",

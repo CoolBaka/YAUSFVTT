@@ -325,7 +325,9 @@
             </div>
           </div>
           {{#if skillCount}}
-            <p class="hint-line">{{localize "YAUS.Skills.ProfessionalCounter"}}: {{professionalTotal}} / {{professionalLimit}}</p>
+            {{#if isCreation}}
+              <p class="hint-line">{{localize "YAUS.Skills.ProfessionalCounter"}}: {{professionalTotal}} / {{professionalLimit}}</p>
+            {{/if}}
             <div class="skills-list">
               {{#each skills as |skill|}}
                 <article class="skill-row {{#if skill.hasEffects}}has-effects{{/if}}">

@@ -18,6 +18,7 @@ import {
   battlefieldTargetRanges
 } from "../helpers/battlefield.mjs";
 import {
+  defaultRangeBand,
   isRangeDisabled,
   rangeModifierFor,
   rangeOptions,
@@ -131,7 +132,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const autoRange = attackTargets.length && attackTargets.every(target => target.distance)
       ? attackTargets[0].distance
       : null;
-    const selectedDistance = autoRange || this.initialDistance || "normal";
+    const selectedDistance = autoRange || this.initialDistance || defaultRangeBand(this.range);
     const rangeLocked = Boolean(autoRange);
     const rangeConflict = new Set(
       attackTargets.map(target => target.distance).filter(Boolean)
@@ -360,7 +361,9 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       || data.useResource === "on";
     const resourceId = useResource ? String(data.resourceId ?? "") : "";
     const resourceCost = useResource ? Number(data.resourceCost ?? 0) : 0;
-    const distance = this.isAttack ? String(data.distance ?? "normal") : null;
+    const distance = this.isAttack
+      ? String(data.distance ?? defaultRangeBand(this.range))
+      : null;
     const targets = this.isAttack ? this._attackTargets() : userTargets();
     const meleeWarning = this.isMelee
       && this.isAttack

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { itemRangeConfig } from "../scripts/helpers/range.mjs";
+import { defaultRangeBand, itemRangeConfig } from "../scripts/helpers/range.mjs";
 
 test("ranged weapons always use their range table", () => {
   const range = itemRangeConfig({
@@ -39,4 +39,9 @@ test("melee weapons do not use range modifiers", () => {
   });
   assert.equal(range.enabled, false);
   assert.equal(range.modifiers.cqb, 4);
+});
+
+test("attacks without a range table default to CQB", () => {
+  assert.equal(defaultRangeBand(itemRangeConfig({ weaponType: "meleeStr" })), "cqb");
+  assert.equal(defaultRangeBand(itemRangeConfig({ weaponType: "rangedAgi" })), "normal");
 });

@@ -1,5 +1,5 @@
 import { RANGE_BAND_IDS, SYSTEM_ID } from "../config.mjs";
-import { resolveRoll } from "../rules/dice.mjs";
+import { resolveRoll, attackHitsTarget } from "../rules/dice.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
 import { collectEffectTotals } from "../rules/effects.mjs";
 import { readParameterValue } from "../rules/parameters.mjs";
@@ -23,6 +23,7 @@ import {
   rangeModifierFor
 } from "../helpers/range.mjs";
 import { assertCanEdit } from "./actor-state.mjs";
+import { animateDiceSoNiceRolls, orderDiceSoNiceRolls } from "./dice-so-nice.mjs";
 import { spendActorResource } from "./resources.mjs";
 
 function signed(value) {
@@ -47,6 +48,16 @@ async function rollDice() {
   const rawDice = activeDice(roll);
   if (rawDice.length !== 2) throw new YausRuleError("invalidDiceCount");
   return { roll, rawDice };
+}
+
+/** Keep only the re-rolled die visible when Dice So Nice animates it. */
+function hideUnusedRerollDice(roll, dice) {
+  if (dice !== "first" && dice !== "second") return;
+  const keepIndex = dice === "first" ? 0 : 1;
+  const results = (roll?.dice ?? []).flatMap(term => term.results ?? []);
+  results.forEach((result, index) => {
+    result.hidden = index !== keepIndex;
+  });
 }
 
 function effectTotalsFor(actor) {
@@ -225,10 +236,34 @@ async function renderRollCard(context) {
   );
 }
 
-function critType(outcome) {
+export function critType(outcome) {
   if (outcome === "criticalSuccess") return "crit";
   if (outcome === "criticalFailure") return "critFail";
   return null;
+}
+
+/** True when the same critical type is still inside its EXP cooldown. */
+export function critExpCooldownActive(flags, type, {
+  now = Date.now(),
+  cooldownMs = 0
+} = {}) {
+  const last = Number(flags?.[type] ?? 0);
+  return cooldownMs > 0 && last > 0 && now - last < cooldownMs;
+}
+
+/**
+ * Clear the cooldown entry created by a refunded critical award. A different
+ * critical type keeps its own cooldown, and a newer same-type timestamp is not
+ * removed by an older award.
+ */
+export function clearCritExpCooldown(flags, award) {
+  const next = { ...(flags ?? {}) };
+  const type = award?.type;
+  if (!type) return next;
+  const current = Number(next[type] ?? 0);
+  const awardedAt = Number(award?.at ?? 0);
+  if (!awardedAt || current === awardedAt) delete next[type];
+  return next;
 }
 
 async function awardCritExp(actor, resolved) {
@@ -236,18 +271,18 @@ async function awardCritExp(actor, resolved) {
   if (!type) return null;
   const amount = type === "crit" ? getCritExp() : getCritFailExp();
   if (amount <= 0) return null;
+  const now = Date.now();
   const cooldown = getCritExpCooldownMinutes() * 60 * 1000;
   const flags = actor.flags?.[SYSTEM_ID]?.critExp ?? {};
-  const last = Number(flags[type] ?? 0);
-  if (cooldown > 0 && last && Date.now() - last < cooldown) {
+  if (critExpCooldownActive(flags, type, { now, cooldownMs: cooldown })) {
     return { type, amount: 0, suppressed: true };
   }
   const experience = Math.max(0, Number(actor.system.experience ?? 0) + amount);
   await actor.update({
     "system.experience": experience,
-    [`flags.${SYSTEM_ID}.critExp`]: { ...flags, [type]: Date.now() }
+    [`flags.${SYSTEM_ID}.critExp`]: { ...flags, [type]: now }
   });
-  return { type, amount, suppressed: false };
+  return { type, amount, suppressed: false, at: now };
 }
 
 async function refundCritExp(actor, award) {
@@ -270,7 +305,11 @@ async function refundCritExp(actor, award) {
     });
     return;
   }
-  await actor.update({ "system.experience": current - amount });
+  const flags = actor.flags?.[SYSTEM_ID]?.critExp ?? {};
+  await actor.update({
+    "system.experience": current - amount,
+    [`flags.${SYSTEM_ID}.critExp`]: clearCritExpCooldown(flags, award)
+  });
 }
 
 function buildTargetSummary(targets) {
@@ -281,12 +320,12 @@ function buildTargetSummary(targets) {
   }));
 }
 
-async function buildAttackTargets(targets, damage, total) {
+async function buildAttackTargets(targets, damage, resolved) {
   const attackTargets = [];
   for (const target of targets ?? []) {
     const defense = Number(target.defense);
     if (!Number.isFinite(defense)) continue;
-    const hit = total >= defense;
+    const hit = attackHitsTarget(resolved.total, defense, resolved);
     let damageApplied = false;
     let injury = false;
     let injuryThreshold = null;
@@ -448,8 +487,13 @@ export async function executeRoll(actor, {
     }
   }
 
+  // Dice So Nice intercepts messages with rolls and keeps the card hidden
+  // until every ordered group has landed. Roll the check/attack dice first,
+  // then the damage dice.
+  orderDiceSoNiceRolls([roll, damageRoll]);
+
   const attackTargets = isAttack
-    ? await buildAttackTargets(targets, damage, resolved.total)
+    ? await buildAttackTargets(targets, damage, resolved)
     : [];
   const targetSummary = isAttack
     ? buildTargetSummary(attackTargets)
@@ -557,7 +601,7 @@ export async function rerollRollMessage(message, actor, {
   const spent = await spendActorResource(actor, resourceId, amount);
   if (flags.critExp?.amount) await refundCritExp(actor, flags.critExp);
 
-  const { rawDice: rolledDice } = await rollDice();
+  const { roll: rerolledRoll, rawDice: rolledDice } = await rollDice();
   const previous = Array.isArray(flags.rawDice) ? flags.rawDice : [1, 1];
   const rawDice = dice === "first"
     ? [rolledDice[0], previous[1]]
@@ -580,17 +624,33 @@ export async function rerollRollMessage(message, actor, {
     difficulty: flags.difficulty ?? null
   });
 
-  const critExp = await awardCritExp(actor, resolved);
   let damage = flags.damage ? { ...flags.damage } : null;
+  let damageRoll = null;
   if (rerollDamage && damage?.formula && Roll.validate(damage.formula)) {
-    const damageRoll = new Roll(damage.formula);
+    damageRoll = new Roll(damage.formula);
     await damageRoll.evaluate();
     damage = { formula: damage.formula, total: damageRoll.total };
   }
+
+  // A re-roll does not add a roll to the message, so Dice So Nice cannot
+  // intercept it. Animate the new dice explicitly and only update the card
+  // once they have landed.
+  hideUnusedRerollDice(rerolledRoll, dice);
+  await animateDiceSoNiceRolls([rerolledRoll, damageRoll], {
+    user: message.author ?? game.user,
+    whisper: message.whisper,
+    blind: Boolean(message.blind),
+    messageId: message.id,
+    speaker: message.speaker ?? null
+  });
+
+  const critExp = await awardCritExp(actor, resolved);
   const damageTotal = damage ? Number(damage.total ?? 0) : null;
   const attackTargets = (flags.targets ?? []).map(target => {
     const defense = Number(target.defense);
-    const hit = Number.isFinite(defense) ? resolved.total >= defense : Boolean(target.hit);
+    const hit = Number.isFinite(defense)
+      ? attackHitsTarget(resolved.total, defense, resolved)
+      : Boolean(target.hit);
     return {
       ...target,
       hit,

@@ -60,6 +60,11 @@ export function rangeOptions(range, selected) {
   }));
 }
 
+/** Default distance for attack dialogs: CQB without a range table, Normal with one. */
+export function defaultRangeBand(range) {
+  return range?.enabled ? "normal" : "cqb";
+}
+
 export function signedNumber(value) {
   const number = Number(value) || 0;
   if (number > 0) return `+${number}`;

@@ -119,6 +119,28 @@ export function resolveRoll({
   };
 }
 
+/**
+ * Determine whether an attack hits a target. Critical success and critical
+ * failure always override the numeric total.
+ *
+ * @param {number} total Attack total.
+ * @param {number} defense Target Defense.
+ * @param {{criticalSuccess?: boolean, criticalFailure?: boolean}} [critical]
+ * @returns {boolean}
+ */
+export function attackHitsTarget(total, defense, {
+  criticalSuccess = false,
+  criticalFailure = false
+} = {}) {
+  if (criticalFailure) return false;
+  if (criticalSuccess) return true;
+  const attackTotal = Number(total);
+  const targetDefense = Number(defense);
+  return Number.isFinite(attackTotal)
+    && Number.isFinite(targetDefense)
+    && attackTotal >= targetDefense;
+}
+
 /** Standard difficulty presets from the rules source. */
 export const DIFFICULTY_PRESETS = Object.freeze([
   { id: "easy", value: 9 },

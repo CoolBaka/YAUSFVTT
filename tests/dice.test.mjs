@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   DIE_FACE_MAP,
   OUTCOMES,
+  attackHitsTarget,
   mapDieFace,
   resolveRoll
 } from "../scripts/rules/dice.mjs";
@@ -102,6 +103,30 @@ test("range modifier is added to the total", () => {
   assert.equal(result.total, 9);
   assert.equal(result.rangeModifier, -2);
   assert.equal(result.outcome, OUTCOMES.FAILURE);
+});
+
+test("criticals are detected without a difficulty, including attacks", () => {
+  assert.equal(
+    resolveRoll({ rawDice: [6, 6] }).outcome,
+    OUTCOMES.CRITICAL_SUCCESS
+  );
+  assert.equal(
+    resolveRoll({ rawDice: [1, 1] }).outcome,
+    OUTCOMES.CRITICAL_FAILURE
+  );
+});
+
+test("critical success and failure override attack Defense", () => {
+  assert.equal(attackHitsTarget(5, 20), false);
+  assert.equal(attackHitsTarget(20, 20), true);
+  assert.equal(
+    attackHitsTarget(5, 20, { criticalSuccess: true }),
+    true
+  );
+  assert.equal(
+    attackHitsTarget(99, 20, { criticalFailure: true }),
+    false
+  );
 });
 
 test("invalid dice and modifiers are rejected", () => {

@@ -2484,7 +2484,7 @@
 .attack-targets > span {
   display: block;
   margin-bottom: 4px;
-  color: var(--color-text-secondary, #666);
+  color: color-mix(in srgb, var(--yaus-dialog-text, #191813) 65%, transparent);
   font-size: 11px;
   text-transform: uppercase;
 }
@@ -2496,7 +2496,7 @@
 
 .attack-targets p {
   margin: 0;
-  color: var(--color-text-secondary, #666);
+  color: color-mix(in srgb, var(--yaus-dialog-text, #191813) 65%, transparent);
 }
 
 .roll-preview {
@@ -2510,7 +2510,7 @@
 }
 
 .roll-preview > span {
-  color: var(--color-text-secondary, #666);
+  color: color-mix(in srgb, var(--yaus-dialog-text, #191813) 65%, transparent);
   font-size: 11px;
   text-transform: uppercase;
 }
@@ -2644,8 +2644,9 @@
 .range-warning {
   margin: 6px 0 0;
   padding: 5px 8px;
-  border-left: 3px solid #9d5b17;
-  background: rgba(157, 91, 23, 0.08);
+  border-left: 3px solid var(--yaus-dialog-negative, #9d5b17);
+  background: color-mix(in srgb, var(--yaus-dialog-negative, #9d5b17) 10%, transparent);
+  color: var(--yaus-dialog-negative, #8f2727);
   font-size: 11px;
 }
 
@@ -2654,9 +2655,9 @@
 }
 
 .melee-warning {
-  border-left-color: #a33a3a;
-  background: rgba(163, 58, 58, 0.1);
-  color: #8f2727;
+  border-left-color: var(--yaus-dialog-negative, #a33a3a);
+  background: color-mix(in srgb, var(--yaus-dialog-negative, #a33a3a) 10%, transparent);
+  color: var(--yaus-dialog-negative, #8f2727);
   font-weight: 600;
 }
 

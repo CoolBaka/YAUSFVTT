@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.9.14 beta |
+| Current release | 0.9.15 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -189,6 +189,34 @@ Implemented in 0.9.14:
   uses dark, translucent colors consistent with the other menus. Every built-in
   preset includes chat and wrapper colors.
 
+## 0.9.15 Release
+
+Implemented in 0.9.15:
+
+- **Configurable professional skill limit.** Added the world setting **Maximum
+  professional skills on start** (default `2`, range `0–99`). Character-creation
+  controls, confirmation, and advancement services use it. The professional
+  skill counter is shown only while character creation is unconfirmed.
+- **Critical attack resolution.** A critical success always hits and a critical
+  failure always misses, regardless of the target's Defense. Attack cards show
+  the critical outcome above the target results.
+- **CQB default for attacks without a range table.** Attack dialogs without an
+  enabled range table start at CQB; weapons and attacks with an enabled range
+  table still start at Normal.
+- **Critical EXP re-roll fix.** Re-rolling a critical refunds its EXP and clears
+  only that critical type's cooldown, so a new critical success or critical
+  failure can earn EXP again in the same session. Critical success and critical
+  failure cooldowns remain independent.
+- **Dice So Nice integration.** When Dice So Nice is active, newly posted rolls
+  use its dice and the chat card stays hidden until the animation finishes.
+  Attack dice animate before damage dice. Re-rolls explicitly wait for the newly
+  rolled dice to land before updating the card, showing only the re-rolled dice.
+  The system falls back to normal chat behavior when the module is inactive,
+  disabled, or fails to animate.
+- **Dialog and Cream theme readability.** Roll-dialog secondary labels use the
+  dialog text color, and range/melee warnings use the dialog negative color.
+  Dialog positive and negative colors follow the active theme.
+
 ## 1.0 Remaining Work
 
 The beta feature set is complete. Only the following work remains before 1.0:
@@ -292,7 +320,7 @@ Base parameters are always present and have stable internal IDs:
 - **SKILL-004:** Skills can be added, renamed, edited, leveled up, leveled down, and deleted. No skill names are hard-coded.
 - **SKILL-005:** Clicking a skill's name opens the roll dialog with that skill preselected.
 - **SKILL-006:** Clicking a skill's edit button opens its name, professional flag, level, and description for editing. Descriptions are free-form multiline text.
-- **SKILL-007:** At most two professional skills may have a positive level during unconfirmed character creation. This restriction is not automatically enforced after creation; the GM adjudicates mentor/practice requirements narratively.
+- **SKILL-007:** During unconfirmed character creation, the number of professional skills with a positive level MUST NOT exceed the world **Maximum professional skills on start** setting (`professionalSkillLimit`, default `2`, range `0–99`). This restriction is not automatically enforced after creation; the GM adjudicates mentor/practice requirements narratively.
 - **SKILL-008:** Duplicate skill names are permitted in storage, but the UI SHOULD warn before creating a duplicate on the same actor.
 
 ### 4.3 Character creation economy
@@ -306,7 +334,7 @@ Base parameters are always present and have stable internal IDs:
   - Ordinary: `L × (L + 1) / 2`.
   - Professional: `L × (L + 1)`.
 - **CREATE-007:** Character creation is unconfirmed until the player confirms it.
-- **CREATE-008:** The Confirm button is disabled unless both parameter points remaining and skill points remaining are exactly `0`, both point pools are nonnegative, all normal minimum/maximum constraints pass, and there are no more than two professional skills with positive levels.
+- **CREATE-008:** The Confirm button is disabled unless both parameter points remaining and skill points remaining are exactly `0`, both point pools are nonnegative, all normal minimum/maximum constraints pass, and the number of professional skills with positive levels does not exceed the configured professional skill limit.
 - **CREATE-009:** Confirming stamps `creationConfirmation` with time, user ID, and actor ID, locks creation-point spending, and switches all advancement to EXP.
 - **CREATE-010:** After confirmation, decreasing a parameter or skill, deleting a skill, or losing an additional parameter through global removal refunds EXP using the current EXP formulas and current global multiplier. It does not restore creation points.
 - **CREATE-011:** A GM may reopen character creation. Reopening does not alter current values or point balances. All subsequent decreases refund creation points until the character is confirmed again.
@@ -385,6 +413,7 @@ global settings or parameter definitions.
 | `defenseBase` | number | `9` | Base in Defense formula |
 | `startingParameterPoints` | number | `12` | Default for new characters |
 | `startingSkillPoints` | number | `24` | Default for new characters |
+| `professionalSkillLimit` | number | `2` | Maximum positive-level professional skills during creation |
 | `defaultTheme` | object | `{font: "default", textColor: "#191813", background: "#f5efe0"}` | Applied to actors without customization |
 | `difficultyPresets` | object | `{easy: 9, medium: 14, hard: 18, veryHard: 21, impossible: 23}` | Target numbers for roll-dialog difficulty buttons |
 
@@ -409,7 +438,7 @@ global settings or parameter definitions.
 - **SETTINGS-009:** Reducing an additional parameter's maximum below the highest current value on any character/NPC MUST be blocked with a localized explanation. Raising a maximum is allowed.
 - **SETTINGS-010:** Renaming or changing a maximum MUST NOT alter formulas for base parameters. Only display metadata changes.
 - **SETTINGS-011:** When parameter definitions or default theme change, re-render open YAUS actor sheets. Existing actor values stay intact.
-- **SETTINGS-012:** Validate settings server-side/client-side before persistence: unique IDs, valid kind, readily bounded max, nonnegative integer point defaults, multiplier in `{1,2,3}`, offsets `0–999`, defense base `0–99`, difficulty targets `0–999`, and valid theme values.
+- **SETTINGS-012:** Validate settings server-side/client-side before persistence: unique IDs, valid kind, readily bounded max, nonnegative integer point defaults, multiplier in `{1,2,3}`, offsets `0–999`, defense base `0–99`, professional skill limit `0–99`, difficulty targets `0–999`, and valid theme values.
 - **SETTINGS-013:** The NPC pool total is computed as: `number of base parameters + selected offset` (`4 + offset` with defaults). Additional parameters may receive points from that pool but do not increase it.
 
 ## 6. Actor data model
@@ -1281,3 +1310,37 @@ change the existing advancement, roll, or settings contracts except where stated
 - **SHEET-015:** The Features and Equipped items & attacks panels have
   minimize/expand buttons immediately left of their Add buttons. Collapsing hides
   the corresponding list until expanded again.
+
+## 27. Critical attacks, creation limits, and Dice So Nice
+
+- **SKILL-010:** Professional skills with a positive level are limited during
+  unconfirmed character creation by the world `professionalSkillLimit` setting.
+  The limit defaults to `2`, accepts integers `0–99`, and is used by sheet
+  controls, confirmation, and the advancement services. The sheet displays the
+  professional counter only during creation.
+- **ROLL-026:** When an attack roll is a critical success, it hits and applies
+  damage even when its total is below the target's Defense. A critical failure
+  misses even when its total meets or exceeds Defense. Ordinary attacks hit when
+  total `>=` Defense.
+- **ROLL-027:** Attack dialogs whose weapon or attack has no enabled range table
+  default to CQB. Attacks with an enabled range table default to Normal.
+- **CRIT-EXP-001:** Critical success and critical failure EXP are independent.
+  A character may receive both in the same session, and each type uses its own
+  cooldown timestamp.
+- **CRIT-EXP-002:** Re-rolling a critical refunds that award's EXP and clears the
+  cooldown timestamp for the refunded type only when it still belongs to that
+  award. A newer same-type award is preserved, and the other type is untouched.
+- **DSN-001:** New chat messages containing YAUS rolls pass evaluated Foundry
+  `Roll` objects to `ChatMessage.create`. When Dice So Nice is active, the module
+  hides the card and reveals it after the dice animation finishes. Attack and
+  damage rolls are ordered so the check/attack dice land before damage dice.
+- **DSN-002:** Re-rolls update an existing message and are therefore animated
+  explicitly through `game.dice3d.showForRoll`. The system waits for the
+  animation before updating the card, shows only the re-rolled dice, animates
+  damage after the check die when damage is re-rolled, and passes the message's
+  speaker and visibility data.
+- **DSN-003:** If Dice So Nice is unavailable, inactive, disabled for the client,
+  or fails to animate, the roll and card update continue without delay.
+- **THEME-014:** Roll-dialog secondary labels use the dialog text color. Range
+  and melee warnings use the dialog negative color, which follows the active
+  theme's negative color. This applies to the Cream preset and other themes.

@@ -38,6 +38,7 @@ import {
   getNpcPoolOffsets,
   getParameterDefinitions,
   getParameterLimit,
+  getProfessionalSkillLimit,
   getStartingParameterPoints,
   getStartingSkillPoints,
   getInjuryThresholdMode,
@@ -216,6 +217,11 @@ export async function saveGeneralSettings(values) {
     99
   );
   const parameterLimit = clampInt(values.parameterLimit ?? getParameterLimit(), 1, 99);
+  const professionalSkillLimit = clampInt(
+    values.professionalSkillLimit ?? getProfessionalSkillLimit(),
+    0,
+    99
+  );
   const injuryThresholdMode = ["half", "quarter", "static"].includes(values.injuryThresholdMode)
     ? values.injuryThresholdMode
     : getInjuryThresholdMode();
@@ -373,6 +379,11 @@ export async function saveGeneralSettings(values) {
   await game.settings.set("yaus", SETTING_KEYS.STARTING_SKILL_POINTS, startingSkillPoints);
   await game.settings.set("yaus", SETTING_KEYS.MAX_EQUIPPED_ARMOR, maxEquippedArmor);
   await game.settings.set("yaus", SETTING_KEYS.PARAMETER_LIMIT, parameterLimit);
+  await game.settings.set(
+    "yaus",
+    SETTING_KEYS.PROFESSIONAL_SKILL_LIMIT,
+    professionalSkillLimit
+  );
   await game.settings.set("yaus", SETTING_KEYS.INJURY_THRESHOLD_MODE, injuryThresholdMode);
   await game.settings.set("yaus", SETTING_KEYS.INJURY_THRESHOLD_STATIC, injuryThresholdStatic);
   await game.settings.set("yaus", SETTING_KEYS.STRESS_THRESHOLD_MODE, stressThresholdMode);
@@ -423,6 +434,7 @@ export function settingsSnapshot() {
     startingSkillPoints: getStartingSkillPoints(),
     maxEquippedArmor: getMaxEquippedArmor(),
     parameterLimit: getParameterLimit(),
+    professionalSkillLimit: getProfessionalSkillLimit(),
     injuryThresholdMode: getInjuryThresholdMode(),
     injuryThresholdStatic: getInjuryThresholdStatic(),
     stressThresholdMode: getStressThresholdMode(),

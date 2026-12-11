@@ -2,6 +2,7 @@ import {
   DEFAULT_ITEM_TYPE_ICONS,
   ITEM_TYPES,
   MAX_BORDER_WIDTH,
+  PROFESSIONAL_CREATION_LIMIT,
   SYSTEM_ID,
   isValidFont,
   isValidItemIcon
@@ -38,6 +39,7 @@ export const SETTING_KEYS = Object.freeze({
   MAX_EQUIPPED_ARMOR: "maxEquippedArmor",
   FISTS_DAMAGE_FORMULA: "fistsDamageFormula",
   PARAMETER_LIMIT: "parameterLimit",
+  PROFESSIONAL_SKILL_LIMIT: "professionalSkillLimit",
   INJURY_THRESHOLD_MODE: "injuryThresholdMode",
   INJURY_THRESHOLD_STATIC: "injuryThresholdStatic",
   STRESS_THRESHOLD_MODE: "stressThresholdMode",
@@ -177,6 +179,15 @@ export function registerSettings() {
     config: false,
     type: Number,
     default: 8
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.PROFESSIONAL_SKILL_LIMIT, {
+    name: "YAUS.Settings.ProfessionalSkillLimit.Name",
+    hint: "YAUS.Settings.ProfessionalSkillLimit.Hint",
+    scope: "world",
+    config: false,
+    type: Number,
+    default: PROFESSIONAL_CREATION_LIMIT
   });
 
   game.settings.register(SYSTEM_ID, SETTING_KEYS.INJURY_THRESHOLD_MODE, {
@@ -382,6 +393,15 @@ export function resolveFistsDamageFormula(formula, parameterValue, skillLevel) {
 /** Normal maximum level for parameters in this world. */
 export function getParameterLimit() {
   return numberSetting(SETTING_KEYS.PARAMETER_LIMIT, 8, { min: 1, max: 99 });
+}
+
+/** Maximum number of positive-level professional skills during character creation. */
+export function getProfessionalSkillLimit() {
+  return numberSetting(
+    SETTING_KEYS.PROFESSIONAL_SKILL_LIMIT,
+    PROFESSIONAL_CREATION_LIMIT,
+    { min: 0, max: 99 }
+  );
 }
 
 /** @returns {"half"|"quarter"|"static"} */
