@@ -3291,6 +3291,15 @@
   text-transform: uppercase;
 }
 
+.yaus-battlefield-overlay.pinned {
+  z-index: 30;
+}
+
+.yaus-battlefield-overlay.pinned .battlefield-shell {
+  border-color: rgba(231, 200, 115, 0.42);
+}
+
+.battlefield-pin,
 .battlefield-close {
   display: inline-grid;
   place-items: center;
@@ -3303,9 +3312,16 @@
   color: inherit;
 }
 
+.battlefield-pin:hover,
 .battlefield-close:hover {
   border-color: rgba(247, 239, 226, 0.6);
   background: rgba(255, 255, 255, 0.13);
+}
+
+.battlefield-pin.active {
+  border-color: rgba(231, 200, 115, 0.75);
+  background: rgba(231, 200, 115, 0.16);
+  color: #e7c873;
 }
 
 .battlefield-body {

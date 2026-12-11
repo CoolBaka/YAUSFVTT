@@ -18,6 +18,8 @@ export function defaultBattlefieldState() {
     combatId: null,
     combatCreated: false,
     position: null,
+    pinned: false,
+    canvasPosition: null,
     slots: defaultBattlefieldSlots()
   };
 }
@@ -31,10 +33,19 @@ export function normalizeBattlefieldState(raw) {
   state.showAllNonce = Number.isInteger(showAllNonce) && showAllNonce >= 0 ? showAllNonce : 0;
   state.combatId = typeof raw.combatId === "string" ? raw.combatId : null;
   state.combatCreated = raw.combatCreated === true;
+  state.pinned = raw.pinned === true;
   if (raw.position && Number.isFinite(Number(raw.position.left)) && Number.isFinite(Number(raw.position.top))) {
     state.position = {
       left: Number(raw.position.left),
       top: Number(raw.position.top)
+    };
+  }
+  if (raw.canvasPosition
+    && Number.isFinite(Number(raw.canvasPosition.x))
+    && Number.isFinite(Number(raw.canvasPosition.y))) {
+    state.canvasPosition = {
+      x: Number(raw.canvasPosition.x),
+      y: Number(raw.canvasPosition.y)
     };
   }
   const seen = new Set();

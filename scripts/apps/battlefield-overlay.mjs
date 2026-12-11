@@ -10,7 +10,9 @@ import {
   moveTokenInBattlefield,
   placeTokensInBattlefield,
   removeTokensFromBattlefield,
+  saveBattlefieldCanvasPosition,
   saveBattlefieldPosition,
+  setBattlefieldPinned,
   showBattlefieldForAll,
   startBattlefield,
   stopBattlefield
@@ -25,9 +27,12 @@ class BattlefieldOverlay {
     this.drag = null;
     this.localHidden = false;
     this.lastShowAllNonce = 0;
+    this.lastPinned = false;
     this._canvasDropHandlerInstalled = false;
     this._onPointerMove = this._onPointerMove.bind(this);
     this._onPointerUp = this._onPointerUp.bind(this);
+    this._onWindowResize = this._onWindowResize.bind(this);
+    window.addEventListener("resize", this._onWindowResize);
   }
 
   get scene() {
@@ -89,6 +94,10 @@ class BattlefieldOverlay {
     if (state.showAllNonce !== this.lastShowAllNonce) {
       this.lastShowAllNonce = state.showAllNonce;
       this.localHidden = false;
+    }
+    if (state.pinned !== this.lastPinned) {
+      this.lastPinned = state.pinned;
+      if (state.pinned) this.localHidden = false;
     }
     if (!state.active || this.localHidden) {
       this.hide();
@@ -191,6 +200,7 @@ class BattlefieldOverlay {
       document.body.append(this.element);
     }
     this.element.classList.toggle("readonly", !game.user.isGM);
+    this.element.classList.toggle("pinned", Boolean(state.pinned));
     const context = this._buildContext(scene, state);
     const content = await renderTemplate(
       `systems/${SYSTEM_ID}/templates/apps/battlefield.hbs`,
@@ -198,7 +208,7 @@ class BattlefieldOverlay {
     );
     if (!this.element) return;
     this.element.innerHTML = content;
-    this._applyPosition(state.position);
+    this._applyPosition(state);
   }
 
   _buildContext(scene, state) {
@@ -208,6 +218,7 @@ class BattlefieldOverlay {
     });
     return {
       isGM: game.user.isGM,
+      pinned: Boolean(state.pinned),
       notInBattle: this._buildField(scene, state, notInBattle),
       distanceFields: distanceFields.map(field => this._buildField(scene, state, field)),
       combat: this._combatContext(state)
@@ -312,9 +323,14 @@ class BattlefieldOverlay {
     };
   }
 
-  _applyPosition(position) {
+  _applyPosition(state) {
     if (!this.element) return;
+    if (state?.pinned && state.canvasPosition) {
+      this._applyPinnedCanvasPosition(state.canvasPosition);
+      return;
+    }
     const margin = 8;
+    const position = state?.position;
     const rect = this.element.getBoundingClientRect();
     const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
     const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
@@ -324,7 +340,59 @@ class BattlefieldOverlay {
     this.element.style.top = `${Math.min(maxTop, Math.max(margin, top))}px`;
   }
 
+  _applyPinnedCanvasPosition(canvasPosition) {
+    if (!this.element || !canvas?.ready || !canvasPosition) return;
+    const client = canvas.clientCoordinatesFromCanvas({
+      x: Number(canvasPosition.x) || 0,
+      y: Number(canvasPosition.y) || 0
+    });
+    this.element.style.left = `${client.x}px`;
+    this.element.style.top = `${client.y}px`;
+  }
+
+  applyPinnedPosition() {
+    if (!this.element || !this.scene) return;
+    const state = getBattlefieldState(this.scene);
+    if (!state.pinned) return;
+    this._applyPinnedCanvasPosition(state.canvasPosition);
+  }
+
+  _onWindowResize() {
+    if (!this.element || !this.scene) return;
+    this._applyPosition(getBattlefieldState(this.scene));
+  }
+
+  async _togglePinned() {
+    if (!game.user.isGM || !this.scene || !this.element || !canvas?.ready) return;
+    const state = getBattlefieldState(this.scene);
+    const rect = this.element.getBoundingClientRect();
+    try {
+      if (state.pinned) {
+        await setBattlefieldPinned(this.scene, false, {
+          position: { left: rect.left, top: rect.top }
+        });
+      } else {
+        const canvasPosition = canvas.canvasCoordinatesFromClient({
+          x: rect.left,
+          y: rect.top
+        });
+        await setBattlefieldPinned(this.scene, true, { canvasPosition });
+      }
+      await this.refresh();
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
   async _onClick(event) {
+    const pin = event.target.closest("[data-battlefield-pin]");
+    if (pin) {
+      event.preventDefault();
+      if (!game.user.isGM || !this.scene) return;
+      await this._togglePinned();
+      return;
+    }
+
     const close = event.target.closest("[data-battlefield-close]");
     if (close) {
       event.preventDefault();
@@ -503,7 +571,8 @@ class BattlefieldOverlay {
     const rect = this.element.getBoundingClientRect();
     this.drag = {
       offsetX: event.clientX - rect.left,
-      offsetY: event.clientY - rect.top
+      offsetY: event.clientY - rect.top,
+      pinned: Boolean(getBattlefieldState(this.scene).pinned)
     };
     this.element.classList.add("dragging");
     document.addEventListener("pointermove", this._onPointerMove);
@@ -513,25 +582,43 @@ class BattlefieldOverlay {
 
   _onPointerMove(event) {
     if (!this.drag || !this.element) return;
+    const left = event.clientX - this.drag.offsetX;
+    const top = event.clientY - this.drag.offsetY;
+    if (this.drag.pinned) {
+      const rect = this.element.getBoundingClientRect();
+      const margin = 40;
+      const minLeft = -rect.width + margin;
+      const maxLeft = window.innerWidth - margin;
+      const minTop = -rect.height + margin;
+      const maxTop = window.innerHeight - margin;
+      this.element.style.left = `${Math.min(maxLeft, Math.max(minLeft, left))}px`;
+      this.element.style.top = `${Math.min(maxTop, Math.max(minTop, top))}px`;
+      return;
+    }
     const margin = 8;
     const rect = this.element.getBoundingClientRect();
     const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
     const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
-    const left = Math.min(maxLeft, Math.max(margin, event.clientX - this.drag.offsetX));
-    const top = Math.min(maxTop, Math.max(margin, event.clientY - this.drag.offsetY));
-    this.element.style.left = `${left}px`;
-    this.element.style.top = `${top}px`;
+    this.element.style.left = `${Math.min(maxLeft, Math.max(margin, left))}px`;
+    this.element.style.top = `${Math.min(maxTop, Math.max(margin, top))}px`;
   }
 
   async _onPointerUp() {
     document.removeEventListener("pointermove", this._onPointerMove);
     this.element?.classList.remove("dragging");
     if (!this.drag || !this.element) return;
+    const pinned = this.drag.pinned;
     this.drag = null;
     const left = Number.parseFloat(this.element.style.left) || 0;
     const top = Number.parseFloat(this.element.style.top) || 0;
     try {
-      await saveBattlefieldPosition(this.scene, { left, top });
+      if (pinned) {
+        if (!canvas?.ready) return;
+        const canvasPosition = canvas.canvasCoordinatesFromClient({ x: left, y: top });
+        await saveBattlefieldCanvasPosition(this.scene, canvasPosition);
+      } else {
+        await saveBattlefieldPosition(this.scene, { left, top });
+      }
     } catch (error) {
       notifyError(error);
     }

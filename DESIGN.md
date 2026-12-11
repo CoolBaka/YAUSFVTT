@@ -114,6 +114,26 @@ Deferred:
 - Light-theme readability and remaining button customization fixes are deferred
   for a later revision.
 
+## 0.9.12 Target
+
+Implemented in 0.9.12:
+
+- **Pinned battlefield.** The battlefield header has a pin button before the
+  close button. Pinning converts the panel into a map-anchored, movable canvas
+  overlay with the same contents and functionality. The close button is hidden
+  while pinned. Panning or zooming the canvas moves the pinned overlay with the
+  map for each client. The GM can drag the pinned overlay to change its shared
+  map position.
+- **Pinned lifecycle.** Pinning is shared through the scene battlefield state,
+  reveals the battlefield to all clients, and persists across reloads. Unpinning
+  restores the floating window and its screen position. Stopping the battlefield
+  from the Battle scene control still deletes it, ends the battle, and resets the
+  pinned state.
+
+Deferred:
+- Light-theme readability and remaining button customization fixes are deferred
+  for a later revision.
+
 ## 1. Purpose of this document
 
 This is the normative contract for AI agents and developers implementing the
@@ -844,6 +864,8 @@ contracts except where stated.
     combatId: "combat-id",
     combatCreated: true,
     position: { left: 120, top: 90 },
+    pinned: false,
+    canvasPosition: null,
     slots: {
       notInBattle: ["token-id"],
       cqb: ["token-id"],
@@ -896,18 +918,29 @@ contracts except where stated.
 - **BATTLE-010:** The overlay close button hides the battlefield only for
   players. While the battlefield is active, a GM cannot hide it with this
   button; they receive a warning to stop it through the Battle control in the
-  left scene-control menu. The GM's **Show Battlefield to All Players** action
-  activates the battlefield, increments `showAllNonce`, and clears all clients'
-  local hidden state so every user sees it again.
+  left scene-control menu. The close button is hidden while the battlefield is
+  pinned. The GM's **Show Battlefield to All Players** action activates the
+  battlefield, increments `showAllNonce`, and clears all clients' local hidden
+  state so every user sees it again.
 - **BATTLE-011:** The Add Item and Add Custom Attack dialogs are scrollable so
   their lower fields and footer remain reachable on small screens.
 - **BATTLE-012:** Token chips show the current HP number over the HP bar. Not in
   Battle starts with two centered slots and always keeps one empty slot; slots
   grow one at a time up to eight in the top row, then continue on the next row.
 - **BATTLE-013:** Stopping the battlefield through the Battle scene-control
-  action clears all slots and initialization, resets combat tracking, and
-  deletes the Foundry Combat created by the battlefield. Pre-existing Combat
-  encounters that were reused are left intact.
+  action clears all slots and initialization, resets combat tracking, deletes
+  the Foundry Combat created by the battlefield, and resets the pinned state.
+  Pre-existing Combat encounters that were reused are left intact.
+- **BATTLE-014:** The pin button sits immediately before the close button in
+  the battlefield header and is available to the GM. Pinning stores the panel's
+  current top-left position in canvas coordinates, sets `pinned`, increments
+  `showAllNonce`, and makes the panel map-anchored. While pinned, the panel is
+  draggable by its header, the close button is hidden, and canvas pan/zoom moves
+  the panel with the map independently for each client. Unpinning restores the
+  floating panel at its current screen position.
+- **BATTLE-015:** The pinned battlefield persists in the scene flag and is
+  shared by all clients. It renders below Foundry application windows so
+  character sheets and other windows can cover it comfortably.
 
 ## 18. Sheet, roll, and feature refinements
 

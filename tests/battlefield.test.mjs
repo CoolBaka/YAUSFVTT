@@ -50,3 +50,14 @@ test("battlefield state tracks Combat ownership", () => {
     false
   );
 });
+
+test("battlefield state normalizes pinned canvas positions", () => {
+  const state = normalizeBattlefieldState({
+    pinned: true,
+    canvasPosition: { x: 120, y: 80 }
+  });
+  assert.equal(state.pinned, true);
+  assert.deepEqual(state.canvasPosition, { x: 120, y: 80 });
+  assert.equal(defaultBattlefieldState().pinned, false);
+  assert.equal(defaultBattlefieldState().canvasPosition, null);
+});

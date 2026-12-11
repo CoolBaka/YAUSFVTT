@@ -583,6 +583,8 @@
   "YAUS.Battle.Toggle": "Open / Close Battlefield",
   "YAUS.Battle.ShowAll": "Show Battlefield to All Players",
   "YAUS.Battle.HideForMe": "Close Battlefield for Me",
+  "YAUS.Battle.Pin": "Pin battlefield to canvas",
+  "YAUS.Battle.Unpin": "Unpin battlefield",
   "YAUS.Battle.TargetToken": "Target token",
   "YAUS.Battle.MoveLeft": "Move to previous field",
   "YAUS.Battle.MoveRight": "Move to next field",

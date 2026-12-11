@@ -10,9 +10,19 @@
           <span class="battlefield-round">{{localize "YAUS.Battle.Round"}} {{combat.round}}</span>
         {{/if}}
       {{/if}}
-      <button type="button" class="battlefield-close" data-battlefield-close title="{{localize 'YAUS.Battle.HideForMe'}}">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
+      {{#if isGM}}
+        <button type="button" class="battlefield-pin{{#if pinned}} active{{/if}}" data-battlefield-pin
+                aria-pressed="{{#if pinned}}true{{else}}false{{/if}}"
+                title="{{#if pinned}}{{localize 'YAUS.Battle.Unpin'}}{{else}}{{localize 'YAUS.Battle.Pin'}}{{/if}}"
+                aria-label="{{#if pinned}}{{localize 'YAUS.Battle.Unpin'}}{{else}}{{localize 'YAUS.Battle.Pin'}}{{/if}}">
+          <i class="fa-solid fa-thumbtack"></i>
+        </button>
+      {{/if}}
+      {{#unless pinned}}
+        <button type="button" class="battlefield-close" data-battlefield-close title="{{localize 'YAUS.Battle.HideForMe'}}">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      {{/unless}}
     </div>
   </header>
 

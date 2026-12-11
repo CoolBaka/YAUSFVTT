@@ -181,6 +181,50 @@ export async function saveBattlefieldPosition(scene, position) {
   return state;
 }
 
+export async function setBattlefieldPinned(scene, pinned, {
+  position = null,
+  canvasPosition = null
+} = {}) {
+  assertGM();
+  const state = getBattlefieldState(scene);
+  state.pinned = Boolean(pinned);
+  if (pinned) {
+    if (canvasPosition
+      && Number.isFinite(Number(canvasPosition.x))
+      && Number.isFinite(Number(canvasPosition.y))) {
+      state.canvasPosition = {
+        x: Number(canvasPosition.x),
+        y: Number(canvasPosition.y)
+      };
+    }
+    state.showAllNonce = Number(state.showAllNonce || 0) + 1;
+  } else {
+    state.canvasPosition = null;
+    if (position
+      && Number.isFinite(Number(position.left))
+      && Number.isFinite(Number(position.top))) {
+      state.position = {
+        left: Number(position.left),
+        top: Number(position.top)
+      };
+    }
+  }
+  await persist(state, scene);
+  return state;
+}
+
+export async function saveBattlefieldCanvasPosition(scene, position) {
+  assertGM();
+  const state = getBattlefieldState(scene);
+  if (!state.pinned) return state;
+  state.canvasPosition = {
+    x: Number(position?.x) || 0,
+    y: Number(position?.y) || 0
+  };
+  await persist(state, scene);
+  return state;
+}
+
 export async function placeTokensInBattlefield(scene, field, tokenIds = []) {
   assertGM();
   if (!BATTLEFIELD_FIELDS.some(entry => entry.id === field)) {

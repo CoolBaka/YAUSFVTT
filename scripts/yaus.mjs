@@ -289,6 +289,7 @@ Hooks.on("canvasReady", () => {
   battlefieldOverlay.refresh();
   actionOverlay.refresh();
 });
+Hooks.on("canvasPan", () => battlefieldOverlay.applyPinnedPosition());
 Hooks.on("canvasTearDown", () => battlefieldOverlay.hide());
 Hooks.on("renderSceneControls", () => battlefieldOverlay.updateControlState());
 Hooks.on("targetToken", () => battlefieldOverlay.refresh());

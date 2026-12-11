@@ -583,6 +583,8 @@
   "YAUS.Battle.Toggle": "Открыть / закрыть поле боя",
   "YAUS.Battle.ShowAll": "Показать поле боя всем игрокам",
   "YAUS.Battle.HideForMe": "Закрыть поле боя для меня",
+  "YAUS.Battle.Pin": "Закрепить поле боя на карте",
+  "YAUS.Battle.Unpin": "Открепить поле боя",
   "YAUS.Battle.TargetToken": "Сделать токен целью",
   "YAUS.Battle.MoveLeft": "Переместить в предыдущее поле",
   "YAUS.Battle.MoveRight": "Переместить в следующее поле",
