@@ -5,7 +5,8 @@ import { itemTypeIcon, itemTypeLabel, weaponAttackData } from "../helpers/items.
 import {
   addResource,
   deleteItem,
-  updateItem
+  updateItem,
+  updateResource
 } from "../services/actor-content.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 import { confirmDelete, openItemDialog } from "./form-dialogs.mjs";
@@ -29,8 +30,11 @@ export async function openItemViewer(actor, itemId) {
   const attack = weaponAttackData(item, actor);
   const showDefense = item.type === "armor";
   const damage = String(item.damage ?? "").trim();
+  const linkedResource = (actor.system.customResources ?? [])
+    .find(resource => resource.linkedItemId === itemId) ?? null;
   const context = {
     item,
+    linkedResource,
     typeIcon: itemTypeIcon(item.type),
     typeLabel: itemTypeLabel(item.type),
     effects,
@@ -52,6 +56,7 @@ export async function openItemViewer(actor, itemId) {
       description: game.i18n.localize("YAUS.ItemDialog.Description"),
       changeImage: game.i18n.localize("YAUS.ItemDialog.ChooseImage"),
       convertResource: game.i18n.localize("YAUS.ItemConvert.Button"),
+      linked: game.i18n.localize("YAUS.ItemConvert.LinkedTo"),
       noDetails: game.i18n.localize("YAUS.ItemViewer.NoDetails"),
       close: game.i18n.localize("YAUS.Common.Close")
     }
@@ -152,20 +157,39 @@ export async function openItemViewer(actor, itemId) {
                 label: game.i18n.localize("YAUS.ItemConvert.Keep")
               },
               {
+                action: "linked",
+                label: game.i18n.localize("YAUS.ItemConvert.Linked")
+              },
+              {
                 action: "cancel",
                 label: game.i18n.localize("YAUS.Common.Cancel")
               }
             ]
           });
-          if (choice !== "delete" && choice !== "keep") return;
-          await addResource(actor, {
-            name: current.name,
-            description: current.description ?? "",
-            type: "ordinary",
-            value: Math.max(0, Math.trunc(Number(current.quantity) || 0)),
-            max: null
-          });
-          if (choice === "delete") await deleteItem(actor, itemId);
+          if (choice !== "delete" && choice !== "keep" && choice !== "linked") return;
+          const currentLinked = (actor.system.customResources ?? [])
+            .find(resource => resource.linkedItemId === itemId) ?? null;
+          if (currentLinked) {
+            await updateResource(actor, currentLinked.id, {
+              name: current.name,
+              description: current.description ?? "",
+              type: currentLinked.type,
+              value: Math.max(0, Math.trunc(Number(current.quantity) || 0)),
+              max: currentLinked.max,
+              linkedItemId: current.id
+            });
+            if (choice === "delete") await deleteItem(actor, itemId);
+          } else {
+            await addResource(actor, {
+              name: current.name,
+              description: current.description ?? "",
+              type: "ordinary",
+              value: Math.max(0, Math.trunc(Number(current.quantity) || 0)),
+              max: null,
+              linkedItemId: choice === "linked" ? current.id : ""
+            });
+            if (choice === "delete") await deleteItem(actor, itemId);
+          }
           await dialog.close();
         } catch (error) {
           notifyError(error);

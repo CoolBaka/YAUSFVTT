@@ -88,6 +88,32 @@ Deferred:
 - Light-theme readability and remaining button customization fixes are deferred
   for a later revision.
 
+## 0.9.11 Target
+
+Implemented in 0.9.11:
+
+- **Readable skill names.** Skill names are left-aligned and wrap instead of
+  being clipped in the center of the card.
+- **Per-level skill effects.** Skill mechanical changes have a **per level**
+  checkbox. Per-level effects multiply their value by the skill level, so
+  Endurance 5 with `+1 Max HP (per level)` grants `+5 Max HP`. The built-in
+  Endurance skill is migrated to this behavior once per world.
+- **Linked item resources.** The item viewer's conversion dialog offers
+  **Linked**, which creates or updates an ordinary resource linked to the item
+  without deleting it. Item quantity and resource value stay synchronized in
+  both directions, and zero quantities do not delete either side.
+- **Effect source modifiers.** The **Resources & Modifiers** panel shows a
+  read-only modifier chip left of each manual modifier input. The chip totals
+  skill, feature, and equipped-item effects; hovering lists each source.
+- **Collapsible panels.** The Features and Equipped items & attacks panels have
+  minimize/expand buttons left of their Add buttons.
+- **Inline resource editing.** Inline custom-resource value/max edits now use
+  the resource update service so linked quantities and array data stay valid.
+
+Deferred:
+- Light-theme readability and remaining button customization fixes are deferred
+  for a later revision.
+
 ## 1. Purpose of this document
 
 This is the normative contract for AI agents and developers implementing the
@@ -318,7 +344,7 @@ Do not store parameter values as hard-coded named properties such as
     professional: false,
     default: false,                       // default skills cannot be renamed or removed
     description: "",
-    effects: [{ category: "stat", target: "stat.healthMax", value: 1 }]
+    effects: [{ category: "stat", target: "stat.healthMax", value: 1, perLevel: false }]
   }],
 
   resources: {
@@ -757,7 +783,8 @@ contracts except where stated.
     name: "Mana",
     type: "natural",      // "natural" | "ordinary"
     value: 3,
-    max: 10               // null or omitted = no maximum
+    max: 10,              // null or omitted = no maximum
+    linkedItemId: ""      // equipment item id for a linked item resource
   }]
   ```
 - **RESOURCE-002:** `natural` resources are always displayed before `ordinary`
@@ -1063,3 +1090,34 @@ contracts except where stated.
   synchronized with the Bar Brawl `bar1` and `bar2` entries. When a native bar
   attribute is set without a matching Bar Brawl entry, a default entry is
   created.
+
+## 26. Skill readability, per-level effects, and linked resources
+
+- **SKILL-009:** Skill names align to the left and wrap to multiple lines when
+  needed. They MUST NOT be centered or clipped with an ellipsis.
+- **EFFECT-001:** Mechanical changes support a `perLevel` boolean. Skill effects
+  marked per level multiply their value by the skill level when totals, summaries,
+  and source tooltips are calculated. Feature and item effects are not multiplied.
+- **EFFECT-002:** The skill editor exposes a **per level** checkbox on every
+  mechanical change row. The built-in Endurance effect is migrated once per world
+  from `+1 Max HP` to `+1 Max HP (per level)`.
+- **EFFECT-003:** The Resources & Modifiers panel shows a read-only chip left of
+  each manual modifier input. The chip displays the total effect modifier from
+  skills, features, and equipped items. Its tooltip lists each contributing
+  source and value. Manual modifiers are not included in the chip.
+- **LINK-001:** Converting an item to a resource offers **Linked** in addition to
+  the existing delete/keep choices. Linked conversion creates or updates an
+  ordinary resource with `linkedItemId` set to the equipment item id and does not
+  delete the item.
+- **LINK-002:** While linked, changing the item quantity updates the resource
+  value and changing the resource value updates the item quantity in the same
+  actor update.
+- **LINK-003:** Quantity and resource value may be `0`; zero does not delete a
+  linked item or its resource. Giving away a linked item's full quantity leaves
+  the item at `0`. Deleting the item clears the resource link but keeps the
+  resource.
+- **LINK-004:** Inline custom-resource value/max inputs and the action overlay use
+  the resource update service instead of array-index form paths.
+- **SHEET-015:** The Features and Equipped items & attacks panels have
+  minimize/expand buttons immediately left of their Add buttons. Collapsing hides
+  the corresponding list until expanded again.

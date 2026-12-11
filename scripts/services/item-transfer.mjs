@@ -64,7 +64,8 @@ export async function promptItemTransfer(sourceActor, item, targetActor) {
   if (!sourceActor.isOwner && !game.user.isGM) return null;
   if (!targetActor.isOwner && !game.user.isGM) return null;
 
-  const max = Math.max(1, Math.trunc(Number(item.quantity) || 1));
+  const max = Math.max(0, Math.trunc(Number(item.quantity) || 0));
+  if (max <= 0) return null;
   const content = `
     <div class="yaus-dialog-body">
       <p>${game.i18n.format("YAUS.ItemTransfer.Message", {
@@ -114,14 +115,17 @@ export async function promptItemTransfer(sourceActor, item, targetActor) {
       const index = equipment.findIndex(entry => entry.id === item.id);
       if (index < 0) return null;
       const sourceItem = equipment[index];
-      const sourceQuantity = Math.max(1, Math.trunc(Number(sourceItem.quantity) || 1));
+      const sourceQuantity = Math.max(0, Math.trunc(Number(sourceItem.quantity) || 0));
       const amount = Math.min(quantity, sourceQuantity);
-      if (amount >= sourceQuantity) {
+      if (amount <= 0) return null;
+      const linked = (sourceActor.system.customResources ?? [])
+        .some(resource => resource.linkedItemId === sourceItem.id);
+      if (amount >= sourceQuantity && !linked) {
         equipment.splice(index, 1);
       } else {
         equipment[index] = {
           ...sourceItem,
-          quantity: sourceQuantity - amount,
+          quantity: Math.max(0, sourceQuantity - amount),
           equipped: false
         };
       }

@@ -591,6 +591,12 @@
   font-weight: 700;
 }
 
+.panel-heading-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
 .subtle,
 .hint-line {
   color: var(--yaus-muted);
@@ -1008,6 +1014,32 @@
   color: var(--yaus-muted);
 }
 
+.settings-modifier-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.effect-modifier-chip {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  min-width: 34px;
+  padding: 3px 5px;
+  border: 1px solid var(--yaus-border);
+  border-radius: 5px;
+  background: var(--yaus-panel);
+  color: var(--yaus-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: help;
+}
+
+.effect-modifier-chip.has-sources {
+  color: var(--yaus-accent);
+  border-color: color-mix(in srgb, var(--yaus-accent) 40%, transparent);
+}
+
 .settings-inline-field input {
   width: 54px;
   height: 26px;
@@ -1215,6 +1247,10 @@
   align-items: start;
 }
 
+.skills-panel > .hint-line {
+  margin-bottom: 7px;
+}
+
 .features-panel .content-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1249,8 +1285,17 @@
 
 .skills-panel .skill-name {
   flex: 1;
-  white-space: nowrap;
+  white-space: normal;
+  overflow: visible;
   line-height: 1.2;
+  text-align: left;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  justify-content: flex-start;
+}
+
+.skills-panel .skill-name span {
+  text-align: left;
 }
 
 .skills-panel .skill-level {
@@ -1345,6 +1390,14 @@
 .inventory-effect-indicator {
   position: static;
   flex: 0 0 auto;
+  font-size: 10px;
+  pointer-events: auto;
+}
+
+.inventory-link-icon,
+.resource-link-icon {
+  flex: 0 0 auto;
+  color: var(--yaus-accent);
   font-size: 10px;
   pointer-events: auto;
 }
@@ -1935,9 +1988,11 @@
 
 .item-viewer-header-actions {
   display: flex;
+  flex-wrap: wrap;
   flex: 0 0 auto;
   gap: 5px;
   align-items: center;
+  justify-content: flex-end;
 }
 
 .item-viewer-quantity {
@@ -1946,6 +2001,19 @@
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
+}
+
+.item-linked-badge {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 3px 7px;
+  border: 1px solid color-mix(in srgb, var(--yaus-accent) 45%, transparent);
+  border-radius: 999px;
+  color: var(--yaus-accent);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .item-viewer-body {
@@ -2155,6 +2223,35 @@
   grid-template-columns: minmax(90px, 0.8fr) minmax(150px, 1.4fr) 70px 28px;
   gap: 5px;
   align-items: center;
+}
+
+.effect-row.skill-effect-row {
+  grid-template-columns: minmax(90px, 0.8fr) minmax(150px, 1.4fr) minmax(120px, 1.2fr) 28px;
+}
+
+.effect-value-field {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+}
+
+.effect-value-field > input[type="number"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.effect-per-level {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  white-space: nowrap;
+  color: var(--yaus-muted, var(--color-text-secondary, #666));
+  font-size: 10px;
+}
+
+.effect-per-level input {
+  margin: 0;
 }
 
 .effect-row select,

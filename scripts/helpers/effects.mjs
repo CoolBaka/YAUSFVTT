@@ -58,16 +58,25 @@ export function signedEffectValue(value) {
   return "0";
 }
 
-export function effectRows(effects, definitions = getParameterDefinitions()) {
-  return normalizeEffects(effects).map(effect => ({
-    ...effect,
-    label: effectTargetLabel(effect.target, definitions),
-    valueText: signedEffectValue(effect.value)
-  }));
+export function effectRows(effects, definitions = getParameterDefinitions(), level = null) {
+  const skillLevel = Number.isFinite(Number(level)) ? Math.max(0, Math.trunc(Number(level))) : null;
+  return normalizeEffects(effects).map(effect => {
+    const perLevel = Boolean(effect.perLevel);
+    const value = perLevel && skillLevel !== null ? effect.value * skillLevel : effect.value;
+    return {
+      ...effect,
+      value,
+      baseValue: effect.value,
+      perLevel,
+      perLevelLabel: perLevel ? game.i18n.localize("YAUS.Effects.PerLevel") : "",
+      label: effectTargetLabel(effect.target, definitions),
+      valueText: signedEffectValue(value)
+    };
+  });
 }
 
-export function summarizeEffects(effects, definitions = getParameterDefinitions()) {
-  return effectRows(effects, definitions)
-    .map(effect => `${effect.valueText} ${effect.label}`)
+export function summarizeEffects(effects, definitions = getParameterDefinitions(), level = null) {
+  return effectRows(effects, definitions, level)
+    .map(effect => `${effect.valueText} ${effect.label}${effect.perLevel ? ` (${effect.perLevelLabel})` : ""}`)
     .join("; ");
 }

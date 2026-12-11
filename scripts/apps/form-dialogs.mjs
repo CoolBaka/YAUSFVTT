@@ -75,7 +75,9 @@ function effectLabels() {
     mechanicalChanges: game.i18n.localize("YAUS.Effects.MechanicalChanges"),
     addEffect: game.i18n.localize("YAUS.Effects.Add"),
     removeEffect: game.i18n.localize("YAUS.Effects.Remove"),
-    effectValue: game.i18n.localize("YAUS.Effects.Value")
+    effectValue: game.i18n.localize("YAUS.Effects.Value"),
+    perLevel: game.i18n.localize("YAUS.Effects.PerLevel"),
+    perLevelHint: game.i18n.localize("YAUS.Effects.PerLevelHint")
   };
 }
 
@@ -83,7 +85,8 @@ function collectEffects(form) {
   return [...form.querySelectorAll("[data-effect-row]")].map(row => ({
     category: row.querySelector("[data-effect-category]")?.value ?? "stat",
     target: row.querySelector("[data-effect-target]")?.value ?? "",
-    value: Number(row.querySelector("[data-effect-value]")?.value ?? 0)
+    value: Number(row.querySelector("[data-effect-value]")?.value ?? 0),
+    perLevel: Boolean(row.querySelector("[data-effect-per-level]")?.checked)
   })).filter(effect => effect.target);
 }
 

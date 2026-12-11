@@ -31,7 +31,7 @@ const DEFAULT_DEFINITIONS = Object.freeze([
     weaponDefault: "",
     description: "",
     effects: [
-      { category: "stat", target: "stat.healthMax", value: 1 }
+      { category: "stat", target: "stat.healthMax", value: 1, perLevel: true }
     ]
   },
   {

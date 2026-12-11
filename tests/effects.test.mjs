@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  collectEffectSources,
   collectEffectTotals,
   normalizeEffect,
   normalizeEffects
@@ -21,6 +22,12 @@ test("effects normalize target categories and ignore zero values", () => {
     category: "stat",
     target: "stat.healthMax",
     value: -1
+  });
+  assert.deepEqual(normalizeEffect({ target: "stat.healthMax", value: 1, perLevel: true }), {
+    category: "stat",
+    target: "stat.healthMax",
+    value: 1,
+    perLevel: true
   });
   assert.equal(normalizeEffect({ target: "stat.healthMax", value: 0 }), null);
   assert.deepEqual(
@@ -58,6 +65,61 @@ test("effect totals include skills, features, and only equipped items", () => {
   assert.equal(totals.stats.initiative, undefined);
 });
 
+test("per-level skill effects multiply by skill level", () => {
+  const totals = collectEffectTotals({
+    skills: [{
+      name: "Endurance",
+      level: 5,
+      effects: [{ target: "stat.healthMax", value: 1, perLevel: true }]
+    }],
+    features: [{
+      effects: [{ target: "stat.healthMax", value: 2, perLevel: true }]
+    }]
+  });
+  assert.equal(totals.stats.healthMax, 7);
+});
+
+test("effect sources list effective skill, feature, and item values", () => {
+  const sources = collectEffectSources({
+    skills: [{
+      id: "endurance",
+      name: "Endurance",
+      level: 5,
+      effects: [{ target: "stat.healthMax", value: 1, perLevel: true }]
+    }],
+    features: [{
+      id: "tough",
+      name: "Tough",
+      effects: [{ target: "stat.healthMax", value: 2 }]
+    }],
+    equipment: [
+      {
+        id: "mail",
+        name: "Mail",
+        type: "armor",
+        equipped: true,
+        defense: 2,
+        effects: [{ target: "stat.defense", value: 1 }]
+      },
+      {
+        name: "Cloak",
+        type: "clothing",
+        equipped: false,
+        defense: 9,
+        effects: [{ target: "stat.defense", value: 5 }]
+      }
+    ]
+  });
+
+  assert.deepEqual(sources.stats.healthMax, [
+    { id: "endurance", name: "Endurance", kind: "skill", value: 5, perLevel: true, level: 5 },
+    { id: "tough", name: "Tough", kind: "feature", value: 2, perLevel: false, level: null }
+  ]);
+  assert.deepEqual(sources.stats.defense, [
+    { id: "mail", name: "Mail", kind: "item", value: 3, perLevel: false, level: null }
+  ]);
+});
+
 test("default skills include the six requested entries at level zero", () => {
   const definitions = defaultSkillDefinitions();
   assert.deepEqual(
@@ -73,7 +135,7 @@ test("default skills include the six requested entries at level zero", () => {
   );
   assert.equal(definitions.find(skill => skill.id === "default-shooting").professional, true);
   assert.deepEqual(definitions.find(skill => skill.id === "default-endurance").effects, [
-    { category: "stat", target: "stat.healthMax", value: 1 }
+    { category: "stat", target: "stat.healthMax", value: 1, perLevel: true }
   ]);
 
   const actorSkills = actorSkillsFromDefaults(definitions);

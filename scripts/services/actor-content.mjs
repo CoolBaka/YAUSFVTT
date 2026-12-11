@@ -81,7 +81,8 @@ function normalizeResourceData(data, current = {}) {
     description: String(pick("description") ?? ""),
     type,
     value,
-    max
+    max,
+    linkedItemId: String(pick("linkedItemId") ?? "")
   };
 }
 
@@ -150,7 +151,7 @@ function normalizeItemData(data, current = {}) {
     name: ensureSkillName(pick("name")),
     description: String(pick("description") ?? ""),
     type,
-    quantity: integerField(pick("quantity"), 1, { min: 1 }),
+    quantity: integerField(pick("quantity"), 1, { min: 0 }),
     img: String(pick("img") ?? ""),
     equipped: Boolean(current.equipped),
     defense: type === "armor" ? integerField(pick("defense"), 0) : 0,
@@ -197,9 +198,18 @@ export async function deleteItem(actor, itemId) {
   if (!equipment.some(entry => entry.id === itemId)) {
     throw new YausRuleError("unknownItem");
   }
-  await actor.update({
+  const resources = actor.system.toObject().customResources ?? [];
+  let resourcesChanged = false;
+  for (let index = 0; index < resources.length; index += 1) {
+    if (resources[index].linkedItemId !== itemId) continue;
+    resources[index] = { ...resources[index], linkedItemId: "" };
+    resourcesChanged = true;
+  }
+  const update = {
     "system.equipment": equipment.filter(entry => entry.id !== itemId)
-  });
+  };
+  if (resourcesChanged) update["system.customResources"] = resources;
+  await actor.update(update);
 }
 
 export async function toggleItemEquipped(actor, itemId) {

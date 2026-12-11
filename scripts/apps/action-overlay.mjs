@@ -9,6 +9,7 @@ import { getActionOverlayTheme } from "../settings.mjs";
 import { hexToRgba } from "../helpers/theme.mjs";
 import { actorStressState, stressWarningMessage } from "../helpers/actor-conditions.mjs";
 import { notifyError } from "../services/actor-state.mjs";
+import { updateResource } from "../services/actor-content.mjs";
 import { YausRollDialog } from "./roll-dialog.mjs";
 
 const { renderTemplate } = foundry.applications.handlebars;
@@ -374,7 +375,15 @@ class ActionOverlay {
     }
     this.localUpdate = true;
     try {
-      await this.actor.update({ [input.dataset.actorField]: value });
+      const field = String(input.dataset.actorField ?? "");
+      const resourceMatch = /^system\.customResources\.(\d+)\.value$/.exec(field);
+      if (resourceMatch) {
+        const resource = (this.actor.system.customResources ?? [])[Number(resourceMatch[1])];
+        if (!resource) return;
+        await updateResource(this.actor, resource.id, { value });
+      } else {
+        await this.actor.update({ [field]: value });
+      }
       this.updateBarFill(input);
     } catch (error) {
       notifyError(error);

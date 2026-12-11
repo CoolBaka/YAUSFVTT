@@ -41,9 +41,9 @@ import {
   themeFromForm
 } from "../helpers/theme.mjs";
 import {
-  effectRows,
   summarizeEffects
 } from "../helpers/effects.mjs";
+import { collectEffectSources } from "../rules/effects.mjs";
 import { sortedResourceEntries } from "../helpers/resources.mjs";
 import {
   COLOR_THEME_PRESETS,
@@ -154,6 +154,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       editFeature: YausActorSheet._onEditFeature,
       deleteFeature: YausActorSheet._onDeleteFeature,
       showFeatureDescription: YausActorSheet._onShowFeatureDescription,
+      toggleFeaturesCollapsed: YausActorSheet._onToggleFeaturesCollapsed,
       addResource: YausActorSheet._onAddResource,
       editResource: YausActorSheet._onEditResource,
       deleteResource: YausActorSheet._onDeleteResource,
@@ -168,6 +169,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollCustomAttack: YausActorSheet._onRollCustomAttack,
       rollWeapon: YausActorSheet._onRollWeapon,
       rollFists: YausActorSheet._onRollFists,
+      toggleEquippedCollapsed: YausActorSheet._onToggleEquippedCollapsed,
       confirmCreation: YausActorSheet._onConfirmCreation,
       randomizeNpc: YausActorSheet._onRandomizeNpc,
       confirmNpcRandom: YausActorSheet._onConfirmNpcRandom,
@@ -238,6 +240,28 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const experience = Number(system.experience);
     const skillList = Array.from(system.skills ?? []);
     const professionalTotal = professionalCount(skillList);
+    const effectSources = collectEffectSources({
+      skills: skillList,
+      features: system.features ?? [],
+      equipment: system.equipment ?? []
+    });
+    const modifierFor = target => {
+      const entries = effectSources.stats[target] ?? [];
+      const total = entries.reduce((sum, entry) => sum + Number(entry.value ?? 0), 0);
+      return {
+        total,
+        text: signedValue(total),
+        hasSources: entries.length > 0,
+        tooltip: entries.length
+          ? entries.map(entry => {
+            const suffix = entry.perLevel
+              ? ` (${game.i18n.localize("YAUS.Effects.PerLevel")})`
+              : "";
+            return `${entry.name}: ${signedValue(entry.value)}${suffix}`;
+          }).join("\n")
+          : game.i18n.localize("YAUS.Effects.NoSources")
+      };
+    };
     const parameterCurrency = phase === PHASES.CREATION ? labels.pp : labels.exp;
     const skillCurrency = phase === PHASES.CREATION ? labels.sp : labels.exp;
     const fundsFor = type => {
@@ -363,7 +387,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         ...skill,
         isDefault: Boolean(skill.default),
         hasEffects: (skill.effects?.length ?? 0) > 0,
-        effectSummary: summarizeEffects(skill.effects, definitions),
+        effectSummary: summarizeEffects(skill.effects, definitions, skill.level),
         canIncrease,
         canDecrease: isEditable && skill.level > 0,
         increaseHint,
@@ -440,12 +464,20 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       ?? 0
     );
     const itemIcons = getItemTypeIcons();
+    const linkedResourceByItem = new Map(
+      (system.customResources ?? [])
+        .filter(resource => resource.linkedItemId)
+        .map(resource => [resource.linkedItemId, resource])
+    );
+    const equipmentById = new Map((system.equipment ?? []).map(item => [item.id, item]));
     const items = Array.from(system.equipment ?? []).map(item => ({
       ...item,
       typeIcon: itemTypeIcon(item.type, itemIcons),
       typeLabel: itemTypeLabel(item.type),
       hasEffects: (item.effects?.length ?? 0) > 0,
       effectSummary: summarizeEffects(item.effects, definitions),
+      linkedResource: linkedResourceByItem.get(item.id) ?? null,
+      linkedResourceName: linkedResourceByItem.get(item.id)?.name ?? "",
       equipTitle: game.i18n.localize(
         item.equipped ? "YAUS.Inventory.Unequip" : "YAUS.Inventory.Equip"
       ),
@@ -483,7 +515,14 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       attack: customAttackData(attack, actor)
     }));
     const fists = fistsAttackData(actor);
-    const resources = sortedResourceEntries(system.customResources ?? []);
+    const resources = sortedResourceEntries(system.customResources ?? []).map(resource => {
+      const linkedItem = resource.linkedItemId ? equipmentById.get(resource.linkedItemId) ?? null : null;
+      return {
+        ...resource,
+        linkedItem,
+        linkedItemName: linkedItem?.name ?? ""
+      };
+    });
     const naturalResources = resources.filter(resource => resource.type === "natural");
     const ordinaryResources = resources.filter(resource => resource.type !== "natural");
     const headerResources = resources.slice(0, 4);
@@ -525,6 +564,14 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       maxEquippedArmor,
       fists,
       hasFeatures: (system.features ?? []).length > 0,
+      featuresCollapsed: this._featuresCollapsed === true,
+      equippedCollapsed: this._equippedCollapsed === true,
+      effectModifiers: {
+        healthMax: modifierFor("healthMax"),
+        stressMax: modifierFor("stressMax"),
+        defense: modifierFor("defense"),
+        initiative: modifierFor("initiative")
+      },
       resources,
       naturalResources,
       ordinaryResources,
@@ -570,6 +617,29 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   _onRender(context, options) {
     super._onRender(context, options);
     actionOverlay.noteActor(this.actor);
+    for (const input of this.element?.querySelectorAll(
+      "input[data-resource-value], input[data-resource-max]"
+    ) ?? []) {
+      input.addEventListener("change", async event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const resource = (this.actor.system.customResources ?? [])
+          .find(entry => entry.id === input.dataset.resourceId);
+        if (!resource) return;
+        const patch = {};
+        if (input.hasAttribute("data-resource-value")) {
+          patch.value = Math.max(0, Math.trunc(Number(input.value) || 0));
+        } else {
+          const raw = String(input.value ?? "").trim();
+          patch.max = raw === "" ? null : Math.max(0, Math.trunc(Number(raw) || 0));
+        }
+        try {
+          await updateResource(this.actor, resource.id, patch);
+        } catch (error) {
+          notifyError(error);
+        }
+      });
+    }
     const biographyInput = this.element?.querySelector("[data-biography-input]");
     biographyInput?.addEventListener("change", event => event.stopPropagation());
     biographyInput?.addEventListener("input", event => event.stopPropagation());
@@ -790,6 +860,16 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     } catch (error) {
       notifyError(error);
     }
+  }
+
+  static async _onToggleFeaturesCollapsed() {
+    this._featuresCollapsed = this._featuresCollapsed !== true;
+    await this.render();
+  }
+
+  static async _onToggleEquippedCollapsed() {
+    this._equippedCollapsed = this._equippedCollapsed !== true;
+    await this.render();
   }
 
   static async _onAddResource() {

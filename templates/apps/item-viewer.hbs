@@ -5,6 +5,11 @@
       <span class="item-viewer-type"><i class="{{typeIcon}}"></i> {{typeLabel}}</span>
     </div>
     <div class="item-viewer-header-actions">
+      {{#if linkedResource}}
+        <span class="item-linked-badge" title="{{labels.linked}} {{linkedResource.name}}">
+          <i class="fa-solid fa-link"></i> {{linkedResource.name}}
+        </span>
+      {{/if}}
       <span class="item-viewer-quantity">×{{item.quantity}}</span>
       <button type="button" class="secondary-button item-convert-button" data-convert-resource title="{{labels.convertResource}}">
         <i class="fa-solid fa-layer-group"></i> {{labels.convertResource}}

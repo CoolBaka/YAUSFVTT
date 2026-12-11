@@ -17,8 +17,10 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Character creation points, confirmation, EXP advancement, and refunds.
 - Free-form ordinary/professional skills, features, and equipment.
 - Custom 2d6 rolls with face mapping, critical results, modifiers, and optional difficulty.
+- Per-level skill mechanical changes and linked item/resource quantities.
 - NPC Weak/Normal/Strong random generation.
 - Native portrait and token artwork fields.
+- Optional Bar Brawl token resource integration.
 - Per-actor and global appearance settings.
 - English and Russian localization.
 

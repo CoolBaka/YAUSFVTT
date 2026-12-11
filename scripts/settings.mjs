@@ -48,7 +48,8 @@ export const SETTING_KEYS = Object.freeze({
   ACTION_OVERLAY_THEME: "actionOverlayTheme",
   DIALOG_THEME: "dialogTheme",
   COLOR_THEME_PRESET: "colorThemePreset",
-  BAR_BRAWL_DEFAULTS: "barBrawlDefaults"
+  BAR_BRAWL_DEFAULTS: "barBrawlDefaults",
+  DEFAULT_SKILLS_PER_LEVEL_MIGRATED: "defaultSkillsPerLevelMigrated"
 });
 
 export const DEFAULT_FISTS_DAMAGE_FORMULA = "{parameter} + {skill}";
@@ -280,6 +281,14 @@ export function registerSettings() {
     config: false,
     type: Object,
     default: {}
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.DEFAULT_SKILLS_PER_LEVEL_MIGRATED, {
+    name: "Default skills per-level migration",
+    scope: "world",
+    config: false,
+    type: Boolean,
+    default: false
   });
 }
 

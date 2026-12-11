@@ -38,10 +38,15 @@ export function normalizeEffect(raw) {
   if (!category) return null;
 
   const target = targetCategory ? rawTarget : `${category}.${rawTarget}`;
+  const perLevel = raw.perLevel === true
+    || raw.perLevel === "true"
+    || raw.perLevel === "on"
+    || raw.perLevel === 1;
   return {
     category,
     target,
-    value: Math.trunc(value)
+    value: Math.trunc(value),
+    ...(perLevel ? { perLevel: true } : {})
   };
 }
 
@@ -63,17 +68,20 @@ export function normalizeEffects(source) {
 export function collectEffectTotals({ skills = [], features = [], equipment = [] } = {}) {
   const totals = { parameters: {}, stats: {}, variables: {} };
   const buckets = { parameter: "parameters", stat: "stats", variable: "variables" };
-  const add = effects => {
+  const add = (effects, level = 1) => {
     for (const effect of normalizeEffects(effects)) {
       const [category, ...parts] = effect.target.split(".");
       const id = parts.join(".");
       const bucket = buckets[category];
       if (!id || !bucket) continue;
-      totals[bucket][id] = (totals[bucket][id] ?? 0) + effect.value;
+      const multiplier = effect.perLevel ? Math.max(0, Math.trunc(Number(level) || 0)) : 1;
+      const value = effect.value * multiplier;
+      if (!value) continue;
+      totals[bucket][id] = (totals[bucket][id] ?? 0) + value;
     }
   };
 
-  for (const skill of skills ?? []) add(skill?.effects);
+  for (const skill of skills ?? []) add(skill?.effects, skill?.level ?? 0);
   for (const feature of features ?? []) add(feature?.effects);
 
   for (const item of equipment ?? []) {
@@ -88,4 +96,71 @@ export function collectEffectTotals({ skills = [], features = [], equipment = []
   }
 
   return totals;
+}
+
+/**
+ * Collect per-target effect sources for tooltips and read-only modifier chips.
+ * Skill effects marked per-level use their effective value at the skill level.
+ *
+ * @param {{skills?: object[], features?: object[], equipment?: object[]}} [source]
+ * @returns {{parameters: Record<string, object[]>, stats: Record<string, object[]>, variables: Record<string, object[]>}}
+ */
+export function collectEffectSources({ skills = [], features = [], equipment = [] } = {}) {
+  const sources = { parameters: {}, stats: {}, variables: {} };
+  const buckets = { parameter: "parameters", stat: "stats", variable: "variables" };
+  const add = (effects, { id, name, kind, level = 1 }) => {
+    for (const effect of normalizeEffects(effects)) {
+      const [category, ...parts] = effect.target.split(".");
+      const idPart = parts.join(".");
+      const bucket = buckets[category];
+      if (!idPart || !bucket) continue;
+      const multiplier = effect.perLevel ? Math.max(0, Math.trunc(Number(level) || 0)) : 1;
+      const value = effect.value * multiplier;
+      if (!value) continue;
+      const entries = sources[bucket][idPart] ??= [];
+      const existing = entries.find(entry => entry.id === id && entry.kind === kind);
+      if (existing) {
+        existing.value += value;
+        existing.perLevel ||= Boolean(effect.perLevel);
+      } else {
+        entries.push({
+          id,
+          name,
+          kind,
+          value,
+          perLevel: Boolean(effect.perLevel),
+          level: effect.perLevel ? Math.max(0, Math.trunc(Number(level) || 0)) : null
+        });
+      }
+    }
+  };
+
+  for (const skill of skills ?? []) {
+    add(skill?.effects, { id: skill?.id ?? "", name: skill?.name ?? "", kind: "skill", level: skill?.level ?? 0 });
+  }
+  for (const feature of features ?? []) {
+    add(feature?.effects, { id: feature?.id ?? "", name: feature?.name ?? "", kind: "feature" });
+  }
+  for (const item of equipment ?? []) {
+    if (!item?.equipped) continue;
+    add(item.effects, { id: item?.id ?? "", name: item?.name ?? "", kind: "item" });
+    if (item.type === "armor") {
+      const defense = Number(item.defense);
+      if (Number.isFinite(defense) && defense !== 0) {
+        const entries = sources.stats.defense ??= [];
+        const existing = entries.find(entry => entry.id === item.id && entry.kind === "item");
+        if (existing) existing.value += Math.trunc(defense);
+        else entries.push({
+          id: item.id,
+          name: item.name ?? "",
+          kind: "item",
+          value: Math.trunc(defense),
+          perLevel: false,
+          level: null
+        });
+      }
+    }
+  }
+
+  return sources;
 }

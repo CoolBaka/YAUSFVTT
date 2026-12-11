@@ -24,7 +24,8 @@ export const effectSchema = () => new fields.SchemaField({
     blank: false,
     initial: "stat.healthMax"
   }),
-  value: new fields.NumberField({ required: true, integer: true, initial: 0 })
+  value: new fields.NumberField({ required: true, integer: true, initial: 0 }),
+  perLevel: new fields.BooleanField({ required: true, initial: false })
 });
 
 const skillSchema = () => new fields.SchemaField({
@@ -69,7 +70,8 @@ const resourceSchema = () => new fields.SchemaField({
     integer: true,
     min: 0,
     initial: null
-  })
+  }),
+  linkedItemId: new fields.StringField({ required: true, blank: true, initial: "" })
 });
 
 export const rangeModifiersSchema = () => new fields.SchemaField(
@@ -96,7 +98,7 @@ const equipmentSchema = () => new fields.SchemaField({
     choices: ITEM_TYPES,
     initial: "misc"
   }),
-  quantity: new fields.NumberField({ required: true, integer: true, min: 1, initial: 1 }),
+  quantity: new fields.NumberField({ required: true, integer: true, min: 0, initial: 1 }),
   img: new fields.StringField({ required: true, blank: true, initial: "" }),
   equipped: new fields.BooleanField({ required: true, initial: false }),
   defense: new fields.NumberField({ required: true, integer: true, initial: 0 }),

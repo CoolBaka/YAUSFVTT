@@ -40,6 +40,7 @@ import {
   readInventoryDragData
 } from "./services/item-transfer.mjs";
 import { registerChatActions } from "./services/chat-actions.mjs";
+import { synchronizeLinkedResourceQuantities } from "./services/linked-resources.mjs";
 
 const actorDirectoryDropTargets = new WeakSet();
 const BAR_BRAWL_MENU_ID = "barBrawlIntegration";
@@ -112,6 +113,58 @@ async function ensureLinkedPrototypeTokens() {
   }
 }
 
+function isLegacyEnduranceEffect(effects) {
+  if (!Array.isArray(effects) || effects.length !== 1) return false;
+  const effect = effects[0];
+  return effect?.target === "stat.healthMax"
+    && Number(effect.value) === 1
+    && effect.perLevel !== true;
+}
+
+/** Upgrade the built-in Endurance effect to per-level once per world. */
+async function migrateEndurancePerLevel() {
+  if (!game.user.isGM) return;
+  if (game.settings.get(SYSTEM_ID, SETTING_KEYS.DEFAULT_SKILLS_PER_LEVEL_MIGRATED)) return;
+
+  const defaults = getDefaultSkills();
+  let defaultsChanged = false;
+  const nextDefaults = defaults.map(skill => {
+    if (skill.id !== "default-endurance" || !isLegacyEnduranceEffect(skill.effects)) {
+      return skill;
+    }
+    defaultsChanged = true;
+    return {
+      ...skill,
+      effects: [{ ...skill.effects[0], perLevel: true }]
+    };
+  });
+  if (defaultsChanged) {
+    await game.settings.set(SYSTEM_ID, SETTING_KEYS.DEFAULT_SKILLS, nextDefaults);
+  }
+
+  const updates = [];
+  for (const actor of game.actors) {
+    if (!["character", "npc"].includes(actor.type)) continue;
+    const skills = actor.system.toObject().skills ?? [];
+    let changed = false;
+    const next = skills.map(skill => {
+      if (skill.id !== "default-endurance"
+        || !skill.default
+        || !isLegacyEnduranceEffect(skill.effects)) {
+        return skill;
+      }
+      changed = true;
+      return {
+        ...skill,
+        effects: [{ ...skill.effects[0], perLevel: true }]
+      };
+    });
+    if (changed) updates.push({ _id: actor.id, "system.skills": next });
+  }
+  if (updates.length) await Actor.updateDocuments(updates);
+  await game.settings.set(SYSTEM_ID, SETTING_KEYS.DEFAULT_SKILLS_PER_LEVEL_MIGRATED, true);
+}
+
 Hooks.on("renderActorDirectory", (app, element) => {
   installActorDirectoryDropTarget(app, element);
 });
@@ -148,6 +201,11 @@ Hooks.once("init", () => {
     if (foundry.utils.getProperty(data, "actorLink") === undefined) {
       token.updateSource({ actorLink: true });
     }
+  });
+
+  Hooks.on("preUpdateActor", (actor, changes) => {
+    if (!["character", "npc"].includes(actor?.type)) return;
+    synchronizeLinkedResourceQuantities(actor, changes);
   });
 
   Hooks.on("modifyTokenAttribute", ({ attribute, value, isDelta, isBar }, updates, actor) => {
@@ -364,6 +422,11 @@ Hooks.on("updateSetting", setting => {
 Hooks.once("ready", async () => {
   patchTokenResourceAttributes();
   await ensureLinkedPrototypeTokens();
+  try {
+    await migrateEndurancePerLevel();
+  } catch (error) {
+    console.error("YAUS | Failed to migrate Endurance per-level effect", error);
+  }
   if (game.modules.get("barbrawl")?.active) {
     game.settings.registerMenu(SYSTEM_ID, BAR_BRAWL_MENU_ID, {
       name: "YAUS.BarBrawl.Menu.Name",

@@ -64,7 +64,7 @@
                   <label class="natural-resource header-resource {{resource.type}}" title="{{resource.description}}">
                     <span class="natural-resource-name header-resource-name">{{resource.name}}</span>
                     <span class="stat-value-line">
-                      <input type="number" name="system.customResources.{{resource.index}}.value" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} aria-label="{{resource.name}}" />
+                      <input type="number" data-resource-value data-resource-id="{{resource.id}}" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} aria-label="{{resource.name}}" />
                       {{#if resource.hasMax}}<em>/ {{resource.max}}</em>{{/if}}
                     </span>
                   </label>
@@ -169,37 +169,45 @@
             <div>
               <h3>{{localize "YAUS.Features.Title"}}</h3>
             </div>
-            <button type="button" class="primary-button" data-action="addFeature" {{#unless isEditable}}disabled{{/unless}}>
-              <i class="fa-solid fa-plus"></i> {{localize "YAUS.Features.Add"}}
-            </button>
-          </div>
-          {{#if hasFeatures}}
-            <div class="content-list feature-grid">
-              {{#each features as |feature|}}
-                <article class="content-row feature-row {{#if feature.hasEffects}}has-effects{{/if}}" data-action="showFeatureDescription" data-feature-id="{{feature.id}}" tabindex="0" role="button" title="{{localize 'YAUS.Feature.Open'}}">
-                  {{#if feature.hasEffects}}
-                    <i class="effect-indicator fa-solid fa-gear" title="{{localize 'YAUS.Effects.Indicator'}}: {{feature.effectSummary}}"></i>
-                  {{/if}}
-                  <div class="content-main">
-                    <span class="feature-title">
-                      <strong>{{feature.name}}</strong>
-                    </span>
-                    <div class="content-actions feature-actions">
-                      <button type="button" class="icon-button" data-action="editFeature" data-feature-id="{{feature.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}><i class="fa-solid fa-pen"></i></button>
-                      <button type="button" class="icon-button danger" data-action="deleteFeature" data-feature-id="{{feature.id}}" title="{{localize 'YAUS.Common.Delete'}}" {{#unless @root.isEditable}}disabled{{/unless}}><i class="fa-solid fa-trash"></i></button>
-                    </div>
-                    <i class="{{feature.kindIcon}} feature-kind-icon {{feature.kind}}" title="{{feature.kindLabel}}" aria-label="{{feature.kindLabel}}"></i>
-                  </div>
-                  {{#if feature.description}}<div class="content-description feature-description">{{feature.description}}</div>{{/if}}
-                  {{#if feature.showRemovedOn}}
-                    <div class="feature-removed-on">{{localize "YAUS.Feature.RemovedOn"}}: {{feature.removedOn}}</div>
-                  {{/if}}
-                </article>
-              {{/each}}
+            <div class="panel-heading-actions">
+              <button type="button" class="icon-button" data-action="toggleFeaturesCollapsed"
+                      title="{{#if featuresCollapsed}}{{localize 'YAUS.Features.Expand'}}{{else}}{{localize 'YAUS.Features.Collapse'}}{{/if}}">
+                <i class="fa-solid {{#if featuresCollapsed}}fa-chevron-down{{else}}fa-chevron-up{{/if}}"></i>
+              </button>
+              <button type="button" class="primary-button" data-action="addFeature" {{#unless isEditable}}disabled{{/unless}}>
+                <i class="fa-solid fa-plus"></i> {{localize "YAUS.Features.Add"}}
+              </button>
             </div>
-          {{else}}
-            <p class="empty-state">{{localize "YAUS.Features.Empty"}}</p>
-          {{/if}}
+          </div>
+          {{#unless featuresCollapsed}}
+            {{#if hasFeatures}}
+              <div class="content-list feature-grid">
+                {{#each features as |feature|}}
+                  <article class="content-row feature-row {{#if feature.hasEffects}}has-effects{{/if}}" data-action="showFeatureDescription" data-feature-id="{{feature.id}}" tabindex="0" role="button" title="{{localize 'YAUS.Feature.Open'}}">
+                    {{#if feature.hasEffects}}
+                      <i class="effect-indicator fa-solid fa-gear" title="{{localize 'YAUS.Effects.Indicator'}}: {{feature.effectSummary}}"></i>
+                    {{/if}}
+                    <div class="content-main">
+                      <span class="feature-title">
+                        <strong>{{feature.name}}</strong>
+                      </span>
+                      <div class="content-actions feature-actions">
+                        <button type="button" class="icon-button" data-action="editFeature" data-feature-id="{{feature.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}><i class="fa-solid fa-pen"></i></button>
+                        <button type="button" class="icon-button danger" data-action="deleteFeature" data-feature-id="{{feature.id}}" title="{{localize 'YAUS.Common.Delete'}}" {{#unless @root.isEditable}}disabled{{/unless}}><i class="fa-solid fa-trash"></i></button>
+                      </div>
+                      <i class="{{feature.kindIcon}} feature-kind-icon {{feature.kind}}" title="{{feature.kindLabel}}" aria-label="{{feature.kindLabel}}"></i>
+                    </div>
+                    {{#if feature.description}}<div class="content-description feature-description">{{feature.description}}</div>{{/if}}
+                    {{#if feature.showRemovedOn}}
+                      <div class="feature-removed-on">{{localize "YAUS.Feature.RemovedOn"}}: {{feature.removedOn}}</div>
+                    {{/if}}
+                  </article>
+                {{/each}}
+              </div>
+            {{else}}
+              <p class="empty-state">{{localize "YAUS.Features.Empty"}}</p>
+            {{/if}}
+          {{/unless}}
         </section>
 
         <section class="panel equipped-panel dashboard-equipped">
@@ -207,11 +215,18 @@
             <div>
               <h3>{{localize "YAUS.Equipped.Title"}}</h3>
             </div>
-            <button type="button" class="primary-button" data-action="addAttack" {{#unless isEditable}}disabled{{/unless}}>
-              <i class="fa-solid fa-plus"></i> {{localize "YAUS.Equipped.Add"}}
-            </button>
+            <div class="panel-heading-actions">
+              <button type="button" class="icon-button" data-action="toggleEquippedCollapsed"
+                      title="{{#if equippedCollapsed}}{{localize 'YAUS.Equipped.Expand'}}{{else}}{{localize 'YAUS.Equipped.Collapse'}}{{/if}}">
+                <i class="fa-solid {{#if equippedCollapsed}}fa-chevron-down{{else}}fa-chevron-up{{/if}}"></i>
+              </button>
+              <button type="button" class="primary-button" data-action="addAttack" {{#unless isEditable}}disabled{{/unless}}>
+                <i class="fa-solid fa-plus"></i> {{localize "YAUS.Equipped.Add"}}
+              </button>
+            </div>
           </div>
-          <div class="content-list equipped-list">
+          {{#unless equippedCollapsed}}
+            <div class="content-list equipped-list">
             <article class="content-row equipped-row equipped-fists">
               <i class="fa-solid fa-hand-fist equipped-type-icon" aria-hidden="true"></i>
               <div class="content-main">
@@ -273,6 +288,7 @@
               </article>
             {{/each}}
           </div>
+          {{/unless}}
         </section>
 
         <section class="panel token-panel dashboard-token">
@@ -409,6 +425,9 @@
                         {{#if item.hasEffects}}
                           <i class="effect-indicator inventory-effect-indicator fa-solid fa-gear" title="{{localize 'YAUS.Effects.Indicator'}}: {{item.effectSummary}}"></i>
                         {{/if}}
+                        {{#if item.linkedResource}}
+                          <i class="fa-solid fa-link inventory-link-icon" title="{{localize 'YAUS.ItemConvert.LinkedTo'}} {{item.linkedResourceName}}"></i>
+                        {{/if}}
                       </div>
                     </td>
                     <td class="inventory-type-cell">
@@ -484,14 +503,17 @@
                   <div class="resource-main">
                     <strong>{{resource.name}}</strong>
                     <span class="resource-type-badge {{resource.type}}">{{resource.typeLabel}}</span>
+                    {{#if resource.linkedItemName}}
+                      <i class="fa-solid fa-link resource-link-icon" title="{{localize 'YAUS.ItemConvert.LinkedTo'}} {{resource.linkedItemName}}"></i>
+                    {{/if}}
                   </div>
                   <label class="resource-value-field">
                     <span>{{localize "YAUS.Resource.Value"}}</span>
-                    <input type="number" name="system.customResources.{{resource.index}}.value" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} />
+                    <input type="number" data-resource-value data-resource-id="{{resource.id}}" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} />
                   </label>
                   <label class="resource-value-field">
                     <span>{{localize "YAUS.Resource.Max"}}</span>
-                    <input type="number" name="system.customResources.{{resource.index}}.max" value="{{#if resource.hasMax}}{{resource.max}}{{/if}}" min="0" step="1" placeholder="—" {{#unless @root.isEditable}}disabled{{/unless}} />
+                    <input type="number" data-resource-max data-resource-id="{{resource.id}}" value="{{#if resource.hasMax}}{{resource.max}}{{/if}}" min="0" step="1" placeholder="—" {{#unless @root.isEditable}}disabled{{/unless}} />
                   </label>
                   <div class="content-actions">
                     <button type="button" class="icon-button" data-action="editResource" data-resource-id="{{resource.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
@@ -513,14 +535,17 @@
                   <div class="resource-main">
                     <strong>{{resource.name}}</strong>
                     <span class="resource-type-badge {{resource.type}}">{{resource.typeLabel}}</span>
+                    {{#if resource.linkedItemName}}
+                      <i class="fa-solid fa-link resource-link-icon" title="{{localize 'YAUS.ItemConvert.LinkedTo'}} {{resource.linkedItemName}}"></i>
+                    {{/if}}
                   </div>
                   <label class="resource-value-field">
                     <span>{{localize "YAUS.Resource.Value"}}</span>
-                    <input type="number" name="system.customResources.{{resource.index}}.value" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} />
+                    <input type="number" data-resource-value data-resource-id="{{resource.id}}" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} />
                   </label>
                   <label class="resource-value-field">
                     <span>{{localize "YAUS.Resource.Max"}}</span>
-                    <input type="number" name="system.customResources.{{resource.index}}.max" value="{{#if resource.hasMax}}{{resource.max}}{{/if}}" min="0" step="1" placeholder="—" {{#unless @root.isEditable}}disabled{{/unless}} />
+                    <input type="number" data-resource-max data-resource-id="{{resource.id}}" value="{{#if resource.hasMax}}{{resource.max}}{{/if}}" min="0" step="1" placeholder="—" {{#unless @root.isEditable}}disabled{{/unless}} />
                   </label>
                   <div class="content-actions">
                     <button type="button" class="icon-button" data-action="editResource" data-resource-id="{{resource.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
@@ -589,19 +614,31 @@
         <div class="settings-resource-grid">
           <label class="settings-inline-field">
             <span>{{localize "YAUS.Stats.Health"}} {{labels.modifier}}</span>
-            <input type="number" name="system.resources.health.modifier" value="{{system.resources.health.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+            <div class="settings-modifier-row">
+              <span class="effect-modifier-chip {{#if effectModifiers.healthMax.hasSources}}has-sources{{/if}}" title="{{effectModifiers.healthMax.tooltip}}">{{effectModifiers.healthMax.text}}</span>
+              <input type="number" name="system.resources.health.modifier" value="{{system.resources.health.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+            </div>
           </label>
           <label class="settings-inline-field">
             <span>{{localize "YAUS.Stats.Stress"}} {{labels.modifier}}</span>
-            <input type="number" name="system.resources.stress.modifier" value="{{system.resources.stress.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+            <div class="settings-modifier-row">
+              <span class="effect-modifier-chip {{#if effectModifiers.stressMax.hasSources}}has-sources{{/if}}" title="{{effectModifiers.stressMax.tooltip}}">{{effectModifiers.stressMax.text}}</span>
+              <input type="number" name="system.resources.stress.modifier" value="{{system.resources.stress.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+            </div>
           </label>
           <label class="settings-inline-field">
             <span>{{localize "YAUS.Stats.Defense"}} {{labels.modifier}}</span>
-            <input type="number" name="system.resources.defense.modifier" value="{{system.resources.defense.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+            <div class="settings-modifier-row">
+              <span class="effect-modifier-chip {{#if effectModifiers.defense.hasSources}}has-sources{{/if}}" title="{{effectModifiers.defense.tooltip}}">{{effectModifiers.defense.text}}</span>
+              <input type="number" name="system.resources.defense.modifier" value="{{system.resources.defense.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+            </div>
           </label>
           <label class="settings-inline-field">
             <span>{{localize "YAUS.Stats.Initiative"}} {{labels.modifier}}</span>
-            <input type="number" name="system.resources.initiative.modifier" value="{{system.resources.initiative.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+            <div class="settings-modifier-row">
+              <span class="effect-modifier-chip {{#if effectModifiers.initiative.hasSources}}has-sources{{/if}}" title="{{effectModifiers.initiative.tooltip}}">{{effectModifiers.initiative.text}}</span>
+              <input type="number" name="system.resources.initiative.modifier" value="{{system.resources.initiative.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+            </div>
           </label>
         </div>
       </section>
