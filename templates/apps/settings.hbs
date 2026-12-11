@@ -32,14 +32,16 @@
                 {{/if}}
               </td>
               <td class="table-actions">
-                <button type="button" class="icon-button" data-action="editParameter" data-parameter-id="{{parameter.id}}" title="{{../labels.edit}}">
-                  <i class="fa-solid fa-pen"></i>
-                </button>
-                {{#unless parameter.isBase}}
-                  <button type="button" class="icon-button danger" data-action="removeParameter" data-parameter-id="{{parameter.id}}" title="{{../labels.remove}}">
-                    <i class="fa-solid fa-trash"></i>
+                <div class="table-actions-inner">
+                  <button type="button" class="icon-button" data-action="editParameter" data-parameter-id="{{parameter.id}}" title="{{../labels.edit}}">
+                    <i class="fa-solid fa-pen"></i>
                   </button>
-                {{/unless}}
+                  {{#unless parameter.isBase}}
+                    <button type="button" class="icon-button danger" data-action="removeParameter" data-parameter-id="{{parameter.id}}" title="{{../labels.remove}}">
+                      <i class="fa-solid fa-trash"></i>
+                    </button>
+                  {{/unless}}
+                </div>
               </td>
             </tr>
           {{/each}}
@@ -84,12 +86,14 @@
                 </td>
                 <td class="effect-summary-cell">{{#if skill.effectSummary}}{{skill.effectSummary}}{{else}}—{{/if}}</td>
                 <td class="table-actions">
-                  <button type="button" class="icon-button" data-action="editDefaultSkill" data-skill-id="{{skill.id}}" title="{{../labels.edit}}">
-                    <i class="fa-solid fa-pen"></i>
-                  </button>
-                  <button type="button" class="icon-button danger" data-action="removeDefaultSkill" data-skill-id="{{skill.id}}" title="{{../labels.remove}}">
-                    <i class="fa-solid fa-trash"></i>
-                  </button>
+                  <div class="table-actions-inner">
+                    <button type="button" class="icon-button" data-action="editDefaultSkill" data-skill-id="{{skill.id}}" title="{{../labels.edit}}">
+                      <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button type="button" class="icon-button danger" data-action="removeDefaultSkill" data-skill-id="{{skill.id}}" title="{{../labels.remove}}">
+                      <i class="fa-solid fa-trash"></i>
+                    </button>
+                  </div>
                 </td>
               </tr>
             {{/each}}

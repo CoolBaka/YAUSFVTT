@@ -164,3 +164,18 @@ export function collectEffectSources({ skills = [], features = [], equipment = [
 
   return sources;
 }
+
+/**
+ * Combine mechanical stat totals with manual resource modifiers.
+ * Keys use the derived-data names (`health`, `stress`, `defense`, `initiative`).
+ */
+export function combineStatModifiers({ stats = {}, manual = {} } = {}) {
+  const source = key => Number(stats[key]) || 0;
+  const manualValue = key => Number(manual[key]) || 0;
+  return {
+    health: source("healthMax") + manualValue("health"),
+    stress: source("stressMax") + manualValue("stress"),
+    defense: source("defense") + manualValue("defense"),
+    initiative: source("initiative") + manualValue("initiative")
+  };
+}

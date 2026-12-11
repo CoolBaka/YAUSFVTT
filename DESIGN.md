@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.9.12 beta |
+| Current release | 0.9.13 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -136,6 +136,30 @@ Implemented in 0.9.12:
   clears every battlefield slot, removes the overlay for all players, resets
   initialization and pinned state, and deletes the Combat created by the
   battlefield.
+
+## 0.9.13 Release
+
+Implemented in 0.9.13:
+
+- **Inventory auto-sorting and reordering.** The inventory header has an
+  **Auto-sorting** button. It sorts weapons, armor, clothing, then misc, and
+  sorts alphabetically within each type. Dragging an item by its inventory grip
+  reorders the actor's own items and persists the new order.
+- **Charsheet and settings readability.** Actor-sheet form fields use the actor
+  theme colors, base skill table actions align with their rows, and the global
+  settings **Save** button uses the Roll button text color.
+- **Manual stat modifiers.** Blank modifier inputs persist as `0`, mechanical
+  effects never overwrite the manual value, the read-only chip shows the
+  combined mechanical and manual total, and derived stats use that combined
+  value.
+- **Sheet form reliability.** Removed the duplicate Fate value form field and
+  normalized empty or invalid numeric inputs before validation.
+- **White theme readability.** Actor action overlay HP/Stress labels, max
+  values, and actor name use the action overlay theme text colors. Fixed
+  battlefield headings, token names, hints, and empty-slot text use the same
+  theme text colors instead of hardcoded light text.
+- **Dialog text colors.** Fate spending uses the Roll button text color, and
+  item range-modifier labels and hints use the dialog theme text color.
 
 ## 1.0 Remaining Work
 
@@ -868,6 +892,9 @@ change the existing advancement, roll, or settings contracts except where stated
   Stress uses the stress color, which defaults to blue.
 - **THEME-009:** Existing theme validation rules apply: colors are hex values,
   and actor customization continues to override global defaults until reset.
+- **THEME-010:** Global settings **Save** uses the Roll button text color.
+  Actor action overlay and fixed battlefield text use the action overlay text
+  colors, including muted variants for secondary labels.
 
 ## 17. Battlefield system
 
@@ -977,6 +1004,10 @@ change the existing advancement, roll, or settings contracts except where stated
   asks **Are you sure you want to end battle?** first. Confirming clears every
   battlefield slot, removes the overlay for all players, resets initialization
   and pinned state, and deletes the Combat created by the battlefield.
+- **BATTLE-019:** The fixed battlefield uses the action overlay theme text,
+  muted text, icon, and button colors for headings, round labels, token names,
+  hints, and empty-slot text. No battlefield text may remain hardcoded to a
+  light color when a light theme is selected.
 
 ## 18. Sheet, roll, and feature refinements
 
@@ -1040,6 +1071,9 @@ change the existing advancement, roll, or settings contracts except where stated
   background, bar, icon, icon-number, and button colors in global settings.
 - **ACTION-013:** The GM can set a shared background for custom dialogs/menus and
   a shared background for their editable fields.
+- **ACTION-014:** Actor action overlay HP/Stress labels, max values, and actor
+  name use the action overlay theme text colors, with muted variants for
+  secondary labels. Light themes must not leave light text on light backgrounds.
 - **SHEET-001:** Temporary feature cards and dialogs label the removal field
   **To remove**.
 - **SHEET-002:** Custom attack and weapon dialogs omit the damage-formula and
@@ -1072,6 +1106,11 @@ change the existing advancement, roll, or settings contracts except where stated
   character's inventory.
 - **INV-001:** The inventory table has a leading thumbnail column and a compact
   image header.
+- **INV-002:** The inventory header has an **Auto-sorting** button that orders
+  items by type - weapon, armor, clothing, then misc - and alphabetically by name
+  within each type.
+- **INV-003:** Dragging an inventory item by its grip reorders items within the
+  same actor and persists the new order.
 - **BATTLE-001:** The battlefield token name row is a full-width HP bar with the
   name centered over it. Defense and Initiative appear in the row below, using
   the shield and running icons.
@@ -1171,9 +1210,12 @@ change the existing advancement, roll, or settings contracts except where stated
   mechanical change row. The built-in Endurance effect is migrated once per world
   from `+1 Max HP` to `+1 Max HP (per level)`.
 - **EFFECT-003:** The Resources & Modifiers panel shows a read-only chip left of
-  each manual modifier input. The chip displays the total effect modifier from
-  skills, features, and equipped items. Its tooltip lists each contributing
-  source and value. Manual modifiers are not included in the chip.
+  each manual modifier input. The chip displays the combined modifier from
+  skills, features, equipped items, and the manual override. Its tooltip lists
+  each contributing source and the manual override value.
+- **EFFECT-004:** Manual stat modifier fields store integers, default to `0`,
+  and treat an empty field as `0`. Mechanical sources never overwrite the
+  manual value; they are combined with it for derived stats.
 - **LINK-001:** Converting an item to a resource offers **Linked** in addition to
   the existing delete/keep choices. Linked conversion creates or updates an
   ordinary resource with `linkedItemId` set to the equipment item id and does not

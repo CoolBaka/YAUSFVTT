@@ -159,9 +159,11 @@ function readableTextColor(background) {
 /** Publish the global action-overlay and dialog colors as CSS variables. */
 export function applyGlobalAppearance() {
   if (typeof document === "undefined") return;
+  const theme = getDefaultTheme();
   const overlay = getActionOverlayTheme();
   const dialog = getDialogTheme();
   const root = document.documentElement;
+  root.style.setProperty("--yaus-theme-text", theme.textColor);
   root.style.setProperty(
     "--yaus-action-bg",
     hexToRgba(overlay.background, overlay.backgroundOpacity)

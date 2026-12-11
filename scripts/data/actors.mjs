@@ -6,7 +6,7 @@ import {
   WEAPON_TYPES
 } from "../config.mjs";
 import { computeDerived } from "../rules/derived.mjs";
-import { collectEffectTotals } from "../rules/effects.mjs";
+import { collectEffectTotals, combineStatModifiers } from "../rules/effects.mjs";
 import { parameterMinimum } from "../rules/parameters.mjs";
 import { getDefenseBase, getParameterDefinitions } from "../settings.mjs";
 
@@ -259,22 +259,25 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
       values[definition.id] = Math.max(0, base + Number(effectTotals.parameters[definition.id] ?? 0));
     }
 
+    const manualModifiers = {
+      health: Number(this.resources.health.modifier ?? 0) || 0,
+      stress: Number(this.resources.stress.modifier ?? 0) || 0,
+      defense: Number(this.resources.defense.modifier ?? 0) || 0,
+      initiative: Number(this.resources.initiative.modifier ?? 0) || 0
+    };
     const derived = computeDerived({
       definitions,
       parameters: values,
       defenseBase: getDefenseBase(),
-      modifiers: {
-        health: this.resources.health.modifier,
-        stress: this.resources.stress.modifier,
-        defense: this.resources.defense.modifier,
-        initiative: this.resources.initiative.modifier
-      }
+      modifiers: combineStatModifiers({
+        stats: effectTotals.stats,
+        manual: manualModifiers
+      })
     });
 
-    derived.healthMax = Math.max(0, derived.healthMax + Number(effectTotals.stats.healthMax ?? 0));
-    derived.stressMax = Math.max(0, derived.stressMax + Number(effectTotals.stats.stressMax ?? 0));
-    derived.defense = Math.max(0, derived.defense + Number(effectTotals.stats.defense ?? 0));
-    derived.initiative += Number(effectTotals.stats.initiative ?? 0);
+    derived.healthMax = Math.max(0, derived.healthMax);
+    derived.stressMax = Math.max(0, derived.stressMax);
+    derived.defense = Math.max(0, derived.defense);
     derived.fateMax = Math.max(
       0,
       Number(this.resources.fate.max ?? 0) + Number(effectTotals.variables.fateMax ?? 0)

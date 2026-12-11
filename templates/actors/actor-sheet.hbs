@@ -383,9 +383,16 @@
           <div>
             <h3>{{localize "YAUS.Inventory.Title"}}</h3>
           </div>
-          <button type="button" class="primary-button" data-action="addItem" {{#unless isEditable}}disabled{{/unless}}>
-            <i class="fa-solid fa-plus"></i> {{localize "YAUS.Inventory.Add"}}
-          </button>
+          <div class="panel-heading-actions">
+            <button type="button" class="secondary-button" data-action="sortInventory"
+                    title="{{localize 'YAUS.Inventory.AutoSort'}}"
+                    {{#if isEditable}}{{#unless hasItems}}disabled{{/unless}}{{else}}disabled{{/if}}>
+              <i class="fa-solid fa-arrow-down-a-z"></i> {{localize "YAUS.Inventory.AutoSort"}}
+            </button>
+            <button type="button" class="primary-button" data-action="addItem" {{#unless isEditable}}disabled{{/unless}}>
+              <i class="fa-solid fa-plus"></i> {{localize "YAUS.Inventory.Add"}}
+            </button>
+          </div>
         </div>
         {{#if hasItems}}
           <div class="inventory-table-wrap">
@@ -487,7 +494,7 @@
           </div>
           <label class="resource-value-field">
             <span>{{localize "YAUS.Resource.Value"}}</span>
-            <input type="number" name="system.resources.fate.value" value="{{system.resources.fate.value}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} />
+            <input type="number" data-fate-value value="{{system.resources.fate.value}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} />
           </label>
           <label class="resource-value-field">
             <span>{{localize "YAUS.Resource.Max"}}</span>
@@ -615,29 +622,29 @@
           <label class="settings-inline-field">
             <span>{{localize "YAUS.Stats.Health"}} {{labels.modifier}}</span>
             <div class="settings-modifier-row">
-              <span class="effect-modifier-chip {{#if effectModifiers.healthMax.hasSources}}has-sources{{/if}}" title="{{effectModifiers.healthMax.tooltip}}">{{effectModifiers.healthMax.text}}</span>
-              <input type="number" name="system.resources.health.modifier" value="{{system.resources.health.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+              <span class="effect-modifier-chip {{#if effectModifiers.healthMax.hasModifiers}}has-modifiers{{/if}}" title="{{effectModifiers.healthMax.tooltip}}">{{effectModifiers.healthMax.text}}</span>
+              <input type="number" data-stat-modifier name="system.resources.health.modifier" value="{{system.resources.health.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
             </div>
           </label>
           <label class="settings-inline-field">
             <span>{{localize "YAUS.Stats.Stress"}} {{labels.modifier}}</span>
             <div class="settings-modifier-row">
-              <span class="effect-modifier-chip {{#if effectModifiers.stressMax.hasSources}}has-sources{{/if}}" title="{{effectModifiers.stressMax.tooltip}}">{{effectModifiers.stressMax.text}}</span>
-              <input type="number" name="system.resources.stress.modifier" value="{{system.resources.stress.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+              <span class="effect-modifier-chip {{#if effectModifiers.stressMax.hasModifiers}}has-modifiers{{/if}}" title="{{effectModifiers.stressMax.tooltip}}">{{effectModifiers.stressMax.text}}</span>
+              <input type="number" data-stat-modifier name="system.resources.stress.modifier" value="{{system.resources.stress.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
             </div>
           </label>
           <label class="settings-inline-field">
             <span>{{localize "YAUS.Stats.Defense"}} {{labels.modifier}}</span>
             <div class="settings-modifier-row">
-              <span class="effect-modifier-chip {{#if effectModifiers.defense.hasSources}}has-sources{{/if}}" title="{{effectModifiers.defense.tooltip}}">{{effectModifiers.defense.text}}</span>
-              <input type="number" name="system.resources.defense.modifier" value="{{system.resources.defense.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+              <span class="effect-modifier-chip {{#if effectModifiers.defense.hasModifiers}}has-modifiers{{/if}}" title="{{effectModifiers.defense.tooltip}}">{{effectModifiers.defense.text}}</span>
+              <input type="number" data-stat-modifier name="system.resources.defense.modifier" value="{{system.resources.defense.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
             </div>
           </label>
           <label class="settings-inline-field">
             <span>{{localize "YAUS.Stats.Initiative"}} {{labels.modifier}}</span>
             <div class="settings-modifier-row">
-              <span class="effect-modifier-chip {{#if effectModifiers.initiative.hasSources}}has-sources{{/if}}" title="{{effectModifiers.initiative.tooltip}}">{{effectModifiers.initiative.text}}</span>
-              <input type="number" name="system.resources.initiative.modifier" value="{{system.resources.initiative.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
+              <span class="effect-modifier-chip {{#if effectModifiers.initiative.hasModifiers}}has-modifiers{{/if}}" title="{{effectModifiers.initiative.tooltip}}">{{effectModifiers.initiative.text}}</span>
+              <input type="number" data-stat-modifier name="system.resources.initiative.modifier" value="{{system.resources.initiative.modifier}}" step="1" {{#unless isEditable}}disabled{{/unless}} />
             </div>
           </label>
         </div>

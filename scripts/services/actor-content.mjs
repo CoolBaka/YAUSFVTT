@@ -183,6 +183,41 @@ export async function addItem(actor, data = {}) {
   return equipment.at(-1).id;
 }
 
+function compareInventoryItems(left, right) {
+  const leftRank = ITEM_TYPES.indexOf(left.type);
+  const rightRank = ITEM_TYPES.indexOf(right.type);
+  const normalizedLeft = leftRank < 0 ? ITEM_TYPES.length : leftRank;
+  const normalizedRight = rightRank < 0 ? ITEM_TYPES.length : rightRank;
+  if (normalizedLeft !== normalizedRight) return normalizedLeft - normalizedRight;
+  return String(left.name ?? "").localeCompare(
+    String(right.name ?? ""),
+    undefined,
+    { sensitivity: "base", numeric: true }
+  );
+}
+
+/** Sort equipment by type order, then alphabetically by item name. */
+export async function sortInventory(actor) {
+  assertCanEdit(actor);
+  const equipment = actor.system.toObject().equipment ?? [];
+  equipment.sort(compareInventoryItems);
+  await actor.update({ "system.equipment": equipment });
+}
+
+/** Move an inventory item to the position of another item in the same actor. */
+export async function reorderInventoryItem(actor, itemId, targetId) {
+  assertCanEdit(actor);
+  const equipment = actor.system.toObject().equipment ?? [];
+  const sourceIndex = equipment.findIndex(entry => entry.id === itemId);
+  if (sourceIndex < 0) throw new YausRuleError("unknownItem");
+  const targetIndex = equipment.findIndex(entry => entry.id === targetId);
+  if (targetIndex < 0 || sourceIndex === targetIndex) return false;
+  const [moved] = equipment.splice(sourceIndex, 1);
+  equipment.splice(Math.min(targetIndex, equipment.length), 0, moved);
+  await actor.update({ "system.equipment": equipment });
+  return true;
+}
+
 export async function updateItem(actor, itemId, patch = {}) {
   assertCanEdit(actor);
   const equipment = actor.system.toObject().equipment ?? [];

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   collectEffectSources,
   collectEffectTotals,
+  combineStatModifiers,
   normalizeEffect,
   normalizeEffects
 } from "../scripts/rules/effects.mjs";
@@ -11,6 +12,8 @@ import {
   defaultSkillDefinitions,
   normalizeDefaultSkills
 } from "../scripts/rules/default-skills.mjs";
+import { computeDerived } from "../scripts/rules/derived.mjs";
+import { defaultParameterDefinitions } from "../scripts/rules/parameters.mjs";
 
 test("effects normalize target categories and ignore zero values", () => {
   assert.deepEqual(normalizeEffect({ category: "parameter", target: "str", value: 2 }), {
@@ -63,6 +66,74 @@ test("effect totals include skills, features, and only equipped items", () => {
   assert.equal(totals.stats.defense, 3);
   assert.equal(totals.parameters.str, 2);
   assert.equal(totals.stats.initiative, undefined);
+});
+
+test("mechanical stat changes combine with manual resource modifiers", () => {
+  const totals = collectEffectTotals({
+    skills: [{ effects: [{ target: "stat.healthMax", value: 2 }] }],
+    features: [{ effects: [{ target: "stat.stressMax", value: 3 }] }],
+    equipment: [
+      {
+        type: "armor",
+        equipped: true,
+        defense: 4,
+        effects: [{ target: "stat.defense", value: 1 }]
+      },
+      {
+        type: "weapon",
+        equipped: true,
+        effects: [{ target: "stat.initiative", value: 2 }]
+      }
+    ]
+  });
+
+  const combined = combineStatModifiers({
+    stats: totals.stats,
+    manual: { health: -1, stress: 1, defense: 2, initiative: -2 }
+  });
+
+  assert.deepEqual(combined, {
+    health: 1,
+    stress: 4,
+    defense: 7,
+    initiative: 0
+  });
+});
+
+test("skill, feature, and item changes still flow into derived stats", () => {
+  const totals = collectEffectTotals({
+    skills: [{ effects: [{ target: "stat.healthMax", value: 2 }] }],
+    features: [{ effects: [{ target: "stat.stressMax", value: 3 }] }],
+    equipment: [
+      {
+        type: "armor",
+        equipped: true,
+        defense: 4,
+        effects: [{ target: "stat.defense", value: 1 }]
+      },
+      {
+        type: "weapon",
+        equipped: true,
+        effects: [{ target: "stat.initiative", value: 2 }]
+      }
+    ]
+  });
+  const modifiers = combineStatModifiers({
+    stats: totals.stats,
+    manual: { health: -1, stress: 1, defense: 2, initiative: -2 }
+  });
+  const derived = computeDerived({
+    definitions: defaultParameterDefinitions(),
+    parameters: { str: 1, agi: 1, will: 1, mind: 1 },
+    modifiers
+  });
+
+  assert.deepEqual(derived, {
+    healthMax: 13,
+    stressMax: 16,
+    defense: 17,
+    initiative: 2
+  });
 });
 
 test("per-level skill effects multiply by skill level", () => {

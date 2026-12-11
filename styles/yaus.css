@@ -757,6 +757,23 @@
 .yaus-settings-body select {
   border: 1px solid var(--yaus-border);
   border-radius: 5px;
+}
+
+.yaus-sheet input[type="text"],
+.yaus-sheet input[type="number"],
+.yaus-sheet select,
+.yaus-sheet textarea {
+  background: color-mix(in srgb, var(--yaus-surface) 94%, white);
+  color: var(--yaus-ink);
+}
+
+.yaus-dialog-body input[type="text"],
+.yaus-dialog-body input[type="number"],
+.yaus-dialog-body select,
+.yaus-dialog-body textarea,
+.yaus-settings-body input[type="text"],
+.yaus-settings-body input[type="number"],
+.yaus-settings-body select {
   background: var(--yaus-dialog-field-bg, color-mix(in srgb, var(--yaus-surface) 94%, white));
   color: var(--yaus-dialog-text, var(--yaus-ink));
 }
@@ -1035,7 +1052,7 @@
   cursor: help;
 }
 
-.effect-modifier-chip.has-sources {
+.effect-modifier-chip.has-modifiers {
   color: var(--yaus-accent);
   border-color: color-mix(in srgb, var(--yaus-accent) 40%, transparent);
 }
@@ -2304,7 +2321,7 @@
 }
 
 .range-config small {
-  color: var(--color-text-secondary, #666);
+  color: var(--yaus-dialog-text, var(--color-text-secondary, #666));
   font-size: 11px;
 }
 
@@ -2333,7 +2350,7 @@
 }
 
 .range-value-field > span {
-  color: var(--color-text-secondary, #666);
+  color: var(--yaus-dialog-text, var(--color-text-secondary, #666));
   font-size: 11px;
   white-space: nowrap;
 }
@@ -2562,7 +2579,8 @@
   accent-color: var(--yaus-accent);
 }
 
-.yaus.roll-dialog .dialog-footer .primary-button {
+.yaus.roll-dialog .dialog-footer .primary-button,
+.yaus.fate-spending-dialog .dialog-footer .primary-button {
   color: var(--yaus-roll-button-text, #000000);
 }
 
@@ -2606,12 +2624,12 @@
   gap: 6px;
   align-items: baseline;
   margin-top: 5px;
-  color: var(--color-text-secondary, #666);
+  color: var(--yaus-dialog-text, var(--color-text-secondary, #666));
   font-size: 11px;
 }
 
 .range-modifier-line strong {
-  color: var(--color-text-primary, #191813);
+  color: var(--yaus-dialog-text, var(--color-text-primary, #191813));
   font-size: 13px;
 }
 
@@ -2686,12 +2704,22 @@
   gap: 9px;
 }
 
-.settings-section h2 {
+.yaus.settings-app .settings-section h2 {
   margin: 0;
   padding-bottom: 5px;
   border: none;
-  border-bottom: 1px solid var(--color-border-light-tertiary, #bbb);
+  border-bottom: 1px solid color-mix(in srgb, var(--yaus-theme-text, #191813) 22%, transparent);
+  color: var(--yaus-theme-text, var(--yaus-dialog-text, var(--color-text-primary, #191813)));
   font-size: 17px;
+}
+
+.yaus.settings-app .settings-fieldset legend {
+  color: var(--yaus-theme-text, var(--yaus-dialog-text, var(--color-text-primary, #191813)));
+}
+
+.yaus.settings-app .theme-field > span,
+.yaus.settings-app .settings-field > span {
+  color: color-mix(in srgb, var(--yaus-theme-text, #191813) 72%, transparent);
 }
 
 .settings-table-wrap {
@@ -2713,7 +2741,7 @@
 }
 
 .settings-table th {
-  color: var(--color-text-secondary, #666);
+  color: color-mix(in srgb, var(--yaus-theme-text, #191813) 72%, transparent);
   font-size: 10px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -2723,10 +2751,27 @@
   min-width: 90px;
 }
 
+.settings-table select,
+.settings-table input,
+.settings-table .kind-badge {
+  vertical-align: middle;
+}
+
 .settings-table .table-actions {
-  display: flex;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.settings-table .table-actions-inner {
+  display: inline-flex;
   gap: 3px;
+  align-items: center;
   justify-content: flex-end;
+  vertical-align: middle;
+}
+
+.settings-table .table-actions .icon-button {
+  vertical-align: middle;
 }
 
 .kind-badge.base {
@@ -2783,6 +2828,10 @@
   justify-content: flex-end;
   padding-top: 10px;
   border-top: 1px solid var(--color-border-light-tertiary, #bbb);
+}
+
+.yaus.settings-app .settings-footer .primary-button {
+  color: var(--yaus-roll-button-text, #000000);
 }
 
 /* Bar Brawl integration --------------------------------------------------- */
@@ -3301,6 +3350,18 @@
   color: var(--yaus-action-icon-color, #e7c873);
 }
 
+.yaus-battlefield-overlay.fixed .battlefield-zone h4,
+.yaus-battlefield-overlay.fixed .battlefield-zone h5,
+.yaus-battlefield-overlay.fixed .battlefield-hint,
+.yaus-battlefield-overlay.fixed .battle-slot-empty {
+  color: color-mix(in srgb, var(--yaus-action-icon-text, #f5efe0) 65%, transparent);
+}
+
+.yaus-battlefield-overlay.fixed .battle-token-name {
+  color: var(--yaus-action-icon-text, #f5efe0);
+  text-shadow: none;
+}
+
 .battlefield-minimized-bar {
   display: flex;
   gap: 8px;
@@ -3699,7 +3760,7 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   gap: 8px;
   align-items: flex-end;
   width: min(860px, calc(100vw - 24px));
-  color: #f5efe0;
+  color: var(--yaus-action-icon-text, #f5efe0);
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -3818,7 +3879,7 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
 }
 
 .action-stat-label {
-  color: rgba(247, 239, 226, 0.62);
+  color: color-mix(in srgb, var(--yaus-action-icon-text, #f5efe0) 65%, transparent);
   font-size: 9px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3884,7 +3945,7 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   z-index: 1;
   margin-left: auto;
   padding-right: 7px;
-  color: rgba(247, 239, 226, 0.62);
+  color: color-mix(in srgb, var(--yaus-action-icon-text, #f5efe0) 65%, transparent);
   font-size: 10px;
   white-space: nowrap;
 }
@@ -3919,7 +3980,7 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
 }
 
 .action-stat-max {
-  color: rgba(247, 239, 226, 0.62);
+  color: color-mix(in srgb, var(--yaus-action-icon-text, #f5efe0) 65%, transparent);
   font-size: 10px;
   white-space: nowrap;
 }
@@ -3929,6 +3990,7 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   min-width: 0;
   overflow: hidden;
   padding: 4px 7px;
+  color: var(--yaus-action-icon-text, #f5efe0);
   font-size: 14px;
   font-weight: 700;
   text-align: right;
@@ -4045,18 +4107,18 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
 
 .action-select-character {
   padding: 10px 18px;
-  border: 1px solid rgba(247, 239, 226, 0.35);
+  border: 1px solid color-mix(in srgb, var(--yaus-action-icon-text, #f5efe0) 35%, transparent);
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #f5efe0;
+  background: var(--yaus-action-field-bg, rgba(255, 255, 255, 0.06));
+  color: var(--yaus-action-icon-text, #f5efe0);
   font-size: 16px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .action-select-character:hover {
-  border-color: #e7c873;
-  color: #e7c873;
+  border-color: var(--yaus-action-icon-color, #e7c873);
+  color: var(--yaus-action-icon-color, #e7c873);
 }
 
 @media (max-width: 980px) {

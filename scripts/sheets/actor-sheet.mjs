@@ -76,6 +76,8 @@ import {
   deleteFeature,
   deleteItem,
   deleteResource,
+  reorderInventoryItem,
+  sortInventory,
   toggleItemEquipped,
   updateAttack,
   updateFeature,
@@ -159,6 +161,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       editResource: YausActorSheet._onEditResource,
       deleteResource: YausActorSheet._onDeleteResource,
       addItem: YausActorSheet._onAddItem,
+      sortInventory: YausActorSheet._onSortInventory,
       editItem: YausActorSheet._onEditItem,
       deleteItem: YausActorSheet._onDeleteItem,
       viewItem: YausActorSheet._onViewItem,
@@ -245,20 +248,38 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       features: system.features ?? [],
       equipment: system.equipment ?? []
     });
+    const modifierResourceByTarget = {
+      healthMax: "health",
+      stressMax: "stress",
+      defense: "defense",
+      initiative: "initiative"
+    };
     const modifierFor = target => {
       const entries = effectSources.stats[target] ?? [];
-      const total = entries.reduce((sum, entry) => sum + Number(entry.value ?? 0), 0);
+      const sourceTotal = entries.reduce((sum, entry) => sum + Number(entry.value ?? 0), 0);
+      const resourceKey = modifierResourceByTarget[target];
+      const manualTotal = Number(system.resources?.[resourceKey]?.modifier ?? 0) || 0;
+      const total = sourceTotal + manualTotal;
+      const lines = [];
+      if (manualTotal !== 0) {
+        lines.push(
+          `${game.i18n.localize("YAUS.Settings.ManualOverride")}: ${signedValue(manualTotal)}`
+        );
+      }
+      for (const entry of entries) {
+        const suffix = entry.perLevel
+          ? ` (${game.i18n.localize("YAUS.Effects.PerLevel")})`
+          : "";
+        lines.push(`${entry.name}: ${signedValue(entry.value)}${suffix}`);
+      }
       return {
         total,
+        sourceTotal,
+        manualTotal,
         text: signedValue(total),
-        hasSources: entries.length > 0,
-        tooltip: entries.length
-          ? entries.map(entry => {
-            const suffix = entry.perLevel
-              ? ` (${game.i18n.localize("YAUS.Effects.PerLevel")})`
-              : "";
-            return `${entry.name}: ${signedValue(entry.value)}${suffix}`;
-          }).join("\n")
+        hasModifiers: entries.length > 0 || manualTotal !== 0,
+        tooltip: lines.length
+          ? lines.join("\n")
           : game.i18n.localize("YAUS.Effects.NoSources")
       };
     };
@@ -640,6 +661,21 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         }
       });
     }
+    const fateValueInput = this.element?.querySelector("[data-fate-value]");
+    fateValueInput?.addEventListener("change", async event => {
+      event.preventDefault();
+      event.stopPropagation();
+      try {
+        await this.actor.update({
+          "system.resources.fate.value": Math.max(
+            0,
+            Math.trunc(Number(fateValueInput.value) || 0)
+          )
+        });
+      } catch (error) {
+        notifyError(error);
+      }
+    });
     const biographyInput = this.element?.querySelector("[data-biography-input]");
     biographyInput?.addEventListener("change", event => event.stopPropagation());
     biographyInput?.addEventListener("input", event => event.stopPropagation());
@@ -676,9 +712,35 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     }
   }
 
-  _onDrop(event) {
+  _processFormData(event, form, formData) {
+    for (const input of form.querySelectorAll('input[type="number"][name]')) {
+      if (input.disabled || input.readOnly) continue;
+      const raw = String(input.value ?? "").trim();
+      const numeric = Number(raw);
+      const value = raw === "" || raw === "-" || !Number.isFinite(numeric)
+        ? 0
+        : Math.trunc(numeric);
+      input.value = String(value);
+      formData.object[input.name] = value;
+    }
+    return super._processFormData(event, form, formData);
+  }
+
+  async _onDrop(event) {
     const inventoryData = readInventoryDragData(event);
     if (inventoryData) {
+      if (inventoryData.actorUuid === this.actor.uuid) {
+        const targetRow = event.target?.closest?.(".inventory-row[data-item-id]");
+        const targetId = targetRow?.dataset.itemId;
+        if (targetId && targetId !== inventoryData.itemId) {
+          try {
+            await reorderInventoryItem(this.actor, inventoryData.itemId, targetId);
+          } catch (error) {
+            notifyError(error);
+          }
+        }
+        return true;
+      }
       return handleInventoryTransferData(inventoryData, this.actor);
     }
     return super._onDrop(event);
@@ -919,6 +981,14 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       });
       if (!data) return;
       await addItem(this.actor, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onSortInventory() {
+    try {
+      await sortInventory(this.actor);
     } catch (error) {
       notifyError(error);
     }
