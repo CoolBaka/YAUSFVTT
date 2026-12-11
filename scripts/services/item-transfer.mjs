@@ -7,6 +7,35 @@ function escape(value) {
   return foundry.utils.escapeHTML(String(value ?? ""));
 }
 
+/**
+ * Read YAUS inventory drag data from a drop event.
+ * @param {DragEvent} event
+ * @returns {{ actorUuid: string, itemId: string } | null}
+ */
+export function readInventoryDragData(event) {
+  const raw = event?.dataTransfer?.getData("text/plain") ?? "";
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(raw);
+    return data?.type === "YausInventoryItem" ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve the source actor and item referenced by inventory drag data.
+ * @param {{ actorUuid?: string, itemId?: string }} data
+ */
+async function resolveInventorySource(data) {
+  const sourceActor = data?.actorUuid ? await fromUuid(data.actorUuid) : null;
+  if (!sourceActor) return null;
+  const item = (sourceActor.system.equipment ?? [])
+    .find(entry => entry.id === data.itemId);
+  if (!item) return null;
+  return { sourceActor, item };
+}
+
 async function postTransferMessage(sourceActor, itemName, quantity, targetActor) {
   const content = `
     <div class="yaus chat-card item-transfer-card">
@@ -112,3 +141,23 @@ export async function promptItemTransfer(sourceActor, item, targetActor) {
   }
   return null;
 }
+
+/**
+ * Handle already-parsed inventory drag data dropped onto a target actor.
+ * @param {{ type?: string, actorUuid?: string, itemId?: string }} data
+ * @param {Actor} targetActor
+ * @returns {Promise<boolean>} Whether the data was a YAUS inventory item.
+ */
+export async function handleInventoryTransferData(data, targetActor) {
+  if (data?.type !== "YausInventoryItem") return false;
+  if (!targetActor) return true;
+  try {
+    const source = await resolveInventorySource(data);
+    if (!source) return true;
+    await promptItemTransfer(source.sourceActor, source.item, targetActor);
+  } catch (error) {
+    notifyError(error);
+  }
+  return true;
+}
+

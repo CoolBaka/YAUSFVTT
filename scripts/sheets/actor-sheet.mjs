@@ -95,7 +95,10 @@ import {
 } from "../apps/form-dialogs.mjs";
 import { openItemViewer } from "../apps/item-viewer.mjs";
 import { actionOverlay } from "../apps/action-overlay.mjs";
-import { promptItemTransfer } from "../services/item-transfer.mjs";
+import {
+  handleInventoryTransferData,
+  readInventoryDragData
+} from "../services/item-transfer.mjs";
 import { YausRollDialog } from "../apps/roll-dialog.mjs";
 import { YausGmEditor } from "../apps/gm-editor.mjs";
 import { YausSettingsApp } from "../apps/settings-app.mjs";
@@ -569,33 +572,12 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     }
   }
 
-  async _onDrop(event) {
-    const raw = event.dataTransfer?.getData("text/plain") ?? "";
-    let data = null;
-    try {
-      data = JSON.parse(raw);
-    } catch {
-      data = null;
-    }
-    if (data?.type === "YausInventoryItem") {
-      await this._onDropInventoryItem(data);
-      return;
+  _onDrop(event) {
+    const inventoryData = readInventoryDragData(event);
+    if (inventoryData) {
+      return handleInventoryTransferData(inventoryData, this.actor);
     }
     return super._onDrop(event);
-  }
-
-  async _onDropInventoryItem(data) {
-    if (!this.isEditable || !this.actor.isOwner) return;
-    try {
-      const sourceActor = data.actorUuid ? await fromUuid(data.actorUuid) : null;
-      if (!sourceActor || sourceActor.id === this.actor.id) return;
-      const item = (sourceActor.system.equipment ?? [])
-        .find(entry => entry.id === data.itemId);
-      if (!item) return;
-      await promptItemTransfer(sourceActor, item, this.actor);
-    } catch (error) {
-      notifyError(error);
-    }
   }
 
   async _onDropItem(event, item) {

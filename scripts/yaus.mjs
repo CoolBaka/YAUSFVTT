@@ -31,6 +31,58 @@ import { YausCombat } from "./documents/combat.mjs";
 import { battlefieldOverlay } from "./apps/battlefield-overlay.mjs";
 import { actionOverlay } from "./apps/action-overlay.mjs";
 import { forgetBattlefieldTokens } from "./services/battlefield.mjs";
+import {
+  handleInventoryTransferData,
+  readInventoryDragData
+} from "./services/item-transfer.mjs";
+
+const actorDirectoryDropTargets = new WeakSet();
+
+function tokenAtCanvasPosition(tokens, x, y) {
+  if (!tokens?.quadtree || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const collisionTest = ({ t: token }) => token.visible
+    && token.renderable
+    && token.interactive
+    && token.hitArea?.contains(x - token.x, y - token.y);
+  return Array.from(tokens.quadtree.getObjects(
+    new PIXI.Rectangle(x, y, 0, 0),
+    { collisionTest }
+  ))
+    .sort((a, b) => a._lastSortedIndex - b._lastSortedIndex)
+    .at(0) ?? null;
+}
+
+function installActorDirectoryDropTarget(app, element) {
+  if (!element || actorDirectoryDropTargets.has(element)) return;
+  actorDirectoryDropTargets.add(element);
+  element.addEventListener("drop", event => {
+    const data = readInventoryDragData(event);
+    if (!data) return;
+    const entry = event.target?.closest?.(".directory-item[data-entry-id]");
+    if (!entry || !element.contains(entry)) return;
+    const actor = app?.collection?.get(entry.dataset.entryId);
+    if (!actor) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void handleInventoryTransferData(data, actor);
+  }, true);
+}
+
+Hooks.on("renderActorDirectory", (app, element) => {
+  installActorDirectoryDropTarget(app, element);
+});
+
+Hooks.on("dropCanvasData", (canvasBoard, data) => {
+  if (data?.type !== "YausInventoryItem") return;
+  const token = tokenAtCanvasPosition(
+    canvasBoard?.tokens,
+    Number(data.x),
+    Number(data.y)
+  );
+  if (!token?.actor) return;
+  void handleInventoryTransferData(data, token.actor);
+  return false;
+});
 
 Hooks.once("init", () => {
   console.log(`${SYSTEM_TITLE} | Initializing YAUS ${game.system.version}`);
