@@ -51,20 +51,16 @@ commits, tests, and issue tracking.
 These are intentionally deferred and **MUST NOT** be implemented without a new
 approved design revision:
 
-- Automated attacks, weapons, armor, ammunition, range calculations, or reloading.
+- Automated reloading. Battles will go through the Battlefield window.
 - Inventory automation, item sheets, compendium packs, or automated equipment modifiers.
 - Automatic Fate spending, rerolls, Fate penalties, or Fate recovery.
-- Abyss bargains and guaranteed-success deals.
 - Automated injuries, Stress penalties, hysteria, or recovery.
 - Automatic session EXP awards, critical-success EXP awards, or critical-failure EXP awards.
 - Active effects, condition automation, or timed effects.
-- Automated skill effects (for example, no hard-coded benefit for a skill named “Endurance”).
-- Combat turn tracking, zones, movement, or token automation beyond native Foundry behavior.
 - Character import/export, macros, or integrations with other modules.
-- Additional languages beyond English and Russian.
 
-The initial phase may display free-form feature and equipment text, but this text
-has no mechanical automation.
+Free-form descriptions on skills, features, and equipment are display text;
+mechanical bonuses are configured separately as structured effects.
 
 ## 3. Technical constraints
 
