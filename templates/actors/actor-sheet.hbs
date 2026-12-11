@@ -11,6 +11,16 @@
             </label>
           </div>
           <div class="header-stats">
+            <div class="mini-stat fate">
+              <button type="button" class="mini-stat-label-button" data-action="openFateSpending" title="{{localize 'YAUS.FateSpending.Open'}}">{{localize "YAUS.Stats.Fate"}}</button>
+              <div class="stat-value-line">
+                <input type="number" name="system.resources.fate.value" value="{{fate.value}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} aria-label="{{localize 'YAUS.Stats.Fate'}}" />
+                <em>/ {{fate.max}}</em>
+                <button type="button" class="mini-stat-add-button" data-action="refillFate" title="{{localize 'YAUS.FateSpending.Refill'}}" {{#unless isEditable}}disabled{{/unless}}>
+                  <i class="fa-solid fa-plus"></i>
+                </button>
+              </div>
+            </div>
             <div class="mini-stat health">
               <span>{{localize "YAUS.Stats.HP"}}</span>
               <div class="stat-value-line">
@@ -19,7 +29,10 @@
               </div>
             </div>
             <div class="mini-stat stress">
-              <span>{{localize "YAUS.Stats.Stress"}}</span>
+              <span>
+                {{localize "YAUS.Stats.Stress"}}
+                {{#if stressWarning.message}}<i class="fa-solid fa-triangle-exclamation stress-warning-icon {{stressWarning.level}}" title="{{stressWarning.message}}"></i>{{/if}}
+              </span>
               <div class="stat-value-line">
                 <input type="number" name="system.resources.stress.value" value="{{system.resources.stress.value}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} aria-label="{{localize 'YAUS.Stats.Stress'}}" />
                 <em>/ {{derived.stressMax}}</em>
@@ -81,6 +94,10 @@
                 {{/if}}
               </div>
             {{/each}}
+            <div class="compact-injury" title="{{injury.hint}}">
+              <span>{{injury.label}}:</span>
+              <strong>{{injury.value}}</strong>
+            </div>
           </div>
         </div>
       </header>
@@ -131,6 +148,10 @@
                 <option value="{{preset.id}}" {{#if preset.selected}}selected{{/if}}>{{preset.label}} ({{preset.total}})</option>
               {{/each}}
             </select>
+            <label class="checkbox-field npc-boss-field">
+              <input type="checkbox" name="system.npc.boss" {{#if npcBoss}}checked{{/if}} {{#unless isEditable}}disabled{{/unless}} />
+              <span>{{localize "YAUS.Npc.Boss"}}</span>
+            </label>
             <button type="button" class="primary-button" data-action="randomizeNpc" {{#if npcRandomDisabled}}disabled{{/if}} title="{{npcRandomHint}}">
               <i class="fa-solid fa-dice"></i> {{localize "YAUS.Npc.Random"}}
             </button>

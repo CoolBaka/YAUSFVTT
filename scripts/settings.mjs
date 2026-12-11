@@ -36,6 +36,15 @@ export const SETTING_KEYS = Object.freeze({
   DIFFICULTY_PRESETS: "difficultyPresets",
   MAX_EQUIPPED_ARMOR: "maxEquippedArmor",
   FISTS_DAMAGE_FORMULA: "fistsDamageFormula",
+  PARAMETER_LIMIT: "parameterLimit",
+  INJURY_THRESHOLD_MODE: "injuryThresholdMode",
+  INJURY_THRESHOLD_STATIC: "injuryThresholdStatic",
+  STRESS_THRESHOLD_MODE: "stressThresholdMode",
+  STRESS_PENALTY: "stressPenalty",
+  FATE_PENALTY_MODE: "fatePenaltyMode",
+  CRIT_EXP: "critExp",
+  CRIT_FAIL_EXP: "critFailExp",
+  CRIT_EXP_COOLDOWN: "critExpCooldownMinutes",
   ACTION_OVERLAY_THEME: "actionOverlayTheme",
   DIALOG_THEME: "dialogTheme",
   COLOR_THEME_PRESET: "colorThemePreset"
@@ -156,6 +165,86 @@ export function registerSettings() {
     default: DEFAULT_FISTS_DAMAGE_FORMULA
   });
 
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.PARAMETER_LIMIT, {
+    name: "YAUS.Settings.ParameterLimit.Name",
+    hint: "YAUS.Settings.ParameterLimit.Hint",
+    scope: "world",
+    config: false,
+    type: Number,
+    default: 8
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.INJURY_THRESHOLD_MODE, {
+    name: "YAUS.Settings.InjuryThreshold.Name",
+    hint: "YAUS.Settings.InjuryThreshold.Hint",
+    scope: "world",
+    config: false,
+    type: String,
+    default: "half"
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.INJURY_THRESHOLD_STATIC, {
+    name: "YAUS.Settings.InjuryThreshold.Static",
+    scope: "world",
+    config: false,
+    type: Number,
+    default: 5
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.STRESS_THRESHOLD_MODE, {
+    name: "YAUS.Settings.StressThreshold.Name",
+    hint: "YAUS.Settings.StressThreshold.Hint",
+    scope: "world",
+    config: false,
+    type: String,
+    default: "half"
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.STRESS_PENALTY, {
+    name: "YAUS.Settings.StressPenalty.Name",
+    hint: "YAUS.Settings.StressPenalty.Hint",
+    scope: "world",
+    config: false,
+    type: Number,
+    default: 2
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.FATE_PENALTY_MODE, {
+    name: "YAUS.Settings.FatePenalty.Name",
+    hint: "YAUS.Settings.FatePenalty.Hint",
+    scope: "world",
+    config: false,
+    type: String,
+    default: "progressive"
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.CRIT_EXP, {
+    name: "YAUS.Settings.CritExp.Name",
+    hint: "YAUS.Settings.CritExp.Hint",
+    scope: "world",
+    config: false,
+    type: Number,
+    default: 0
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.CRIT_FAIL_EXP, {
+    name: "YAUS.Settings.CritFailExp.Name",
+    hint: "YAUS.Settings.CritFailExp.Hint",
+    scope: "world",
+    config: false,
+    type: Number,
+    default: 0
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.CRIT_EXP_COOLDOWN, {
+    name: "YAUS.Settings.CritExpCooldown.Name",
+    hint: "YAUS.Settings.CritExpCooldown.Hint",
+    scope: "world",
+    config: false,
+    type: Number,
+    default: 360
+  });
+
   game.settings.register(SYSTEM_ID, SETTING_KEYS.ACTION_OVERLAY_THEME, {
     name: "YAUS.Settings.ActionOverlayTheme.Name",
     hint: "YAUS.Settings.ActionOverlayTheme.Hint",
@@ -244,6 +333,55 @@ export function resolveFistsDamageFormula(formula, parameterValue, skillLevel) {
     .replaceAll("{skill}", String(skillLevel))
     .replaceAll("@parameter", String(parameterValue))
     .replaceAll("@skill", String(skillLevel));
+}
+
+/** Normal maximum level for parameters in this world. */
+export function getParameterLimit() {
+  return numberSetting(SETTING_KEYS.PARAMETER_LIMIT, 8, { min: 1, max: 99 });
+}
+
+/** @returns {"half"|"quarter"|"static"} */
+export function getInjuryThresholdMode() {
+  const raw = String(
+    game.settings.get(SYSTEM_ID, SETTING_KEYS.INJURY_THRESHOLD_MODE) ?? "half"
+  );
+  return ["half", "quarter", "static"].includes(raw) ? raw : "half";
+}
+
+export function getInjuryThresholdStatic() {
+  return numberSetting(SETTING_KEYS.INJURY_THRESHOLD_STATIC, 5, { min: 0, max: 9999 });
+}
+
+/** @returns {"half"|"threeQuarters"} */
+export function getStressThresholdMode() {
+  const raw = String(
+    game.settings.get(SYSTEM_ID, SETTING_KEYS.STRESS_THRESHOLD_MODE) ?? "half"
+  );
+  return ["half", "threeQuarters"].includes(raw) ? raw : "half";
+}
+
+export function getStressPenalty() {
+  return numberSetting(SETTING_KEYS.STRESS_PENALTY, 2, { min: 0, max: 99 });
+}
+
+/** @returns {"always"|"progressive"} */
+export function getFatePenaltyMode() {
+  const raw = String(
+    game.settings.get(SYSTEM_ID, SETTING_KEYS.FATE_PENALTY_MODE) ?? "progressive"
+  );
+  return ["always", "progressive"].includes(raw) ? raw : "progressive";
+}
+
+export function getCritExp() {
+  return numberSetting(SETTING_KEYS.CRIT_EXP, 0, { min: 0, max: 999999 });
+}
+
+export function getCritFailExp() {
+  return numberSetting(SETTING_KEYS.CRIT_FAIL_EXP, 0, { min: 0, max: 999999 });
+}
+
+export function getCritExpCooldownMinutes() {
+  return numberSetting(SETTING_KEYS.CRIT_EXP_COOLDOWN, 360, { min: 0, max: 999999 });
 }
 
 /** @returns {{font: string, textColor: string, backgroundColor: string, borderColor: string, borderWidth: number, borderOpacity: number, panelBorders: boolean, inventoryBackground: string, inventoryHeaderBackground: string, inventoryBorderColor: string, positiveColor: string, negativeColor: string, stressColor: string}} */

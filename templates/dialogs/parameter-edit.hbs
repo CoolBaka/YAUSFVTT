@@ -11,7 +11,7 @@
   {{#if showMax}}
     <label class="form-field">
       <span>{{labels.max}}</span>
-      <input type="number" name="max" value="{{max}}" min="1" max="6" step="1" />
+      <input type="number" name="max" value="{{max}}" min="1" max="{{maxLimit}}" step="1" />
       <small>{{labels.maxHint}}</small>
     </label>
     <label class="checkbox-field">

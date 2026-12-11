@@ -14,30 +14,56 @@ Implementation design for the initial phase.
 
 ## 0.9.9 Target
 
-The following features are planned for the 0.9.9 release. They are not part of
-the current implementation contract until this section is promoted into the
-normative requirements.
+Implemented in 0.9.9:
 
-- **Buyable parameters over 6 with EXP.** Allow parameter levels above the
-  normal maximum of 6 to be purchased with EXP.
-- **Fate rerolls and Fate spending.** Add a Fate-spending window opened by a
-  button on top of roll result messages. The player may reroll the first die,
-  the second die, or both dice. Fate spending is reported in chat.
-- **Injury warnings.** Add an injury threshold to the character sheet UI. When
-  damage taken exceeds the threshold, post a chat warning with a button to add
-  a temporary feature; the GM decides whether to apply it.
-- **High Stress warnings.** Add automated warnings for high Stress, surfaced in
-  the character sheet and/or actor action overlay; final placement is to be
-  confirmed.
-- **Critical EXP claims.** Critical failures and successes create a one-time-use
-  claim button on the roll result message. Claiming grants EXP and posts a chat
-  message. If the same claim was already used within the past 6 hours, show a
-  warning instead. GMs can configure the critical/failure EXP values in global
-  settings.
-- **Character export/import.** Add character export and import, and fix the
-  actor list UI as part of this work.
-- **Light-theme and button customization fixes.** Fix light-theme readability
-  and extend button customization to controls that were previously missed.
+- **Parameter limit.** Add a world Parameter Limit setting (default `8`). Base
+  parameters may be advanced above `6` with EXP up to the limit; character
+  creation remains capped at `6`. The settings parameter table shows the
+  effective limit. Additional parameters keep their configured maximum, capped
+  by the world limit.
+- **Boss NPC randomization.** NPCs have a per-actor **Boss - up to max
+  parameter** checkbox (default off). When enabled, NPC randomization may
+  allocate base parameters up to the world Parameter Limit; otherwise the normal
+  cap of `6` applies.
+- **Fate rerolls.** Roll result cards have a **Re-roll** button. The reroll
+  window lets the owner or GM spend a chosen resource (Fate by default, amount
+  `1`) and reroll the first, second, or both dice. Parameter and skill are
+  locked to the original roll. The card records **Re-rolled with [resource]**
+  and supports repeated rerolls.
+- **Fate spending.** Fate is the first header resource. Owners and GMs can
+  refill it by `1` with the header `+` button. Clicking Fate opens the Fate
+  spending window with resource, amount, description, and **Escape Death** /
+  **Complete check** presets. Spending deducts the resource and posts a chat
+  message in the form `[Actor] used [amount] of [resource] to:` followed by the
+  description. The window uses the actor's sheet theme.
+- **Fate penalty.** World setting: **-1 always** or **progressive**. While
+  current Fate is below `3`, rolls take `-1` or the missing-Fate penalty
+  respectively. Only the first three Fate points count, so extra maximum Fate
+  above `3` never increases the penalty.
+- **Injury warnings.** World settings for injury threshold: `1/2 HP`, `1/4 HP`,
+  or a static value, rounded up. The character sheet parameters row shows
+  `Injury: N`. When a targeted attack applies damage at or above the target's
+  injury threshold, the roll card reports `[Name] sustained injury!`.
+- **Stress warnings and penalty.** World settings for stress threshold (`1/2`
+  or `3/4`, rounded up) and stress penalty (default `2`). Current Stress over
+  the threshold applies the penalty to rolls. The character sheet shows a
+  yellow warning icon after Stress with the threshold/penalty message; over
+  `100%` shows a red icon and GM-control message. The action overlay uses the
+  same yellow/red treatment on the STRESS label.
+- **Critical EXP.** World settings for EXP on critical success, EXP on critical
+  failure, and the cooldown before the same character can receive critical EXP
+  again (minutes). Critical rolls automatically award EXP, and the roll card
+  shows `Got N EXP!` (or a recently-claimed note). Re-rolling a roll refunds any
+  EXP it granted; if the actor no longer has enough EXP, a System chat warning
+  is posted. Critical success and critical failure cooldowns are tracked
+  separately.
+- **Roll result mechanical changes.** Skills, features, and equipped items can
+  add a **Roll result** mechanical change. Its value is added to all YAUS roll
+  totals.
+
+Deferred:
+- Light-theme readability and remaining button customization fixes are deferred
+  for a later revision.
 
 ## 1. Purpose of this document
 

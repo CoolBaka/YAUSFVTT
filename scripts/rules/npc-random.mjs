@@ -1,5 +1,6 @@
 import { YausRuleError } from "./errors.mjs";
 import {
+  BASE_PARAMETER_MAX,
   baseParameterCount,
   parameterKind,
   parameterMaximum,
@@ -29,10 +30,19 @@ export function npcPoolTotal(definitions, preset, offsets) {
  * @param {object[]} input.definitions
  * @param {"weak"|"normal"|"strong"} input.preset
  * @param {object} input.offsets
+ * @param {number} [input.limit] World parameter limit for boss NPCs.
+ * @param {boolean} [input.boss] Allow randomization up to the world parameter limit.
  * @param {() => number} [input.rng]
  * @returns {{pool: number, values: Record<string, number>, eligibleIds: string[]}}
  */
-export function randomizeNpcParameters({ definitions, preset, offsets, rng = Math.random }) {
+export function randomizeNpcParameters({
+  definitions,
+  preset,
+  offsets,
+  limit = BASE_PARAMETER_MAX,
+  boss = false,
+  rng = Math.random
+}) {
   if (!Array.isArray(definitions)) throw new YausRuleError("invalidDefinitions");
   if (!NPC_PRESETS.includes(preset)) throw new YausRuleError("invalidPreset");
   if (typeof rng !== "function") throw new YausRuleError("invalidRng");
@@ -43,8 +53,12 @@ export function randomizeNpcParameters({ definitions, preset, offsets, rng = Mat
   if (!eligible.length) throw new YausRuleError("noEligibleNpcParameters");
 
   const pool = npcPoolTotal(definitions, preset, offsets);
+  const worldLimit = Number.isInteger(Number(limit)) ? Number(limit) : BASE_PARAMETER_MAX;
+  const cap = boss
+    ? worldLimit
+    : Math.min(BASE_PARAMETER_MAX, worldLimit);
   const minima = eligible.map(definition => parameterMinimum(definition));
-  const maxima = eligible.map(definition => parameterMaximum(definition));
+  const maxima = eligible.map(definition => parameterMaximum(definition, cap));
   const minimumTotal = minima.reduce((sum, value) => sum + value, 0);
   const maximumTotal = maxima.reduce((sum, value) => sum + value, 0);
   if (pool < minimumTotal || pool > maximumTotal) {

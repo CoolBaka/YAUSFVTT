@@ -34,8 +34,17 @@ import {
   getItemTypeIcons,
   getNpcPoolOffsets,
   getParameterDefinitions,
+  getParameterLimit,
   getStartingParameterPoints,
   getStartingSkillPoints,
+  getInjuryThresholdMode,
+  getInjuryThresholdStatic,
+  getStressThresholdMode,
+  getStressPenalty,
+  getFatePenaltyMode,
+  getCritExp,
+  getCritFailExp,
+  getCritExpCooldownMinutes,
   resolveFistsDamageFormula
 } from "../settings.mjs";
 import {
@@ -78,11 +87,12 @@ async function persistDefinitions(definitions) {
 }
 
 /** Add a GM-defined parameter and materialize level 0 on every existing actor. */
-export async function createParameter({ label, abbreviation = "", max = 6, excludeFromNpc = false }) {
+export async function createParameter({ label, abbreviation = "", max = null, excludeFromNpc = false }) {
   assertGM();
   const definitions = getParameterDefinitions();
   const cleanLabel = requireLabel(label);
-  const cleanMax = clampInt(max, 1, 6, "invalidMax");
+  const limit = getParameterLimit();
+  const cleanMax = clampInt(max ?? limit, 1, limit, "invalidMax");
   let id;
   do {
     id = newId("param");
@@ -125,7 +135,7 @@ export async function updateParameter(id, patch = {}) {
   if (current.kind === "additional") {
     if (patch.label !== undefined && !next.label) throw new YausRuleError("missingLabel");
     if (patch.max !== undefined) {
-      const max = clampInt(patch.max, 1, 6, "invalidMax");
+      const max = clampInt(patch.max, 1, getParameterLimit(), "invalidMax");
       for (const actor of game.actors) {
         if (!["character", "npc"].includes(actor.type)) continue;
         if (readParameterValue(actor.system.parameters, current) > max) {
@@ -201,6 +211,29 @@ export async function saveGeneralSettings(values) {
     values.maxEquippedArmor ?? getMaxEquippedArmor(),
     0,
     99
+  );
+  const parameterLimit = clampInt(values.parameterLimit ?? getParameterLimit(), 1, 99);
+  const injuryThresholdMode = ["half", "quarter", "static"].includes(values.injuryThresholdMode)
+    ? values.injuryThresholdMode
+    : getInjuryThresholdMode();
+  const injuryThresholdStatic = clampInt(
+    values.injuryThresholdStatic ?? getInjuryThresholdStatic(),
+    0,
+    9999
+  );
+  const stressThresholdMode = ["half", "threeQuarters"].includes(values.stressThresholdMode)
+    ? values.stressThresholdMode
+    : getStressThresholdMode();
+  const stressPenalty = clampInt(values.stressPenalty ?? getStressPenalty(), 0, 99);
+  const fatePenaltyMode = ["always", "progressive"].includes(values.fatePenaltyMode)
+    ? values.fatePenaltyMode
+    : getFatePenaltyMode();
+  const critExp = clampInt(values.critExp ?? getCritExp(), 0, 999999);
+  const critFailExp = clampInt(values.critFailExp ?? getCritFailExp(), 0, 999999);
+  const critExpCooldownMinutes = clampInt(
+    values.critExpCooldownMinutes ?? getCritExpCooldownMinutes(),
+    0,
+    999999
   );
   const fistsDamageFormula = String(
     values.fistsDamageFormula ?? getFistsDamageFormula()
@@ -314,6 +347,15 @@ export async function saveGeneralSettings(values) {
   await game.settings.set("yaus", SETTING_KEYS.STARTING_PARAMETER_POINTS, startingParameterPoints);
   await game.settings.set("yaus", SETTING_KEYS.STARTING_SKILL_POINTS, startingSkillPoints);
   await game.settings.set("yaus", SETTING_KEYS.MAX_EQUIPPED_ARMOR, maxEquippedArmor);
+  await game.settings.set("yaus", SETTING_KEYS.PARAMETER_LIMIT, parameterLimit);
+  await game.settings.set("yaus", SETTING_KEYS.INJURY_THRESHOLD_MODE, injuryThresholdMode);
+  await game.settings.set("yaus", SETTING_KEYS.INJURY_THRESHOLD_STATIC, injuryThresholdStatic);
+  await game.settings.set("yaus", SETTING_KEYS.STRESS_THRESHOLD_MODE, stressThresholdMode);
+  await game.settings.set("yaus", SETTING_KEYS.STRESS_PENALTY, stressPenalty);
+  await game.settings.set("yaus", SETTING_KEYS.FATE_PENALTY_MODE, fatePenaltyMode);
+  await game.settings.set("yaus", SETTING_KEYS.CRIT_EXP, critExp);
+  await game.settings.set("yaus", SETTING_KEYS.CRIT_FAIL_EXP, critFailExp);
+  await game.settings.set("yaus", SETTING_KEYS.CRIT_EXP_COOLDOWN, critExpCooldownMinutes);
   await game.settings.set("yaus", SETTING_KEYS.FISTS_DAMAGE_FORMULA, fistsDamageFormula);
   await game.settings.set("yaus", SETTING_KEYS.DIFFICULTY_PRESETS, difficulties);
   await game.settings.set("yaus", SETTING_KEYS.ITEM_TYPE_ICONS, itemIcons);
@@ -352,6 +394,15 @@ export function settingsSnapshot() {
     startingParameterPoints: getStartingParameterPoints(),
     startingSkillPoints: getStartingSkillPoints(),
     maxEquippedArmor: getMaxEquippedArmor(),
+    parameterLimit: getParameterLimit(),
+    injuryThresholdMode: getInjuryThresholdMode(),
+    injuryThresholdStatic: getInjuryThresholdStatic(),
+    stressThresholdMode: getStressThresholdMode(),
+    stressPenalty: getStressPenalty(),
+    fatePenaltyMode: getFatePenaltyMode(),
+    critExp: getCritExp(),
+    critFailExp: getCritFailExp(),
+    critExpCooldownMinutes: getCritExpCooldownMinutes(),
     fistsDamageFormula: getFistsDamageFormula(),
     difficulties: getDifficultyPresets(),
     font: theme.font,

@@ -68,7 +68,9 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       isBase: definition.kind === "base",
       label: parameterLabel(definition),
       abbreviation: parameterAbbreviation(definition),
-      max: definition.max,
+      max: definition.kind === "base"
+        ? snapshot.parameterLimit
+        : Math.min(definition.max, snapshot.parameterLimit),
       excludeFromNpc: definition.excludeFromNpc,
       kindLabel: game.i18n.localize(`YAUS.ParameterKind.${definition.kind}`)
     }));
@@ -123,6 +125,28 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       maxBorderWidth: MAX_BORDER_WIDTH,
       fonts: fontOptionsContext(snapshot.font),
       colorThemePresetOptions: colorThemePresetOptions(snapshot.colorThemePreset),
+      injuryThresholdModeOptions: [
+        { id: "half", label: game.i18n.localize("YAUS.Settings.InjuryThreshold.Half") },
+        { id: "quarter", label: game.i18n.localize("YAUS.Settings.InjuryThreshold.Quarter") },
+        { id: "static", label: game.i18n.localize("YAUS.Settings.InjuryThreshold.StaticMode") }
+      ].map(option => ({
+        ...option,
+        selected: snapshot.injuryThresholdMode === option.id
+      })),
+      stressThresholdModeOptions: [
+        { id: "half", label: game.i18n.localize("YAUS.Settings.StressThreshold.Half") },
+        { id: "threeQuarters", label: game.i18n.localize("YAUS.Settings.StressThreshold.ThreeQuarters") }
+      ].map(option => ({
+        ...option,
+        selected: snapshot.stressThresholdMode === option.id
+      })),
+      fatePenaltyModeOptions: [
+        { id: "always", label: game.i18n.localize("YAUS.Settings.FatePenalty.Always") },
+        { id: "progressive", label: game.i18n.localize("YAUS.Settings.FatePenalty.Progressive") }
+      ].map(option => ({
+        ...option,
+        selected: snapshot.fatePenaltyMode === option.id
+      })),
       labels: {
         title: game.i18n.localize("YAUS.Settings.Title"),
         general: game.i18n.localize("YAUS.Settings.General"),
@@ -155,6 +179,26 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         startingSkillPointsHint: game.i18n.localize("YAUS.Settings.StartingSkillPoints.Hint"),
         maxEquippedArmor: game.i18n.localize("YAUS.Settings.MaxEquippedArmor.Name"),
         maxEquippedArmorHint: game.i18n.localize("YAUS.Settings.MaxEquippedArmor.Hint"),
+        parameterLimit: game.i18n.localize("YAUS.Settings.ParameterLimit.Name"),
+        parameterLimitHint: game.i18n.localize("YAUS.Settings.ParameterLimit.Hint"),
+        injuryThreshold: game.i18n.localize("YAUS.Settings.InjuryThreshold.Name"),
+        injuryThresholdHint: game.i18n.localize("YAUS.Settings.InjuryThreshold.Hint"),
+        injuryThresholdMode: game.i18n.localize("YAUS.Settings.InjuryThreshold.Mode"),
+        injuryThresholdStatic: game.i18n.localize("YAUS.Settings.InjuryThreshold.Static"),
+        stressThreshold: game.i18n.localize("YAUS.Settings.StressThreshold.Name"),
+        stressThresholdHint: game.i18n.localize("YAUS.Settings.StressThreshold.Hint"),
+        stressThresholdMode: game.i18n.localize("YAUS.Settings.StressThreshold.Mode"),
+        stressPenalty: game.i18n.localize("YAUS.Settings.StressPenalty.Name"),
+        stressPenaltyHint: game.i18n.localize("YAUS.Settings.StressPenalty.Hint"),
+        fatePenalty: game.i18n.localize("YAUS.Settings.FatePenalty.Name"),
+        fatePenaltyHint: game.i18n.localize("YAUS.Settings.FatePenalty.Hint"),
+        fatePenaltyMode: game.i18n.localize("YAUS.Settings.FatePenalty.Mode"),
+        critExp: game.i18n.localize("YAUS.Settings.CritExp.Name"),
+        critExpHint: game.i18n.localize("YAUS.Settings.CritExp.Hint"),
+        critFailExp: game.i18n.localize("YAUS.Settings.CritFailExp.Name"),
+        critFailExpHint: game.i18n.localize("YAUS.Settings.CritFailExp.Hint"),
+        critExpCooldown: game.i18n.localize("YAUS.Settings.CritExpCooldown.Name"),
+        critExpCooldownHint: game.i18n.localize("YAUS.Settings.CritExpCooldown.Hint"),
         fistsDamageFormula: game.i18n.localize("YAUS.Settings.FistsDamageFormula.Name"),
         fistsDamageFormulaHint: game.i18n.localize("YAUS.Settings.FistsDamageFormula.Hint"),
         difficultyPresets: game.i18n.localize("YAUS.Settings.DifficultyPresets.Name"),
@@ -294,6 +338,15 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         startingParameterPoints: raw.startingParameterPoints,
         startingSkillPoints: raw.startingSkillPoints,
         maxEquippedArmor: raw.maxEquippedArmor,
+        parameterLimit: raw.parameterLimit,
+        injuryThresholdMode: raw.injuryThresholdMode,
+        injuryThresholdStatic: raw.injuryThresholdStatic,
+        stressThresholdMode: raw.stressThresholdMode,
+        stressPenalty: raw.stressPenalty,
+        fatePenaltyMode: raw.fatePenaltyMode,
+        critExp: raw.critExp,
+        critFailExp: raw.critFailExp,
+        critExpCooldownMinutes: raw.critExpCooldownMinutes,
         fistsDamageFormula: raw.fistsDamageFormula,
         difficulties: {
           easy: raw.difficultyEasy,

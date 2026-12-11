@@ -9,6 +9,11 @@ import {
 import { parameterLabel, parameterAbbreviation } from "../helpers/parameters.mjs";
 import { resourceOptions } from "../helpers/resources.mjs";
 import {
+  actorFatePenalty,
+  actorStressState
+} from "../helpers/actor-conditions.mjs";
+import { collectEffectTotals } from "../rules/effects.mjs";
+import {
   actorTokenId,
   battlefieldTargetRanges
 } from "../helpers/battlefield.mjs";
@@ -295,6 +300,16 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const skillName = skill?.name ?? game.i18n.localize("YAUS.Roll.NoSkill");
     const distance = this.form.elements.namedItem("distance")?.value;
     const rangeModifier = this.isAttack ? rangeModifierFor(this.range, distance) : 0;
+    const fatePenalty = actorFatePenalty(this.actor);
+    const stress = actorStressState(this.actor);
+    const stressPenalty = stress.warning.level === "none" ? 0 : stress.warning.penalty;
+    const effectModifier = Number(
+      collectEffectTotals({
+        skills: this.actor.system.skills ?? [],
+        features: this.actor.system.features ?? [],
+        equipment: this.actor.system.equipment ?? []
+      }).stats.rollResult ?? 0
+    );
 
     const parts = [
       "2d6",
@@ -302,8 +317,17 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       `${skillLevel} ${skillName}`.trim()
     ];
     if (modifier) parts.push(`${modifier > 0 ? "+" : "−"}${Math.abs(modifier)}`);
+    if (fatePenalty) parts.push(`${fatePenalty > 0 ? "+" : "−"}${Math.abs(fatePenalty)}`);
+    if (stressPenalty) parts.push(`−${stressPenalty}`);
+    if (effectModifier) parts.push(`${effectModifier > 0 ? "+" : "−"}${Math.abs(effectModifier)}`);
     if (rangeModifier) parts.push(`${rangeModifier > 0 ? "+" : "−"}${Math.abs(rangeModifier)}`);
-    const fixed = parameterValue + skillLevel + modifier + rangeModifier;
+    const fixed = parameterValue
+      + skillLevel
+      + modifier
+      + fatePenalty
+      - stressPenalty
+      + effectModifier
+      + rangeModifier;
     preview.textContent = `${parts.join(" + ").replaceAll("+ −", "−")} = 2d6 + ${fixed}`;
 
     const damagePreview = this.element?.querySelector(".damage-preview-value");

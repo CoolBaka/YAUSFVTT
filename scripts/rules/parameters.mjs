@@ -134,7 +134,7 @@ export function normalizeParameterDefinitions(source) {
       abbreviation: typeof raw.abbreviation === "string" && raw.abbreviation.trim()
         ? raw.abbreviation.trim()
         : "",
-      max: Number.isInteger(max) ? Math.min(6, Math.max(1, max)) : 6,
+      max: Number.isInteger(max) ? Math.min(99, Math.max(1, max)) : 6,
       excludeFromNpc: Boolean(raw.excludeFromNpc)
     });
   }
@@ -172,7 +172,7 @@ export function validateParameterDefinitions(source) {
       if (!definition.label || typeof definition.label !== "string" || !definition.label.trim()) {
         errors.push("missingLabel");
       }
-      if (!Number.isInteger(definition.max) || definition.max < 1 || definition.max > 6) {
+      if (!Number.isInteger(definition.max) || definition.max < 1 || definition.max > 99) {
         errors.push("invalidMax");
       }
     }
@@ -190,11 +190,17 @@ export function parameterMinimum(definition) {
   return parameterKind(definition) === "base" ? 1 : 0;
 }
 
-/** @returns {number} Normal maximum value for a definition. */
-export function parameterMaximum(definition) {
-  if (parameterKind(definition) === "base") return BASE_PARAMETER_MAX;
+/**
+ * Normal maximum value for a definition.
+ * @param {object} definition
+ * @param {number} [limit] World parameter limit. Defaults to the legacy base cap.
+ * @returns {number}
+ */
+export function parameterMaximum(definition, limit = BASE_PARAMETER_MAX) {
+  const cap = Number.isInteger(limit) && limit >= 1 ? limit : BASE_PARAMETER_MAX;
+  if (parameterKind(definition) === "base") return cap;
   const max = Number(definition?.max);
-  return Number.isInteger(max) ? Math.min(6, Math.max(1, max)) : 6;
+  return Number.isInteger(max) ? Math.min(max, cap) : cap;
 }
 
 /**

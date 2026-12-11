@@ -12,6 +12,7 @@ import {
   PHASES
 } from "../rules/advancement.mjs";
 import {
+  BASE_PARAMETER_MAX,
   parameterMaximum,
   parameterMinimum,
   readParameterValue
@@ -33,7 +34,11 @@ import {
   plainSkills,
   professionalCount
 } from "./actor-state.mjs";
-import { getAdvancementMultiplier, getParameterDefinitions } from "../settings.mjs";
+import {
+  getAdvancementMultiplier,
+  getParameterDefinitions,
+  getParameterLimit
+} from "../settings.mjs";
 
 /**
  * Increase a parameter by one using the current phase economy.
@@ -44,10 +49,13 @@ export async function increaseParameter(actor, parameterId) {
   if (!definition) throw new YausRuleError("unknownParameter");
 
   const value = readParameterValue(actor.system.parameters, definition);
-  const max = parameterMaximum(definition);
+  const phase = currentPhase(actor);
+  const max = parameterMaximum(
+    definition,
+    phase === PHASES.CREATION ? BASE_PARAMETER_MAX : getParameterLimit()
+  );
   if (value >= max) throw new YausRuleError("parameterAtMaximum");
 
-  const phase = currentPhase(actor);
   const multiplier = currentMultiplier();
   const cost = parameterStepCost(value + 1, { phase, multiplier });
   const target = paymentTarget(phase, "parameter");
@@ -269,7 +277,7 @@ export async function confirmCreation(actor) {
   for (const definition of definitions) {
     const value = readParameterValue(actor.system.parameters, definition);
     const min = parameterMinimum(definition);
-    const max = parameterMaximum(definition);
+    const max = parameterMaximum(definition, BASE_PARAMETER_MAX);
     if (value < min || value > max) {
       throw new YausRuleError("creationOutOfRange", {
         parameter: definition.label || definition.id
@@ -343,12 +351,14 @@ export async function gmEditActor(actor, data) {
   });
 }
 
-export async function applyNpcRandomization(actor, preset, values) {  assertCanEdit(actor);
+export async function applyNpcRandomization(actor, preset, values, { boss = false } = {}) {
+  assertCanEdit(actor);
   if (actor.type !== "npc") throw new YausRuleError("notNpc");
   const parameters = plainParameters(actor);
   for (const [id, value] of Object.entries(values)) parameters[id] = value;
   await actor.update({
     "system.parameters": parameters,
-    "system.npc.randomPreset": preset
+    "system.npc.randomPreset": preset,
+    "system.npc.boss": Boolean(boss)
   });
 }

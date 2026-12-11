@@ -2,6 +2,7 @@
   <section class="settings-section">
     <h2>{{labels.parameters}}</h2>
     <p class="hint-line">{{labels.parametersHint}}</p>
+    <p class="hint-line">{{labels.parameterLimit}}: {{parameterLimit}}</p>
     <div class="settings-table-wrap">
       <table class="settings-table">
         <thead>
@@ -160,6 +161,79 @@
         <span>{{labels.maxEquippedArmor}}</span>
         <input type="number" name="maxEquippedArmor" value="{{maxEquippedArmor}}" min="0" max="99" step="1" />
         <small>{{labels.maxEquippedArmorHint}}</small>
+      </label>
+
+      <label class="settings-field">
+        <span>{{labels.parameterLimit}}</span>
+        <input type="number" name="parameterLimit" value="{{parameterLimit}}" min="1" max="99" step="1" />
+        <small>{{labels.parameterLimitHint}}</small>
+      </label>
+
+      <fieldset class="settings-fieldset">
+        <legend>{{labels.injuryThreshold}}</legend>
+        <small>{{labels.injuryThresholdHint}}</small>
+        <div class="pool-fields">
+          <label>
+            <span>{{labels.injuryThresholdMode}}</span>
+            <select name="injuryThresholdMode">
+              {{#each injuryThresholdModeOptions as |option|}}
+                <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label>
+            <span>{{labels.injuryThresholdStatic}}</span>
+            <input type="number" name="injuryThresholdStatic" value="{{injuryThresholdStatic}}" min="0" max="9999" step="1" />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="settings-fieldset">
+        <legend>{{labels.stressThreshold}}</legend>
+        <small>{{labels.stressThresholdHint}}</small>
+        <div class="pool-fields">
+          <label>
+            <span>{{labels.stressThresholdMode}}</span>
+            <select name="stressThresholdMode">
+              {{#each stressThresholdModeOptions as |option|}}
+                <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label>
+            <span>{{labels.stressPenalty}}</span>
+            <input type="number" name="stressPenalty" value="{{stressPenalty}}" min="0" max="99" step="1" />
+            <small>{{labels.stressPenaltyHint}}</small>
+          </label>
+        </div>
+      </fieldset>
+
+      <label class="settings-field">
+        <span>{{labels.fatePenalty}}</span>
+        <select name="fatePenaltyMode">
+          {{#each fatePenaltyModeOptions as |option|}}
+            <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+          {{/each}}
+        </select>
+        <small>{{labels.fatePenaltyHint}}</small>
+      </label>
+
+      <label class="settings-field">
+        <span>{{labels.critExp}}</span>
+        <input type="number" name="critExp" value="{{critExp}}" min="0" max="999999" step="1" />
+        <small>{{labels.critExpHint}}</small>
+      </label>
+
+      <label class="settings-field">
+        <span>{{labels.critFailExp}}</span>
+        <input type="number" name="critFailExp" value="{{critFailExp}}" min="0" max="999999" step="1" />
+        <small>{{labels.critFailExpHint}}</small>
+      </label>
+
+      <label class="settings-field">
+        <span>{{labels.critExpCooldown}}</span>
+        <input type="number" name="critExpCooldownMinutes" value="{{critExpCooldownMinutes}}" min="0" max="999999" step="1" />
+        <small>{{labels.critExpCooldownHint}}</small>
       </label>
 
       <label class="settings-field">

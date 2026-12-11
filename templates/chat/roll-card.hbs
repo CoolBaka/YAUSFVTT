@@ -5,6 +5,10 @@
       <h3>{{actor.name}}</h3>
       <p>{{labels.title}}</p>
     </div>
+    <button type="button" class="chat-reroll-button" data-action="yausReroll" title="{{labels.reroll}}">
+      <i class="fa-solid fa-rotate-right"></i>
+      <span>{{labels.reroll}}</span>
+    </button>
   </header>
 
   <div class="chat-subject">
@@ -31,6 +35,9 @@
     <div><dt>{{labels.parameter}}</dt><dd>{{parameter.value}}</dd></div>
     <div><dt>{{labels.skill}}</dt><dd>{{#if skill}}{{skill.level}}{{else}}{{labels.noSkill}}{{/if}}</dd></div>
     <div><dt>{{labels.modifier}}</dt><dd>{{modifierText}}</dd></div>
+    {{#if hasFatePenalty}}<div class="penalty-row"><dt>{{labels.fatePenalty}}</dt><dd>{{fatePenaltyText}}</dd></div>{{/if}}
+    {{#if hasStressPenalty}}<div class="penalty-row"><dt>{{labels.stressPenalty}}</dt><dd>{{stressPenaltyText}}</dd></div>{{/if}}
+    {{#if hasEffectModifier}}<div><dt>{{labels.rollEffect}}</dt><dd>{{effectModifierText}}</dd></div>{{/if}}
     {{#if hasRange}}<div><dt>{{labels.range}}</dt><dd>{{range.label}}{{#if range.modifier}} ({{rangeModifierText}}){{/if}}</dd></div>{{/if}}
     <div class="total-row"><dt>{{labels.total}}</dt><dd>{{total}}</dd></div>
     {{#if hasDifficulty}}<div><dt>{{labels.difficulty}}</dt><dd>{{difficulty}}</dd></div>{{/if}}
@@ -41,6 +48,14 @@
       <div><dt>{{labels.resource}}</dt><dd>{{resource.name}} ×{{resource.cost}}</dd></div>
       <div><dt>{{labels.resourceRemaining}}</dt><dd>{{resource.remaining}}</dd></div>
     </dl>
+  {{/if}}
+
+  {{#if hasRerolls}}
+    <div class="roll-rerolls">
+      {{#each rerolls as |reroll|}}
+        <div class="roll-reroll-row"><i class="fa-solid fa-rotate-right"></i> {{reroll.text}}</div>
+      {{/each}}
+    </div>
   {{/if}}
 
   {{#if hasTargets}}
@@ -80,6 +95,20 @@
     <div class="roll-outcome {{outcome}} {{#if critical}}critical{{/if}}">
       <span>{{labels.outcome}}</span>
       <strong>{{outcomeLabel}}</strong>
+    </div>
+  {{/if}}
+
+  {{#if hasCritExp}}
+    <div class="roll-crit-exp"><i class="fa-solid fa-star"></i> {{critExp.text}}</div>
+  {{else if critExpSuppressed}}
+    <div class="roll-crit-exp suppressed">{{localize "YAUS.Chat.CritExpSuppressed"}}</div>
+  {{/if}}
+
+  {{#if hasInjuryWarnings}}
+    <div class="roll-injury-warnings">
+      {{#each injuryWarnings as |warning|}}
+        <div class="roll-injury-warning"><i class="fa-solid fa-user-injured"></i> {{warning.text}}</div>
+      {{/each}}
     </div>
   {{/if}}
 </div>

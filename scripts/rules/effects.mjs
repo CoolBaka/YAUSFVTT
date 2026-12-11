@@ -5,7 +5,8 @@ export const EFFECT_STAT_TARGETS = Object.freeze([
   { id: "healthMax", labelKey: "YAUS.EffectTarget.healthMax" },
   { id: "stressMax", labelKey: "YAUS.EffectTarget.stressMax" },
   { id: "defense", labelKey: "YAUS.EffectTarget.defense" },
-  { id: "initiative", labelKey: "YAUS.EffectTarget.initiative" }
+  { id: "initiative", labelKey: "YAUS.EffectTarget.initiative" },
+  { id: "rollResult", labelKey: "YAUS.EffectTarget.rollResult" }
 ]);
 
 export const EFFECT_VARIABLE_TARGETS = Object.freeze([

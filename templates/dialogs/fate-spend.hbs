@@ -1,0 +1,32 @@
+<div class="yaus-sheet fate-spending-body" style="{{themeStyle}}">
+  <p class="hint-line">{{labels.message}}</p>
+
+  <div class="fate-preset-buttons">
+    <button type="button" class="secondary-button" data-action="preset" data-preset="escape">{{labels.escapeDeath}}</button>
+    <button type="button" class="secondary-button" data-action="preset" data-preset="check">{{labels.completeCheck}}</button>
+  </div>
+
+  <label class="form-field">
+    <span>{{labels.resource}}</span>
+    <select name="resourceId">
+      {{#each resources as |resource|}}
+        <option value="{{resource.id}}" {{#if resource.selected}}selected{{/if}}>{{resource.label}}</option>
+      {{/each}}
+    </select>
+  </label>
+
+  <label class="form-field">
+    <span>{{labels.amount}}</span>
+    <input type="number" name="amount" value="1" min="1" step="1" />
+  </label>
+
+  <label class="form-field">
+    <span>{{labels.descriptionHint}}</span>
+    <textarea name="description" rows="4" placeholder="{{labels.descriptionPlaceholder}}"></textarea>
+  </label>
+
+  <footer class="dialog-footer">
+    <button type="button" class="secondary-button" data-action="cancel">{{labels.cancel}}</button>
+    <button type="submit" class="primary-button">{{labels.confirm}}</button>
+  </footer>
+</div>

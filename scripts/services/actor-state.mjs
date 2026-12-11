@@ -1,4 +1,8 @@
-import { getAdvancementMultiplier, getParameterDefinitions } from "../settings.mjs";
+import {
+  getAdvancementMultiplier,
+  getParameterDefinitions,
+  getParameterLimit
+} from "../settings.mjs";
 import { advancementPhase, paymentTarget } from "../rules/advancement.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
 import {
@@ -73,7 +77,7 @@ export function assertSufficientFunds(actor, path, cost) {
 
 export function assertNormalRange(definition, value) {
   const min = parameterMinimum(definition);
-  const max = parameterMaximum(definition);
+  const max = parameterMaximum(definition, getParameterLimit());
   if (!Number.isInteger(value) || value < min || value > max) {
     throw new YausRuleError("parameterOutOfRange", { min, max });
   }

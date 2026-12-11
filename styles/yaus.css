@@ -1,4 +1,4 @@
-/*
+﻿/*
  * YAUS initial-phase styles.
  * Actor colors are scoped per actor through --yaus-font, --yaus-ink and
  * --yaus-surface. Global Foundry chrome is intentionally left untouched.
@@ -3785,3 +3785,180 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
     flex-basis: 64px;
   }
 }
+
+/* 0.9.9 condition, Fate, and roll-card additions */
+.mini-stat.fate {
+  min-width: 96px;
+}
+
+.mini-stat-label-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.mini-stat-add-button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  line-height: 1;
+}
+
+.stress-warning-icon.yellow,
+.stress-warning-icon.red {
+  margin-left: 4px;
+  cursor: help;
+}
+
+.stress-warning-icon.yellow {
+  color: #d6a31f;
+}
+
+.stress-warning-icon.red {
+  color: #d84a4a;
+}
+
+.compact-injury {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--yaus-card-border, #8b3434);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.compact-injury strong {
+  color: var(--yaus-negative, #8f2727);
+}
+
+.npc-boss-field {
+  white-space: nowrap;
+}
+
+.chat-header {
+  position: relative;
+}
+
+.chat-reroll-button {
+  margin-left: auto;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid var(--yaus-card-border, #8b3434);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.chat-reroll-button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.penalty-row dd {
+  color: var(--yaus-negative, #8f2727);
+}
+
+.roll-rerolls,
+.roll-injury-warnings {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--yaus-card-border, #8b3434);
+}
+
+.roll-reroll-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--yaus-ink, #191813);
+  font-size: 0.9rem;
+}
+
+.roll-crit-exp {
+  margin-top: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--yaus-positive, #2f6a45);
+  border-radius: 5px;
+  color: var(--yaus-positive, #2f6a45);
+  font-weight: 700;
+}
+
+.roll-crit-exp.suppressed {
+  border-color: var(--yaus-card-border, #8b3434);
+  color: var(--yaus-ink, #191813);
+  font-weight: 400;
+}
+
+.roll-injury-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 5px 8px;
+  border: 1px solid var(--yaus-negative, #8f2727);
+  border-radius: 5px;
+  color: var(--yaus-negative, #8f2727);
+  font-weight: 700;
+}
+
+.system-warning {
+  border-color: #d84a4a;
+}
+
+.system-warning-header {
+  color: #d84a4a;
+  font-weight: 700;
+}
+
+.fate-spending-body .fate-preset-buttons {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.fate-spending-body textarea {
+  resize: vertical;
+}
+
+.reroll-dice-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.reroll-dice-group legend {
+  width: 100%;
+  font-weight: 700;
+}
+
+.resource-spend-card .resource-spend-description {
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+
+.action-stat-label.stress-yellow {
+  background: rgba(214, 163, 31, 0.28);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.action-stat-label.stress-red {
+  background: rgba(216, 74, 74, 0.35);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.fate-spending-body { padding: 10px; }

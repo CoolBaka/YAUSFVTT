@@ -7,6 +7,7 @@ import {
 } from "../helpers/items.mjs";
 import { getActionOverlayTheme } from "../settings.mjs";
 import { hexToRgba } from "../helpers/theme.mjs";
+import { actorStressState, stressWarningMessage } from "../helpers/actor-conditions.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 import { YausRollDialog } from "./roll-dialog.mjs";
 
@@ -271,6 +272,12 @@ class ActionOverlay {
     );
     const hpValue = Number(actor.system.resources.health.value ?? 0);
     const stressValue = Number(actor.system.resources.stress.value ?? 0);
+    const stressState = actorStressState(actor);
+    const stressWarning = {
+      level: stressState.warning.level,
+      active: stressState.warning.level !== "none",
+      message: stressWarningMessage(stressState.warning)
+    };
     const percent = (value, max) => {
       return max > 0 ? Math.max(0, Math.min(100, Math.round((value / max) * 100))) : 0;
     };
@@ -291,7 +298,8 @@ class ActionOverlay {
       stress: {
         value: stressValue,
         max: stressMax,
-        percent: percent(stressValue, stressMax)
+        percent: percent(stressValue, stressMax),
+        warning: stressWarning
       },
       fate: {
         value: Number(actor.system.resources.fate.value ?? 0),

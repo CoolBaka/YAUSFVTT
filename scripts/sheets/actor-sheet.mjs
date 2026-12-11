@@ -5,6 +5,7 @@ import {
   SYSTEM_ID
 } from "../config.mjs";
 import {
+  BASE_PARAMETER_MAX,
   parameterMaximum,
   parameterMinimum,
   readParameterValue
@@ -26,7 +27,8 @@ import {
   getItemTypeIcons,
   getMaxEquippedArmor,
   getNpcPoolOffsets,
-  getParameterDefinitions
+  getParameterDefinitions,
+  getParameterLimit
 } from "../settings.mjs";
 import {
   parameterAbbreviation,
@@ -95,6 +97,13 @@ import {
 } from "../apps/form-dialogs.mjs";
 import { openItemViewer } from "../apps/item-viewer.mjs";
 import { actionOverlay } from "../apps/action-overlay.mjs";
+import { YausFateSpendingDialog } from "../apps/fate-spending-dialog.mjs";
+import {
+  actorInjuryThreshold,
+  actorStressState,
+  stressWarningMessage
+} from "../helpers/actor-conditions.mjs";
+import { refillFate } from "../services/resources.mjs";
 import {
   handleInventoryTransferData,
   readInventoryDragData
@@ -171,6 +180,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       configurePrototypeToken: YausActorSheet._onConfigurePrototypeToken,
       increaseExperience: YausActorSheet._onIncreaseExperience,
       decreaseExperience: YausActorSheet._onDecreaseExperience,
+      openFateSpending: YausActorSheet._onOpenFateSpending,
+      refillFate: YausActorSheet._onRefillFate,
       openGmEditor: YausActorSheet._onOpenGmEditor,
       openSettings: YausActorSheet._onOpenSettings
     }
@@ -241,7 +252,10 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const value = Number(system.parameterValues?.[definition.id] ?? baseValue);
       const effectModifier = value - baseValue;
       const min = parameterMinimum(definition);
-      const max = parameterMaximum(definition);
+      const max = parameterMaximum(
+        definition,
+        phase === PHASES.CREATION ? BASE_PARAMETER_MAX : getParameterLimit()
+      );
       const nextCost = parameterStepCost(baseValue + 1, { phase, multiplier });
       const refund = baseValue > 0
         ? parameterStepRefund(baseValue, { phase, multiplier })
@@ -401,7 +415,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     });
     const npcPool = npcPoolTotal(definitions, preset, offsets);
     const npcMin = eligibleNpc.reduce((sum, definition) => sum + parameterMinimum(definition), 0);
-    const npcMax = eligibleNpc.reduce((sum, definition) => sum + parameterMaximum(definition), 0);
+    const npcMax = eligibleNpc.reduce((sum, definition) => sum + parameterMaximum(definition, getParameterLimit()), 0);
     const npcRandomDisabled = !isEditable || npcPool < npcMin || npcPool > npcMax;
 
     const derived = system.derived ?? {
@@ -413,6 +427,18 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const theme = effectiveTheme(system.theme);
     const cardBorder = hexToRgba(theme.borderColor, theme.borderOpacity);
     const panelBorder = theme.panelBorders ? cardBorder : "transparent";
+    const stressState = actorStressState(actor);
+    const stressWarning = {
+      level: stressState.warning.level,
+      message: stressWarningMessage(stressState.warning)
+    };
+    const injuryThreshold = actorInjuryThreshold(actor);
+    const fateValue = Number(actor.system.resources.fate.value ?? 0);
+    const fateMax = Number(
+      actor.system.derived?.fateMax
+      ?? actor.system.resources.fate.max
+      ?? 0
+    );
     const itemIcons = getItemTypeIcons();
     const items = Array.from(system.equipment ?? []).map(item => ({
       ...item,
@@ -513,6 +539,14 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         canDecreaseExperience: isEditable && experience > 0
       },
       derived,
+      fate: { value: fateValue, max: fateMax },
+      injury: {
+        label: game.i18n.localize("YAUS.Injury.Label"),
+        hint: game.i18n.localize("YAUS.Injury.Hint"),
+        value: injuryThreshold
+      },
+      stressWarning,
+      npcBoss: Boolean(system.npc?.boss),
       theme,
       themeStyle: `--yaus-font:${theme.fontFamily};--yaus-ink:${theme.textColor};--yaus-surface:${hexToRgba(theme.backgroundColor, theme.backgroundOpacity)};--yaus-card-border:${cardBorder};--yaus-card-border-width:${theme.borderWidth}px;--yaus-panel-border:${panelBorder};--yaus-panel-border-width:${theme.borderWidth}px;--yaus-inventory-bg:${theme.inventoryBackground};--yaus-inventory-header-bg:${theme.inventoryHeaderBackground};--yaus-inventory-border:${theme.inventoryBorderColor};--yaus-positive:${theme.positiveColor};--yaus-negative:${theme.negativeColor};--yaus-stress:${theme.stressColor};`,
       maxBorderWidth: MAX_BORDER_WIDTH,
@@ -1005,12 +1039,15 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     try {
       const select = this.form?.elements.namedItem("system.npc.randomPreset");
       const preset = select?.value || this.actor.system.npc.randomPreset || "normal";
+      const boss = Boolean(this.form?.elements.namedItem("system.npc.boss")?.checked);
       const generated = randomizeNpcParameters({
         definitions: getParameterDefinitions(),
         preset,
-        offsets: getNpcPoolOffsets()
+        offsets: getNpcPoolOffsets(),
+        limit: getParameterLimit(),
+        boss
       });
-      await applyNpcRandomization(this.actor, preset, generated.values);
+      await applyNpcRandomization(this.actor, preset, generated.values, { boss });
     } catch (error) {
       notifyError(error);
     }
@@ -1158,6 +1195,24 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const value = Number(this.actor.system.experience);
       if (value <= 0) return;
       await this.actor.update({ "system.experience": value - 1 });
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onOpenFateSpending() {
+    try {
+      if (!this.actor.isOwner && !game.user.isGM) return;
+      new YausFateSpendingDialog({ actor: this.actor }).render({ force: true });
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onRefillFate() {
+    try {
+      if (!this.isEditable) return;
+      await refillFate(this.actor, 1);
     } catch (error) {
       notifyError(error);
     }

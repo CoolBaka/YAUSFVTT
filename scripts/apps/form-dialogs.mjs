@@ -5,7 +5,7 @@ import {
   SYSTEM_ID,
   WEAPON_TYPES
 } from "../config.mjs";
-import { getParameterDefinitions } from "../settings.mjs";
+import { getParameterDefinitions, getParameterLimit } from "../settings.mjs";
 import { normalizeEffects } from "../rules/effects.mjs";
 import { effectCategoryOptions, effectTargetOptions } from "../helpers/effects.mjs";
 import { parameterAbbreviation, parameterLabel } from "../helpers/parameters.mjs";
@@ -200,6 +200,7 @@ function bindItemEditor(root) {
 
 export async function openParameterDialog(definition = null) {
   const isAdditional = !definition || definition.kind === "additional";
+  const parameterLimit = getParameterLimit();
   const raw = await inputDialog({
     title: game.i18n.localize(definition ? "YAUS.ParameterDialog.EditTitle" : "YAUS.ParameterDialog.AddTitle"),
     template: "parameter-edit.hbs",
@@ -209,7 +210,8 @@ export async function openParameterDialog(definition = null) {
       id: definition?.id ?? "",
       label: definition?.label ?? "",
       abbreviation: definition?.abbreviation ?? "",
-      max: definition?.max ?? 6,
+      max: definition?.max ?? parameterLimit,
+      maxLimit: parameterLimit,
       excludeFromNpc: Boolean(definition?.excludeFromNpc),
       showMax: isAdditional,
       labels: {
@@ -226,7 +228,7 @@ export async function openParameterDialog(definition = null) {
   return {
     label: String(raw.label ?? "").trim(),
     abbreviation: String(raw.abbreviation ?? "").trim(),
-    max: Number(raw.max ?? 6),
+    max: Math.min(parameterLimit, Math.max(1, Number(raw.max ?? parameterLimit))),
     excludeFromNpc: checked(raw.excludeFromNpc)
   };
 }

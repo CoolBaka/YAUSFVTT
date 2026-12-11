@@ -1,0 +1,24 @@
+<div class="yaus-dialog-body">
+  <p>{{labels.message}}</p>
+
+  <label class="form-field">
+    <span>{{labels.resource}}</span>
+    <select name="resourceId">
+      {{#each resources as |resource|}}
+        <option value="{{resource.id}}" {{#if resource.selected}}selected{{/if}}>{{resource.label}}</option>
+      {{/each}}
+    </select>
+  </label>
+
+  <label class="form-field">
+    <span>{{labels.amount}}</span>
+    <input type="number" name="amount" value="1" min="1" step="1" />
+  </label>
+
+  <fieldset class="form-group reroll-dice-group">
+    <legend>{{labels.dice}}</legend>
+    <label><input type="radio" name="dice" value="first" /> {{labels.first}}</label>
+    <label><input type="radio" name="dice" value="second" /> {{labels.second}}</label>
+    <label><input type="radio" name="dice" value="both" checked /> {{labels.both}}</label>
+  </fieldset>
+</div>

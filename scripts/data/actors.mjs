@@ -309,7 +309,8 @@ export class NpcDataModel extends BaseActorDataModel {
           choices: ["weak", "normal", "strong"],
           initial: "normal"
         }),
-        randomConfirmed: new fields.BooleanField({ required: true, initial: false })
+        randomConfirmed: new fields.BooleanField({ required: true, initial: false }),
+        boss: new fields.BooleanField({ required: true, initial: false })
       })
     };
   }

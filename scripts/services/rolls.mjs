@@ -1,20 +1,29 @@
-import { SYSTEM_ID } from "../config.mjs";
+import { RANGE_BAND_IDS, SYSTEM_ID } from "../config.mjs";
 import { resolveRoll } from "../rules/dice.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
+import { collectEffectTotals } from "../rules/effects.mjs";
 import { readParameterValue } from "../rules/parameters.mjs";
 import {
+  getCritExp,
+  getCritExpCooldownMinutes,
+  getCritFailExp,
   getFistsDamageFormula,
   getParameterDefinitions,
   resolveFistsDamageFormula
 } from "../settings.mjs";
+import {
+  actorFatePenalty,
+  actorInjuryThreshold,
+  actorStressState
+} from "../helpers/actor-conditions.mjs";
 import { parameterAbbreviation, parameterLabel } from "../helpers/parameters.mjs";
 import {
   isRangeDisabled,
   rangeBandLabel,
   rangeModifierFor
 } from "../helpers/range.mjs";
-import { RANGE_BAND_IDS } from "../config.mjs";
 import { assertCanEdit } from "./actor-state.mjs";
+import { spendActorResource } from "./resources.mjs";
 
 function signed(value) {
   if (value > 0) return `+${value}`;
@@ -22,10 +31,292 @@ function signed(value) {
   return "+0";
 }
 
+function escape(value) {
+  return foundry.utils.escapeHTML(String(value ?? ""));
+}
+
 function activeDice(roll) {
   return roll.dice.flatMap(term => {
     return term.results.filter(result => result.active).map(result => result.result);
   });
+}
+
+async function rollDice() {
+  const roll = new Roll("2d6");
+  await roll.evaluate();
+  const rawDice = activeDice(roll);
+  if (rawDice.length !== 2) throw new YausRuleError("invalidDiceCount");
+  return { roll, rawDice };
+}
+
+function effectTotalsFor(actor) {
+  return collectEffectTotals({
+    skills: actor.system.skills ?? [],
+    features: actor.system.features ?? [],
+    equipment: actor.system.equipment ?? []
+  });
+}
+
+function rollPenalties(actor) {
+  const stress = actorStressState(actor);
+  return {
+    fatePenalty: actorFatePenalty(actor),
+    stressPenalty: stress.warning.level === "none" ? 0 : stress.warning.penalty,
+    stressWarning: stress.warning,
+    effectModifier: Number(effectTotalsFor(actor).stats.rollResult ?? 0)
+  };
+}
+
+function rerollText(resourceName, amount) {
+  return amount > 1
+    ? game.i18n.format("YAUS.Chat.RerolledWithAmount", { resource: resourceName, amount })
+    : game.i18n.format("YAUS.Chat.RerolledWith", { resource: resourceName });
+}
+
+function buildCardContext({
+  actor,
+  definition,
+  skill,
+  resolved,
+  modifier,
+  fatePenalty,
+  stressPenalty,
+  effectModifier,
+  range,
+  distanceBand,
+  rangeModifier,
+  damage,
+  attackTargets,
+  targetSummary,
+  resource,
+  isAttack,
+  meleeWarning,
+  critExp,
+  rerolls
+}) {
+  const label = parameterLabel(definition);
+  const abbreviation = parameterAbbreviation(definition);
+  const outcomeKey = `YAUS.Outcomes.${resolved.outcome}`;
+  const outcomeLabel = game.i18n.localize(outcomeKey);
+  const injuryWarnings = attackTargets
+    .filter(target => target.injury)
+    .map(target => ({
+      name: target.name,
+      text: game.i18n.format("YAUS.Chat.Injury", { name: target.name })
+    }));
+  const rerollRows = (rerolls ?? []).map(reroll => ({
+    ...reroll,
+    text: rerollText(reroll.resourceName, reroll.amount)
+  }));
+  const critExpInfo = critExp?.amount > 0
+    ? {
+      amount: critExp.amount,
+      text: game.i18n.format("YAUS.Chat.CritExp", { amount: critExp.amount })
+    }
+    : null;
+
+  return {
+    actor: {
+      name: actor.name,
+      img: actor.img,
+      tokenImg: actor.prototypeToken?.texture?.src || actor.img
+    },
+    skill: skill
+      ? { name: skill.name, level: skill.level, professional: skill.professional }
+      : null,
+    parameter: {
+      id: definition.id,
+      label,
+      abbreviation,
+      value: resolved.parameterValue
+    },
+    rawDice: resolved.rawDice,
+    mappedDice: resolved.mappedDice,
+    rawDiceText: resolved.rawDice.join(", "),
+    mappedDiceText: resolved.mappedDice.join(" + "),
+    modifier,
+    modifierText: signed(modifier),
+    fatePenalty,
+    fatePenaltyText: signed(fatePenalty),
+    hasFatePenalty: fatePenalty !== 0,
+    stressPenalty,
+    stressPenaltyText: signed(-stressPenalty),
+    hasStressPenalty: stressPenalty !== 0,
+    effectModifier,
+    effectModifierText: signed(effectModifier),
+    hasEffectModifier: effectModifier !== 0,
+    total: resolved.total,
+    difficulty: resolved.difficulty,
+    hasDifficulty: resolved.difficulty !== null,
+    damage,
+    hasDamage: Boolean(damage),
+    resource,
+    hasResource: Boolean(resource),
+    range: distanceBand
+      ? {
+        id: distanceBand,
+        label: rangeBandLabel(distanceBand),
+        modifier: rangeModifier
+      }
+      : null,
+    hasRange: Boolean(distanceBand),
+    rangeModifierText: signed(rangeModifier),
+    isAttack: Boolean(isAttack),
+    meleeWarning: Boolean(meleeWarning),
+    attackTargets,
+    hasAttackTargets: attackTargets.length > 0,
+    injuryWarnings,
+    hasInjuryWarnings: injuryWarnings.length > 0,
+    targets: targetSummary,
+    hasTargets: targetSummary.length > 0,
+    outcome: resolved.outcome,
+    outcomeLabel,
+    critical: resolved.criticalSuccess || resolved.criticalFailure,
+    critExp: critExpInfo,
+    hasCritExp: Boolean(critExpInfo),
+    critExpSuppressed: Boolean(critExp?.suppressed),
+    rerolls: rerollRows,
+    hasRerolls: rerollRows.length > 0,
+    labels: {
+      title: game.i18n.localize("YAUS.Chat.Title"),
+      skill: game.i18n.localize("YAUS.Chat.Skill"),
+      parameter: game.i18n.localize("YAUS.Chat.Parameter"),
+      modifier: game.i18n.localize("YAUS.Chat.Modifier"),
+      fatePenalty: game.i18n.localize("YAUS.Chat.FatePenalty"),
+      stressPenalty: game.i18n.localize("YAUS.Chat.StressPenalty"),
+      rollEffect: game.i18n.localize("YAUS.Chat.RollEffect"),
+      total: game.i18n.localize("YAUS.Chat.Total"),
+      difficulty: game.i18n.localize("YAUS.Chat.Difficulty"),
+      rawDice: game.i18n.localize("YAUS.Chat.RawDice"),
+      mappedDice: game.i18n.localize("YAUS.Chat.MappedDice"),
+      damage: game.i18n.localize("YAUS.Chat.Damage"),
+      resource: game.i18n.localize("YAUS.Chat.Resource"),
+      resourceRemaining: game.i18n.localize("YAUS.Chat.ResourceRemaining"),
+      range: game.i18n.localize("YAUS.Roll.Range"),
+      rangeModifier: game.i18n.localize("YAUS.Roll.RangeModifier"),
+      notInCqbWarning: game.i18n.localize("YAUS.Roll.NotInCqbWarning"),
+      targets: targetSummary.length === 1
+        ? game.i18n.localize("YAUS.Chat.Target")
+        : game.i18n.localize("YAUS.Roll.Targets"),
+      defense: game.i18n.localize("YAUS.Roll.Defense"),
+      hit: game.i18n.localize("YAUS.Equipped.Hit"),
+      miss: game.i18n.localize("YAUS.Equipped.Miss"),
+      outcome: game.i18n.localize("YAUS.Chat.Outcome"),
+      noSkill: game.i18n.localize("YAUS.Roll.NoSkill"),
+      injury: game.i18n.localize("YAUS.Chat.Injury"),
+      reroll: game.i18n.localize("YAUS.Reroll.Button")
+    }
+  };
+}
+
+async function renderRollCard(context) {
+  return foundry.applications.handlebars.renderTemplate(
+    `systems/${SYSTEM_ID}/templates/chat/roll-card.hbs`,
+    context
+  );
+}
+
+function critType(outcome) {
+  if (outcome === "criticalSuccess") return "crit";
+  if (outcome === "criticalFailure") return "critFail";
+  return null;
+}
+
+async function awardCritExp(actor, resolved) {
+  const type = critType(resolved.outcome);
+  if (!type) return null;
+  const amount = type === "crit" ? getCritExp() : getCritFailExp();
+  if (amount <= 0) return null;
+  const cooldown = getCritExpCooldownMinutes() * 60 * 1000;
+  const flags = actor.flags?.[SYSTEM_ID]?.critExp ?? {};
+  const last = Number(flags[type] ?? 0);
+  if (cooldown > 0 && last && Date.now() - last < cooldown) {
+    return { type, amount: 0, suppressed: true };
+  }
+  const experience = Math.max(0, Number(actor.system.experience ?? 0) + amount);
+  await actor.update({
+    "system.experience": experience,
+    [`flags.${SYSTEM_ID}.critExp`]: { ...flags, [type]: Date.now() }
+  });
+  return { type, amount, suppressed: false };
+}
+
+async function refundCritExp(actor, award) {
+  const amount = Math.max(0, Number(award?.amount ?? 0));
+  if (!amount) return;
+  const current = Math.max(0, Number(actor.system.experience ?? 0));
+  if (current < amount) {
+    await ChatMessage.create({
+      speaker: ChatMessage.getSpeaker({ actor }),
+      content: `
+        <div class="yaus chat-card system-warning">
+          <header class="system-warning-header">${game.i18n.localize("YAUS.Chat.System")}</header>
+          <p>${game.i18n.format("YAUS.Chat.CritExpRefundFailed", {
+            amount,
+            actor: escape(actor.name)
+          })}</p>
+        </div>
+      `,
+      style: CONST.CHAT_MESSAGE_STYLES.IC
+    });
+    return;
+  }
+  await actor.update({ "system.experience": current - amount });
+}
+
+function buildTargetSummary(targets) {
+  return (targets ?? []).map(target => ({
+    name: target.name,
+    img: target.img ?? "",
+    defense: target.defense
+  }));
+}
+
+async function buildAttackTargets(targets, damage, total) {
+  const attackTargets = [];
+  for (const target of targets ?? []) {
+    const defense = Number(target.defense);
+    if (!Number.isFinite(defense)) continue;
+    const hit = total >= defense;
+    let damageApplied = false;
+    let injury = false;
+    let injuryThreshold = null;
+    if (hit && damage && target.actor) {
+      const path = target.actor.system?.resources?.health
+        ? "system.resources.health.value"
+        : target.actor.system?.attributes?.hp
+          ? "system.attributes.hp.value"
+          : null;
+      if (path) {
+        const amount = Math.max(0, Number(damage.total ?? 0));
+        const current = Number(foundry.utils.getProperty(target.actor, path) ?? 0);
+        const next = Math.max(0, current - amount);
+        try {
+          await target.actor.update({ [path]: next });
+          damageApplied = true;
+        } catch {
+          damageApplied = false;
+        }
+        injuryThreshold = actorInjuryThreshold(target.actor);
+        injury = damageApplied && amount > 0 && amount >= injuryThreshold;
+      }
+    }
+    attackTargets.push({
+      name: target.name,
+      img: target.img ?? "",
+      defense,
+      range: target.range ?? null,
+      rangeLabel: target.rangeLabel ?? "",
+      hit,
+      result: hit ? "hit" : "miss",
+      resultLabel: game.i18n.localize(hit ? "YAUS.Equipped.Hit" : "YAUS.Equipped.Miss"),
+      damage: hit && damage ? Number(damage.total ?? 0) : null,
+      damageApplied,
+      injury,
+      injuryThreshold
+    });
+  }
+  return attackTargets;
 }
 
 /**
@@ -96,25 +387,21 @@ export async function executeRoll(actor, {
     throw new YausRuleError("rangeDisabled", { range: rangeBandLabel(distanceBand) });
   }
   const rangeModifier = rangeModifierFor(range, distanceBand);
+  const penalties = rollPenalties(actor);
+  const totalModifier = numericModifier
+    + penalties.fatePenalty
+    - penalties.stressPenalty
+    + penalties.effectModifier;
 
-  const roll = new Roll("2d6");
-  await roll.evaluate();
-  const rawDice = activeDice(roll);
-  if (rawDice.length !== 2) throw new YausRuleError("invalidDiceCount");
-
+  const { roll, rawDice } = await rollDice();
   const resolved = resolveRoll({
     rawDice,
     parameterValue,
     skillLevel,
-    modifier: numericModifier,
+    modifier: totalModifier,
     rangeModifier,
     difficulty: isAttack ? null : difficulty
   });
-
-  const label = parameterLabel(definition);
-  const abbreviation = parameterAbbreviation(definition);
-  const outcomeKey = `YAUS.Outcomes.${resolved.outcome}`;
-  const outcomeLabel = game.i18n.localize(outcomeKey);
 
   let resource = null;
   if (resourceEntry && spentResource) {
@@ -151,130 +438,37 @@ export async function executeRoll(actor, {
     }
   }
 
-  const attackTargets = [];
-  if (isAttack) {
-    for (const target of targets ?? []) {
-      const defense = Number(target.defense);
-      if (!Number.isFinite(defense)) continue;
-      const hit = resolved.total >= defense;
-      let damageApplied = false;
-      if (hit && damage && target.actor) {
-        const path = target.actor.system?.resources?.health
-          ? "system.resources.health.value"
-          : target.actor.system?.attributes?.hp
-            ? "system.attributes.hp.value"
-            : null;
-        if (path) {
-          const amount = Math.max(0, Number(damage.total ?? 0));
-          const current = Number(foundry.utils.getProperty(target.actor, path) ?? 0);
-          const next = Math.max(0, current - amount);
-          try {
-            await target.actor.update({ [path]: next });
-            damageApplied = true;
-          } catch (error) {
-            damageApplied = false;
-          }
-        }
-      }
-      attackTargets.push({
-        name: target.name,
-        img: target.img ?? "",
-        defense,
-        range: target.range ?? null,
-        rangeLabel: target.rangeLabel ?? "",
-        hit,
-        result: hit ? "hit" : "miss",
-        resultLabel: game.i18n.localize(hit ? "YAUS.Equipped.Hit" : "YAUS.Equipped.Miss"),
-        damage: hit && damage ? Number(damage.total ?? 0) : null,
-        damageApplied
-      });
-    }
-  }
-
+  const attackTargets = isAttack
+    ? await buildAttackTargets(targets, damage, resolved.total)
+    : [];
   const targetSummary = isAttack
-    ? attackTargets.map(target => ({
-      name: target.name,
-      img: target.img,
-      defense: target.defense
-    }))
-    : (targets ?? []).map(target => ({
-      name: target.name,
-      img: target.img ?? "",
-      defense: target.defense
-    }));
+    ? buildTargetSummary(attackTargets)
+    : buildTargetSummary(targets);
+  const critExp = await awardCritExp(actor, resolved);
+  const rerolls = [];
 
-  const context = {
-    actor: {
-      name: actor.name,
-      img: actor.img,
-      tokenImg: actor.prototypeToken?.texture?.src || actor.img
-    },
-    skill: skill ? { name: skill.name, level: skill.level, professional: skill.professional } : null,
-    parameter: {
-      id: definition.id,
-      label,
-      abbreviation,
-      value: parameterValue
-    },
-    rawDice: resolved.rawDice,
-    mappedDice: resolved.mappedDice,
-    rawDiceText: resolved.rawDice.join(", "),
-    mappedDiceText: resolved.mappedDice.join(" + "),
-    modifier: resolved.modifier,
-    modifierText: signed(resolved.modifier),
-    total: resolved.total,
-    difficulty: resolved.difficulty,
-    hasDifficulty: resolved.difficulty !== null,
+  const context = buildCardContext({
+    actor,
+    definition,
+    skill,
+    resolved,
+    modifier: numericModifier,
+    fatePenalty: penalties.fatePenalty,
+    stressPenalty: penalties.stressPenalty,
+    effectModifier: penalties.effectModifier,
+    range,
+    distanceBand,
+    rangeModifier,
     damage,
-    hasDamage: Boolean(damage),
-    resource,
-    hasResource: Boolean(resource),
-    range: distanceBand ? {
-      id: distanceBand,
-      label: rangeBandLabel(distanceBand),
-      modifier: rangeModifier
-    } : null,
-    hasRange: Boolean(distanceBand),
-    rangeModifierText: signed(rangeModifier),
-    isAttack: Boolean(isAttack),
-    meleeWarning: Boolean(meleeWarning),
     attackTargets,
-    hasAttackTargets: attackTargets.length > 0,
-    targets: targetSummary,
-    hasTargets: targetSummary.length > 0,
-    outcome: resolved.outcome,
-    outcomeLabel,
-    critical: resolved.criticalSuccess || resolved.criticalFailure,
-    labels: {
-      title: game.i18n.localize("YAUS.Chat.Title"),
-      skill: game.i18n.localize("YAUS.Chat.Skill"),
-      parameter: game.i18n.localize("YAUS.Chat.Parameter"),
-      modifier: game.i18n.localize("YAUS.Chat.Modifier"),
-      total: game.i18n.localize("YAUS.Chat.Total"),
-      difficulty: game.i18n.localize("YAUS.Chat.Difficulty"),
-      rawDice: game.i18n.localize("YAUS.Chat.RawDice"),
-      mappedDice: game.i18n.localize("YAUS.Chat.MappedDice"),
-      damage: game.i18n.localize("YAUS.Chat.Damage"),
-      resource: game.i18n.localize("YAUS.Chat.Resource"),
-      resourceRemaining: game.i18n.localize("YAUS.Chat.ResourceRemaining"),
-      range: game.i18n.localize("YAUS.Roll.Range"),
-      rangeModifier: game.i18n.localize("YAUS.Roll.RangeModifier"),
-      notInCqbWarning: game.i18n.localize("YAUS.Roll.NotInCqbWarning"),
-      targets: targetSummary.length === 1
-        ? game.i18n.localize("YAUS.Chat.Target")
-        : game.i18n.localize("YAUS.Roll.Targets"),
-      defense: game.i18n.localize("YAUS.Roll.Defense"),
-      hit: game.i18n.localize("YAUS.Equipped.Hit"),
-      miss: game.i18n.localize("YAUS.Equipped.Miss"),
-      outcome: game.i18n.localize("YAUS.Chat.Outcome"),
-      noSkill: game.i18n.localize("YAUS.Roll.NoSkill")
-    }
-  };
-
-  const content = await foundry.applications.handlebars.renderTemplate(
-    `systems/${SYSTEM_ID}/templates/chat/roll-card.hbs`,
-    context
-  );
+    targetSummary,
+    resource,
+    isAttack,
+    meleeWarning,
+    critExp,
+    rerolls
+  });
+  const content = await renderRollCard(context);
 
   const message = await ChatMessage.create({
     speaker: ChatMessage.getSpeaker({ actor }),
@@ -288,15 +482,18 @@ export async function executeRoll(actor, {
           actorUuid: actor.uuid,
           parameterId: definition.id,
           parameterValue,
-          parameterLabel: label,
-          parameterAbbreviation: abbreviation,
+          parameterLabel: parameterLabel(definition),
+          parameterAbbreviation: parameterAbbreviation(definition),
           skill: skill ? {
             id: skill.id,
             name: skill.name,
             level: skill.level,
             professional: Boolean(skill.professional)
           } : null,
-          modifier: resolved.modifier,
+          modifier: numericModifier,
+          fatePenalty: penalties.fatePenalty,
+          stressPenalty: penalties.stressPenalty,
+          effectModifier: penalties.effectModifier,
           difficulty: resolved.difficulty,
           rawDice: resolved.rawDice,
           mappedDice: resolved.mappedDice,
@@ -316,6 +513,8 @@ export async function executeRoll(actor, {
           isAttack: Boolean(isAttack),
           targets: attackTargets.map(target => ({ ...target })),
           targetSummary: targetSummary.map(target => ({ ...target })),
+          critExp: critExp ? { ...critExp } : null,
+          rerolls: [],
           rolledAt: Date.now()
         }
       }
@@ -323,4 +522,119 @@ export async function executeRoll(actor, {
   });
 
   return { resolved, message, roll };
+}
+
+/**
+ * Re-roll one or both dice of an existing roll card.
+ */
+export async function rerollRollMessage(message, actor, {
+  resourceId = "fate",
+  amount = 1,
+  dice = "both"
+} = {}) {
+  const flags = message.flags?.[SYSTEM_ID]?.roll;
+  if (!flags) throw new YausRuleError("unknownRoll");
+  if (!actor || (!actor.isOwner && !game.user.isGM)) throw new YausRuleError("noPermission");
+  const definition = getParameterDefinitions().find(entry => entry.id === flags.parameterId);
+  if (!definition) throw new YausRuleError("unknownParameter");
+
+  const spent = await spendActorResource(actor, resourceId, amount);
+  if (flags.critExp?.amount) await refundCritExp(actor, flags.critExp);
+
+  const { rawDice: rolledDice } = await rollDice();
+  const previous = Array.isArray(flags.rawDice) ? flags.rawDice : [1, 1];
+  const rawDice = dice === "first"
+    ? [rolledDice[0], previous[1]]
+    : dice === "second"
+      ? [previous[0], rolledDice[1]]
+      : rolledDice;
+
+  const penalties = rollPenalties(actor);
+  const modifier = Number(flags.modifier ?? 0);
+  const rangeModifier = Number(flags.range?.modifier ?? 0);
+  const totalModifier = modifier
+    + penalties.fatePenalty
+    - penalties.stressPenalty
+    + penalties.effectModifier;
+  const resolved = resolveRoll({
+    rawDice,
+    parameterValue: Number(flags.parameterValue ?? 0),
+    skillLevel: Number(flags.skill?.level ?? 0),
+    modifier: totalModifier,
+    rangeModifier,
+    difficulty: flags.difficulty ?? null
+  });
+
+  const critExp = await awardCritExp(actor, resolved);
+  const attackTargets = (flags.targets ?? []).map(target => {
+    const defense = Number(target.defense);
+    const hit = Number.isFinite(defense) ? resolved.total >= defense : Boolean(target.hit);
+    return {
+      ...target,
+      hit,
+      result: hit ? "hit" : "miss",
+      resultLabel: game.i18n.localize(hit ? "YAUS.Equipped.Hit" : "YAUS.Equipped.Miss")
+    };
+  });
+  const rerolls = [
+    ...(flags.rerolls ?? []),
+    {
+      resourceId: spent.id,
+      resourceName: spent.name,
+      amount: spent.amount,
+      dice,
+      at: Date.now()
+    }
+  ];
+
+  const context = buildCardContext({
+    actor,
+    definition,
+    skill: flags.skill,
+    resolved,
+    modifier,
+    fatePenalty: penalties.fatePenalty,
+    stressPenalty: penalties.stressPenalty,
+    effectModifier: penalties.effectModifier,
+    range: null,
+    distanceBand: flags.range?.id ?? null,
+    rangeModifier,
+    damage: flags.damage,
+    attackTargets,
+    targetSummary: flags.targetSummary ?? [],
+    resource: flags.resource,
+    isAttack: Boolean(flags.isAttack),
+    meleeWarning: Boolean(flags.meleeWarning),
+    critExp,
+    rerolls
+  });
+  const content = await renderRollCard(context);
+
+  const nextFlags = {
+    ...flags,
+    rawDice: resolved.rawDice,
+    mappedDice: resolved.mappedDice,
+    diceTotal: resolved.diceTotal,
+    total: resolved.total,
+    criticalSuccess: resolved.criticalSuccess,
+    criticalFailure: resolved.criticalFailure,
+    outcome: resolved.outcome,
+    fatePenalty: penalties.fatePenalty,
+    stressPenalty: penalties.stressPenalty,
+    effectModifier: penalties.effectModifier,
+    targets: attackTargets,
+    critExp: critExp ? { ...critExp } : null,
+    rerolls,
+    rerolledAt: Date.now()
+  };
+
+  await message.update({
+    content,
+    flags: {
+      [SYSTEM_ID]: {
+        roll: nextFlags
+      }
+    }
+  });
+  return { resolved, spent };
 }

@@ -46,8 +46,8 @@
       </div>
 
       <div class="action-row action-row-middle">
-        <label class="action-bar-stat stress">
-          <span class="action-stat-label">{{labels.stress}}</span>
+        <label class="action-bar-stat stress {{#if stress.warning.active}}stress-{{stress.warning.level}}{{/if}}" title="{{#if stress.warning.active}}{{stress.warning.message}}{{else}}{{labels.stress}}{{/if}}">
+          <span class="action-stat-label stress-label {{#if stress.warning.active}}stress-{{stress.warning.level}}{{/if}}">{{labels.stress}}</span>
           <span class="action-bar-track">
             <span class="action-bar-fill" style="width: {{stress.percent}}%"></span>
             <input type="number" class="action-bar-input" data-actor-field="system.resources.stress.value" value="{{stress.value}}" min="0" step="1" aria-label="{{labels.stress}}" {{#unless isEditable}}disabled{{/unless}} />

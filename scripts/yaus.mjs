@@ -35,6 +35,7 @@ import {
   handleInventoryTransferData,
   readInventoryDragData
 } from "./services/item-transfer.mjs";
+import { registerChatActions } from "./services/chat-actions.mjs";
 
 const actorDirectoryDropTargets = new WeakSet();
 
@@ -97,6 +98,7 @@ Hooks.once("init", () => {
   CONFIG.Combat.initiative.formula = "@resources.initiative.total";
   CONFIG.Combat.initiative.decimals = 0;
   battlefieldOverlay.installCanvasDropHandler();
+  registerChatActions();
 
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, YausActorSheet, {
     types: ["character", "npc"],
