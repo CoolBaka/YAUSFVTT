@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.11.0 beta |
+| Current release | 0.11.1 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -312,6 +312,18 @@ Implemented in 0.11.0:
   feature/item dialogs, world item sheets, default skill definitions, and the
   injury temporary-feature dialog.
 
+## 0.11.1 Release
+
+Implemented in 0.11.1:
+
+- **Bulk missing default skills.** The default-skill settings now provide
+  **Add missing skills to all NPCs** and **Add missing skills to all Player
+  Characters**. Skills are matched by ID or case-insensitive name, missing
+  defaults are appended at level `0`, duplicates are avoided, and the operation
+  reports the number of affected actors and skills.
+- **Bulk skill regression coverage.** Added tests for matching existing skills
+  by ID/name and for applying missing defaults across actor types.
+
 ## 1.0 Remaining Work
 
 The beta feature set is complete. Only the following work remains before 1.0:
@@ -536,6 +548,11 @@ global settings or parameter definitions.
 - **SETTINGS-011:** When parameter definitions or default theme change, re-render open YAUS actor sheets. Existing actor values stay intact.
 - **SETTINGS-012:** Validate settings server-side/client-side before persistence: unique IDs, valid kind, readily bounded max, nonnegative integer point defaults, multiplier in `{1,2,3}`, offsets `0–999`, defense base `0–99`, professional skill limit `0–99`, difficulty targets `0–999`, and valid theme values.
 - **SETTINGS-013:** The NPC pool total is computed as: `number of base parameters + selected offset` (`4 + offset` with defaults). Additional parameters may receive points from that pool but do not increase it.
+- **SETTINGS-015:** The default-skill settings include **Add missing skills to all
+  NPCs** and **Add missing skills to all Player Characters**. Matching uses skill
+  ID and case-insensitive name; only absent defaults are appended as level-`0`
+  default skills, and no duplicates are created. The operation reports how many
+  actors and skills were changed.
 
 ## 6. Actor data model
 

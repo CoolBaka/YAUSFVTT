@@ -1,4 +1,8 @@
 import { normalizeEffects } from "../rules/effects.mjs";
+import {
+  actorSkillsFromDefaults,
+  missingDefaultSkills
+} from "../rules/default-skills.mjs";
 import { getDefaultSkills, SETTING_KEYS } from "../settings.mjs";
 import {
   assertGM,
@@ -70,4 +74,30 @@ export async function removeDefaultSkill(skillId) {
   if (next.length === skills.length) return false;
   await persistDefaultSkills(next);
   return true;
+}
+
+/**
+ * Add every missing default skill to all actors of one type.
+ * Existing skills are matched by ID and by case-insensitive name.
+ */
+export async function addMissingDefaultSkillsToActors(actorType) {
+  assertGM();
+  const type = actorType === "npc" ? "npc" : "character";
+  const defaults = getDefaultSkills();
+  if (!defaults.length) return { actors: 0, skills: 0 };
+  const updates = [];
+  let skillsAdded = 0;
+  for (const actor of game.actors ?? []) {
+    if (actor.type !== type) continue;
+    const skills = actor.system.toObject().skills ?? [];
+    const missing = missingDefaultSkills(skills, defaults);
+    if (!missing.length) continue;
+    updates.push({
+      _id: actor.id,
+      "system.skills": [...skills, ...actorSkillsFromDefaults(missing)]
+    });
+    skillsAdded += missing.length;
+  }
+  if (updates.length) await Actor.updateDocuments(updates);
+  return { actors: updates.length, skills: skillsAdded };
 }

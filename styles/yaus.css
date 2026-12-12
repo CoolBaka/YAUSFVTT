@@ -2940,6 +2940,13 @@
   border-color: rgba(122, 75, 34, 0.4);
 }
 
+.settings-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(180px, 1fr));

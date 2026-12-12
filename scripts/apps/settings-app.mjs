@@ -9,6 +9,7 @@ import {
   updateParameter
 } from "../services/parameter-admin.mjs";
 import {
+  addMissingDefaultSkillsToActors,
   createDefaultSkill,
   removeDefaultSkill,
   updateDefaultSkill,
@@ -48,7 +49,9 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       removeParameter: YausSettingsApp._onRemoveParameter,
       addDefaultSkill: YausSettingsApp._onAddDefaultSkill,
       editDefaultSkill: YausSettingsApp._onEditDefaultSkill,
-      removeDefaultSkill: YausSettingsApp._onRemoveDefaultSkill
+      removeDefaultSkill: YausSettingsApp._onRemoveDefaultSkill,
+      addMissingSkillsToNpcs: YausSettingsApp._onAddMissingSkillsToNpcs,
+      addMissingSkillsToCharacters: YausSettingsApp._onAddMissingSkillsToCharacters
     }
   };
 
@@ -237,6 +240,9 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         defaultSkillsEffects: game.i18n.localize("YAUS.Settings.DefaultSkills.Effects"),
         defaultSkillsProfessional: game.i18n.localize("YAUS.Skill.Professional"),
         defaultSkillsWeaponDefault: game.i18n.localize("YAUS.Settings.DefaultSkills.WeaponDefault"),
+        addMissingSkillsToNpcs: game.i18n.localize("YAUS.Settings.DefaultSkills.AddMissingNpcs"),
+        addMissingSkillsToCharacters: game.i18n.localize("YAUS.Settings.DefaultSkills.AddMissingCharacters"),
+        missingSkillsNone: game.i18n.localize("YAUS.Notifications.missingSkillsNone"),
         itemIcons: game.i18n.localize("YAUS.Settings.ItemIcons.Name"),
         itemIconsHint: game.i18n.localize("YAUS.Settings.ItemIcons.Hint"),
         font: game.i18n.localize("YAUS.Theme.Font"),
@@ -606,5 +612,30 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
     } catch (error) {
       notifyError(error);
     }
+  }
+
+  static async _addMissingDefaultSkills(actorType) {
+    try {
+      const result = await addMissingDefaultSkillsToActors(actorType);
+      if (result.skills > 0) {
+        ui.notifications.info(game.i18n.format("YAUS.Notifications.missingSkillsAdded", {
+          actors: result.actors,
+          skills: result.skills
+        }));
+      } else {
+        ui.notifications.info(game.i18n.localize("YAUS.Notifications.missingSkillsNone"));
+      }
+      await this.render();
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onAddMissingSkillsToNpcs() {
+    await YausSettingsApp._addMissingDefaultSkills("npc");
+  }
+
+  static async _onAddMissingSkillsToCharacters() {
+    await YausSettingsApp._addMissingDefaultSkills("character");
   }
 }

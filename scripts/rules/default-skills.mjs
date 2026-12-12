@@ -147,3 +147,20 @@ export function actorSkillsFromDefaults(definitions) {
     default: true
   }));
 }
+
+/** Default skills that are absent from an actor, matching by ID or name. */
+export function missingDefaultSkills(existingSkills, defaults) {
+  const skills = Array.isArray(existingSkills) ? existingSkills : [];
+  const ids = new Set(skills.map(skill => String(skill?.id ?? "")));
+  const names = new Set(
+    skills
+      .map(skill => String(skill?.name ?? "").trim().toLowerCase())
+      .filter(Boolean)
+  );
+  return (defaults ?? []).filter(definition => {
+    const id = String(definition?.id ?? "");
+    const name = String(definition?.name ?? "").trim().toLowerCase();
+    if (!id && !name) return false;
+    return !ids.has(id) && !names.has(name);
+  });
+}
