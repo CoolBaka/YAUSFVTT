@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.11.1 beta |
+| Current release | 0.11.11 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -323,6 +323,16 @@ Implemented in 0.11.1:
   reports the number of affected actors and skills.
 - **Bulk skill regression coverage.** Added tests for matching existing skills
   by ID/name and for applying missing defaults across actor types.
+
+## 0.11.11 Release
+
+Hotfix implemented in 0.11.11:
+
+- **Bulk default-skill settings fix.** The **Add missing skills** buttons now
+  run through the settings application instance. The previous static helper
+  call lost its `this` binding, caused `this.render is not a function`, and
+  aborted after the actor update. The settings window and notifications now
+  refresh correctly after the operation.
 
 ## 1.0 Remaining Work
 

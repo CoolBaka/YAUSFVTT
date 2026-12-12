@@ -614,7 +614,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   }
 
-  static async _addMissingDefaultSkills(actorType) {
+  async _addMissingDefaultSkills(actorType) {
     try {
       const result = await addMissingDefaultSkillsToActors(actorType);
       if (result.skills > 0) {
@@ -632,10 +632,10 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async _onAddMissingSkillsToNpcs() {
-    await YausSettingsApp._addMissingDefaultSkills("npc");
+    await this._addMissingDefaultSkills("npc");
   }
 
   static async _onAddMissingSkillsToCharacters() {
-    await YausSettingsApp._addMissingDefaultSkills("character");
+    await this._addMissingDefaultSkills("character");
   }
 }
