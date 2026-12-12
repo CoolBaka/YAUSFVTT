@@ -127,6 +127,7 @@ function buildCardContext({
     .filter(target => target.injury)
     .map(target => ({
       name: target.name,
+      actorUuid: target.actorUuid ?? "",
       text: game.i18n.format("YAUS.Chat.Injury", { name: target.name })
     }));
   const rerollRows = (rerolls ?? []).map(reroll => ({
@@ -360,6 +361,7 @@ async function buildAttackTargets(targets, damage, resolved) {
     attackTargets.push({
       name: target.name,
       img: target.img ?? "",
+      actorUuid: target.actor?.uuid ?? "",
       defense,
       range: target.range ?? null,
       rangeLabel: target.rangeLabel ?? "",

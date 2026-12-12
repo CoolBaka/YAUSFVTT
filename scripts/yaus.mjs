@@ -41,6 +41,10 @@ import {
 } from "./services/item-transfer.mjs";
 import { registerChatActions } from "./services/chat-actions.mjs";
 import { synchronizeLinkedResourceQuantities } from "./services/linked-resources.mjs";
+import {
+  syncActorTokenIcons,
+  syncAllActorTokenIcons
+} from "./services/token-icons.mjs";
 
 const actorDirectoryDropTargets = new WeakSet();
 const BAR_BRAWL_MENU_ID = "barBrawlIntegration";
@@ -330,6 +334,18 @@ Hooks.on("deleteToken", async token => {
   battlefieldOverlay.refresh();
 });
 
+Hooks.on("createActor", actor => {
+  if (!["character", "npc"].includes(actor?.type)) return;
+  if (!game.user.isGM && !actor.isOwner) return;
+  void syncActorTokenIcons(actor);
+});
+
+Hooks.on("updateActor", actor => {
+  if (!["character", "npc"].includes(actor?.type)) return;
+  if (!game.user.isGM && !actor.isOwner) return;
+  void syncActorTokenIcons(actor);
+});
+
 Hooks.on("createCombat", () => battlefieldOverlay.refresh());
 Hooks.on("updateCombat", () => battlefieldOverlay.refresh());
 Hooks.on("deleteCombat", () => battlefieldOverlay.refresh());
@@ -415,6 +431,12 @@ Hooks.on("updateSetting", setting => {
     if (setting.key === `${SYSTEM_ID}.${SETTING_KEYS.BATTLEFIELD_MODE}`) {
       void battlefieldOverlay.refresh();
     }
+    if (game.user.isGM && (
+      setting.key === `${SYSTEM_ID}.${SETTING_KEYS.HIGH_STRESS_ICON_ENABLED}`
+      || setting.key === `${SYSTEM_ID}.${SETTING_KEYS.HIGH_STRESS_ICON}`
+    )) {
+      void syncAllActorTokenIcons();
+    }
     for (const actor of game.actors) {
       if (!["character", "npc"].includes(actor.type)) continue;
       actor.prepareData();
@@ -473,6 +495,7 @@ Hooks.once("ready", async () => {
   }
   applyGlobalAppearance();
   actionOverlay.initialize();
+  if (game.user.isGM) void syncAllActorTokenIcons();
   const definitions = getParameterDefinitions();
   const missing = [...game.actors].filter(actor => {
     if (!["character", "npc"].includes(actor.type)) return false;

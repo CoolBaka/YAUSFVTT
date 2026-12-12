@@ -20,7 +20,9 @@ export const DEFAULT_THEME = Object.freeze({
   inventoryBorderColor: "#4a4238",
   positiveColor: "#79c08b",
   negativeColor: "#e07a7a",
-  stressColor: "#7aa8e0"
+  stressColor: "#7aa8e0",
+  featureIconColor: "#e7c873",
+  featureIconOpacity: 80
 });
 
 /** Global colors for the bottom character action overlay. */
@@ -30,6 +32,12 @@ export const DEFAULT_ACTION_OVERLAY_THEME = Object.freeze({
   fieldBackground: "#1e1a15",
   fieldOpacity: 85,
   barColor: "#8f2727",
+  hpBarColor: "#8f2727",
+  stressBarColor: "#3f6fae",
+  fateBarColor: "#8a6a1f",
+  customBarColor: "#4b7a54",
+  positiveButtonColor: "#4b7a54",
+  negativeButtonColor: "#8f2727",
   iconColor: "#e7c873",
   iconTextColor: "#f5efe0",
   buttonColor: "#5c2929"

@@ -7,9 +7,12 @@ import {
 } from "../helpers/items.mjs";
 import { getActionOverlayTheme } from "../settings.mjs";
 import { hexToRgba } from "../helpers/theme.mjs";
+import { actionResourceContext } from "../helpers/action-resources.mjs";
 import { actorStressState, stressWarningMessage } from "../helpers/actor-conditions.mjs";
 import {
+  applyTokenImageToScene,
   cycleWildcardTokenImage,
+  displayedWildcardTokenImage,
   getWildcardTokenImages,
   isWildcardTokenSource,
   resolveDisplayTokenImage,
@@ -187,6 +190,12 @@ class ActionOverlay {
       hexToRgba(theme.fieldBackground, theme.fieldOpacity)
     );
     this.element.style.setProperty("--yaus-action-bar-color", theme.barColor);
+    this.element.style.setProperty("--yaus-action-hp-bar-color", theme.hpBarColor);
+    this.element.style.setProperty("--yaus-action-stress-bar-color", theme.stressBarColor);
+    this.element.style.setProperty("--yaus-action-fate-bar-color", theme.fateBarColor);
+    this.element.style.setProperty("--yaus-action-custom-bar-color", theme.customBarColor);
+    this.element.style.setProperty("--yaus-action-positive-button-color", theme.positiveButtonColor);
+    this.element.style.setProperty("--yaus-action-negative-button-color", theme.negativeButtonColor);
     this.element.style.setProperty("--yaus-action-icon-color", theme.iconColor);
     this.element.style.setProperty("--yaus-action-icon-text", theme.iconTextColor);
     this.element.style.setProperty("--yaus-action-button-color", theme.buttonColor);
@@ -259,7 +268,10 @@ class ActionOverlay {
       chooseCharacter: game.i18n.localize("YAUS.ActionOverlay.ChooseCharacter"),
       changeCharacter: game.i18n.localize("YAUS.ActionOverlay.ChangeCharacter"),
       previousTokenImage: game.i18n.localize("YAUS.Header.PreviousTokenImage"),
-      nextTokenImage: game.i18n.localize("YAUS.Header.NextTokenImage")
+      nextTokenImage: game.i18n.localize("YAUS.Header.NextTokenImage"),
+      applyTokenImage: game.i18n.localize("YAUS.ActionOverlay.ApplyTokenImage"),
+      increaseResource: game.i18n.localize("YAUS.ActionOverlay.IncreaseResource"),
+      decreaseResource: game.i18n.localize("YAUS.ActionOverlay.DecreaseResource")
     };
     if (!actor) {
       return {
@@ -296,6 +308,33 @@ class ActionOverlay {
     const percent = (value, max) => {
       return max > 0 ? Math.max(0, Math.min(100, Math.round((value / max) * 100))) : 0;
     };
+    const customResourceBars = naturalResources.map(resource => actionResourceContext({
+      id: resource.id,
+      name: resource.name,
+      path: `system.customResources.${resource.index}.value`,
+      value: resource.value,
+      max: resource.hasMax ? resource.max : null,
+      description: resource.description,
+      editable: isEditable
+    }));
+    const fateBar = actionResourceContext({
+      id: "fate",
+      name: labels.fate,
+      path: "system.resources.fate.value",
+      value: actor.system.resources.fate.value,
+      max: actor.system.derived?.fateMax ?? actor.system.resources.fate.max ?? 0,
+      description: labels.fate,
+      editable: isEditable
+    });
+    fateBar.kind = "fate";
+    customResourceBars.forEach(resource => {
+      resource.kind = "custom";
+    });
+    const topResources = [fateBar, customResourceBars[1], customResourceBars[3]]
+      .filter(Boolean);
+    const middleResources = [customResourceBars[0], customResourceBars[2]]
+      .filter(Boolean);
+    const hasFourthCustomResource = Boolean(customResourceBars[3]);
     const tokenWildcardImages = await getWildcardTokenImages(actor);
     const tokenWildcard = isEditable
       && tokenHudWildcardActive()
@@ -313,22 +352,22 @@ class ActionOverlay {
       hp: {
         value: hpValue,
         max: hpMax,
-        percent: percent(hpValue, hpMax)
+        percent: percent(hpValue, hpMax),
+        canIncrease: isEditable && hpValue < hpMax,
+        canDecrease: isEditable && hpValue > 0
       },
       stress: {
         value: stressValue,
         max: stressMax,
         percent: percent(stressValue, stressMax),
-        warning: stressWarning
+        warning: stressWarning,
+        canIncrease: isEditable && stressValue < stressMax,
+        canDecrease: isEditable && stressValue > 0
       },
-      fate: {
-        value: Number(actor.system.resources.fate.value ?? 0),
-        max: Number(actor.system.derived?.fateMax ?? actor.system.resources.fate.max ?? 0)
-      },
-      nat1: naturalResources[0] ?? null,
-      nat2: naturalResources[1] ?? null,
-      nat3: naturalResources[2] ?? null,
-      nat4: naturalResources[3] ?? null,
+      fate: fateBar,
+      topResources,
+      middleResources,
+      hasFourthCustomResource,
       defense: Number(actor.system.derived?.defense ?? actor.system.resources.defense.total ?? 0),
       initiative: Number(
         actor.system.derived?.initiative
@@ -364,6 +403,12 @@ class ActionOverlay {
       case "cycleTokenImage":
         await this.cycleTokenImage(target.dataset.direction);
         break;
+      case "applyTokenImage":
+        await this.applyTokenImage();
+        break;
+      case "adjustResource":
+        await this.adjustResource(target.dataset.resourceId, target.dataset.delta);
+        break;
       case "selectTargets":
         await this.activateTargets();
         break;
@@ -392,6 +437,67 @@ class ActionOverlay {
       if (!this.actor || (!this.actor.isOwner && !game.user.isGM)) return;
       await cycleWildcardTokenImage(this.actor, direction);
       await this.render();
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  async applyTokenImage() {
+    try {
+      if (!this.actor || (!this.actor.isOwner && !game.user.isGM)) return;
+      const images = await getWildcardTokenImages(this.actor);
+      if (!images.length) return;
+      const image = displayedWildcardTokenImage(this.actor, images);
+      const count = await applyTokenImageToScene(this.actor, image);
+      if (!count) {
+        ui.notifications.warn(game.i18n.localize("YAUS.ActionOverlay.NoSceneTokens"));
+        return;
+      }
+      ui.notifications.info(game.i18n.format("YAUS.ActionOverlay.TokenImageApplied", { count }));
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  async adjustResource(resourceId, direction) {
+    try {
+      if (!this.actor || (!this.actor.isOwner && !game.user.isGM)) return;
+      const step = Number(direction) < 0 ? -1 : 1;
+      if (resourceId === "hp" || resourceId === "stress") {
+        const key = resourceId === "hp" ? "health" : "stress";
+        const path = `system.resources.${key}.value`;
+        const current = Math.max(0, Math.trunc(Number(this.actor.system.resources[key]?.value) || 0));
+        const max = Math.max(0, Math.trunc(Number(
+          this.actor.system.derived?.[`${key}Max`]
+          ?? this.actor.system.resources[key]?.max
+          ?? 0
+        ) || 0));
+        const next = Math.max(0, Math.min(max, current + step));
+        if (next === current) return;
+        await this.actor.update({ [path]: next });
+        return;
+      }
+      if (resourceId === "fate") {
+        const current = Math.max(0, Math.trunc(Number(this.actor.system.resources.fate.value) || 0));
+        const max = Math.max(0, Math.trunc(Number(
+          this.actor.system.derived?.fateMax
+          ?? this.actor.system.resources.fate.max
+          ?? 0
+        ) || 0));
+        const next = Math.max(0, Math.min(max, current + step));
+        if (next === current) return;
+        await this.actor.update({ "system.resources.fate.value": next });
+        return;
+      }
+      const resource = (this.actor.system.customResources ?? [])
+        .find(entry => entry.id === resourceId);
+      if (!resource) return;
+      const current = Math.max(0, Math.trunc(Number(resource.value) || 0));
+      const hasMax = resource.max !== null && resource.max !== undefined;
+      const max = hasMax ? Math.max(0, Math.trunc(Number(resource.max) || 0)) : null;
+      const next = Math.max(0, max === null ? current + step : Math.min(max, current + step));
+      if (next === current) return;
+      await updateResource(this.actor, resource.id, { value: next });
     } catch (error) {
       notifyError(error);
     }

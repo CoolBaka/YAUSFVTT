@@ -97,7 +97,13 @@ export function effectiveTheme(actorTheme) {
       : safeColor(defaults.negativeColor, "#8f2727"),
     stressColor: customized
       ? safeColor(actorTheme?.stressColor, defaults.stressColor)
-      : safeColor(defaults.stressColor, "#3f6fae")
+      : safeColor(defaults.stressColor, "#3f6fae"),
+    featureIconColor: customized
+      ? safeColor(actorTheme?.featureIconColor, defaults.featureIconColor)
+      : safeColor(defaults.featureIconColor, "#e7c873"),
+    featureIconOpacity: customized
+      ? safeOpacity(actorTheme?.featureIconOpacity, defaults.featureIconOpacity)
+      : safeOpacity(defaults.featureIconOpacity, 80)
   };
 }
 
@@ -118,7 +124,9 @@ export function themeFromForm({
   inventoryBorderColor,
   positiveColor,
   negativeColor,
-  stressColor
+  stressColor,
+  featureIconColor,
+  featureIconOpacity
 } = {}) {
   const defaults = getDefaultTheme();
   return {
@@ -141,7 +149,9 @@ export function themeFromForm({
     inventoryBorderColor: safeColor(inventoryBorderColor, defaults.inventoryBorderColor),
     positiveColor: safeColor(positiveColor, defaults.positiveColor),
     negativeColor: safeColor(negativeColor, defaults.negativeColor),
-    stressColor: safeColor(stressColor, defaults.stressColor)
+    stressColor: safeColor(stressColor, defaults.stressColor),
+    featureIconColor: safeColor(featureIconColor, defaults.featureIconColor),
+    featureIconOpacity: safeOpacity(featureIconOpacity, defaults.featureIconOpacity)
   };
 }
 
@@ -180,9 +190,17 @@ export function applyGlobalAppearance() {
     hexToRgba(overlay.fieldBackground, overlay.fieldOpacity)
   );
   root.style.setProperty("--yaus-action-bar-color", overlay.barColor);
+  root.style.setProperty("--yaus-action-hp-bar-color", overlay.hpBarColor);
+  root.style.setProperty("--yaus-action-stress-bar-color", overlay.stressBarColor);
+  root.style.setProperty("--yaus-action-fate-bar-color", overlay.fateBarColor);
+  root.style.setProperty("--yaus-action-custom-bar-color", overlay.customBarColor);
+  root.style.setProperty("--yaus-action-positive-button-color", overlay.positiveButtonColor);
+  root.style.setProperty("--yaus-action-negative-button-color", overlay.negativeButtonColor);
   root.style.setProperty("--yaus-action-icon-color", overlay.iconColor);
   root.style.setProperty("--yaus-action-icon-text", overlay.iconTextColor);
   root.style.setProperty("--yaus-action-button-color", overlay.buttonColor);
+  root.style.setProperty("--yaus-feature-icon-color", theme.featureIconColor);
+  root.style.setProperty("--yaus-feature-icon-opacity", String(theme.featureIconOpacity / 100));
   root.style.setProperty("--yaus-chat-font", fontFamilyFor(chat.font));
   root.style.setProperty(
     "--yaus-chat-bg",

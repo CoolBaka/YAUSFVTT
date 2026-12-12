@@ -48,6 +48,7 @@ const featureSchema = () => new fields.SchemaField({
     initial: "positive"
   }),
   description: new fields.StringField({ required: true, blank: true, initial: "" }),
+  icon: new fields.StringField({ required: true, blank: true, initial: "" }),
   addedOn: new fields.StringField({ required: true, blank: true, initial: "" }),
   removedOn: new fields.StringField({ required: true, blank: true, initial: "" }),
   effects: new fields.ArrayField(effectSchema(), { required: true, initial: [] })
@@ -252,7 +253,15 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
         inventoryBorderColor: new fields.StringField({ required: true, blank: false, initial: "#c9bda8" }),
         positiveColor: new fields.StringField({ required: true, blank: false, initial: "#2f6a45" }),
         negativeColor: new fields.StringField({ required: true, blank: false, initial: "#8f2727" }),
-        stressColor: new fields.StringField({ required: true, blank: false, initial: "#3f6fae" })
+        stressColor: new fields.StringField({ required: true, blank: false, initial: "#3f6fae" }),
+        featureIconColor: new fields.StringField({ required: true, blank: false, initial: "#e7c873" }),
+        featureIconOpacity: new fields.NumberField({
+          required: true,
+          integer: true,
+          min: 0,
+          max: 100,
+          initial: 80
+        })
       }),
       biography: new fields.StringField({ required: true, blank: true, initial: "" })
     };

@@ -19,11 +19,12 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Custom 2d6 rolls with face mapping, critical results, modifiers, and optional difficulty.
 - Per-level skill mechanical changes and linked item/resource quantities.
 - Battlefield with floating, fixed, and pinned modes plus Foundry Combat integration.
-- Character action overlay with script-hotbar switching.
+- Character action overlay with resource fill bars, quick resource controls, and script-hotbar switching.
+- Temporary-feature icons, injury quick-create, and optional high-stress token markers.
 - Inventory transfer, world items, and item/resource conversion.
 - NPC Weak/Normal/Strong random generation.
 - Native portrait and token artwork fields.
-- Token HUD Wildcard integration: cycle wildcard token images from the character sheet and action overlay.
+- Token HUD Wildcard integration: cycle wildcard token images from the character sheet and action overlay, and apply the selected image to the character's tokens on the current scene.
 - Optional Bar Brawl token resource integration.
 - Per-actor and global appearance settings.
 - English and Russian localization.

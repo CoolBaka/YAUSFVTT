@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   TOKEN_HUD_WILDCARD_ID,
+  applyTokenImageToScene,
   cycleWildcardTokenImage,
   displayedWildcardTokenImage,
   getWildcardTokenImages,
   isWildcardTokenSource,
-  resolveDisplayTokenImage
+  resolveDisplayTokenImage,
+  sceneTokensForActor
 } from "../scripts/helpers/token-wildcard.mjs";
 
 function fakeActor({ source = "tokens/hero_*.webp", defaultImage = "", images = null } = {}) {
@@ -84,4 +86,61 @@ test("cycling wraps in both directions and updates the wildcard default", async 
     [`prototypeToken.flags.${TOKEN_HUD_WILDCARD_ID}.default`]: "tokens/hero_1.webp"
   });
   assert.equal(await cycleWildcardTokenImage(actor, -1, { images }), "tokens/hero_3.webp");
+});
+
+function fakeSceneToken(actorId, src, flags = {}) {
+  const updates = [];
+  return {
+    actorId,
+    texture: { src },
+    flags,
+    updates,
+    update: async update => {
+      updates.push(update);
+    }
+  };
+}
+
+test("scene tokens match the actor id, including synthetic token actors", () => {
+  const hero = fakeSceneToken("actor-hero", "tokens/hero_1.webp");
+  const other = fakeSceneToken("actor-other", "tokens/other.webp");
+  const scene = { tokens: [hero, other] };
+
+  assert.deepEqual(sceneTokensForActor({ id: "actor-hero" }, { scene }), [hero]);
+  assert.deepEqual(
+    sceneTokensForActor({ id: "synthetic-token", token: { actorId: "actor-hero" } }, { scene }),
+    [hero]
+  );
+});
+
+test("applying an image updates only the actor's tokens and leaves their flags alone", async () => {
+  const first = fakeSceneToken("actor-hero", "tokens/hero_1.webp", {
+    [TOKEN_HUD_WILDCARD_ID]: { default: "tokens/hero_1.webp" }
+  });
+  const second = fakeSceneToken("actor-hero", "tokens/hero_2.webp");
+  const other = fakeSceneToken("actor-other", "tokens/other.webp");
+  const scene = { tokens: [first, second, other] };
+
+  const count = await applyTokenImageToScene(
+    { id: "actor-hero" },
+    "tokens/hero_3.webp",
+    { scene }
+  );
+
+  assert.equal(count, 2);
+  assert.deepEqual(first.updates, [{ "texture.src": "tokens/hero_3.webp" }]);
+  assert.deepEqual(second.updates, [{ "texture.src": "tokens/hero_3.webp" }]);
+  assert.deepEqual(other.updates, []);
+  assert.deepEqual(first.flags, {
+    [TOKEN_HUD_WILDCARD_ID]: { default: "tokens/hero_1.webp" }
+  });
+});
+
+test("applying an image without a source or scene does nothing", async () => {
+  const token = fakeSceneToken("actor-hero", "tokens/hero_1.webp");
+  const scene = { tokens: [token] };
+
+  assert.equal(await applyTokenImageToScene({ id: "actor-hero" }, "", { scene }), 0);
+  assert.deepEqual(token.updates, []);
+  assert.equal(await applyTokenImageToScene({ id: "actor-hero" }, "tokens/hero_2.webp", { scene: null }), 0);
 });

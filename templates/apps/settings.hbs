@@ -228,6 +228,23 @@
         <small>{{labels.fatePenaltyHint}}</small>
       </label>
 
+      <label class="checkbox-field settings-field settings-checkbox-field">
+        <input type="checkbox" name="highStressIconEnabled" {{#if highStressIconEnabled}}checked{{/if}} />
+        <span>{{labels.highStressIconEnabled}}</span>
+        <small>{{labels.highStressIconEnabledHint}}</small>
+      </label>
+
+      <label class="settings-field">
+        <span>{{labels.highStressIcon}}</span>
+        <div class="settings-icon-field">
+          <input type="text" name="highStressIcon" value="{{highStressIcon}}" data-flag-icon />
+          <button type="button" class="icon-button" data-pick-flag-icon title="{{labels.selectIcon}}" aria-label="{{labels.selectIcon}}">
+            <i class="fa-solid fa-image"></i>
+          </button>
+        </div>
+        <small>{{labels.highStressIconHint}}</small>
+      </label>
+
       <label class="settings-field">
         <span>{{labels.critExp}}</span>
         <input type="number" name="critExp" value="{{critExp}}" min="0" max="999999" step="1" />
@@ -397,6 +414,14 @@
         <span>{{labels.stressColor}}</span>
         <input type="color" name="stressColor" value="{{stressColor}}" />
       </label>
+      <label class="theme-field">
+        <span>{{labels.featureIconColor}}</span>
+        <input type="color" name="featureIconColor" value="{{featureIconColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.featureIconOpacity}}</span>
+        <input type="number" name="featureIconOpacity" value="{{featureIconOpacity}}" min="0" max="100" step="1" />
+      </label>
     </div>
     <p class="hint-line">{{labels.borderHint}}</p>
   </section>
@@ -424,6 +449,30 @@
       <label class="theme-field">
         <span>{{labels.overlayBarColor}}</span>
         <input type="color" name="overlayBarColor" value="{{overlayTheme.barColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.overlayHpBarColor}}</span>
+        <input type="color" name="overlayHpBarColor" value="{{overlayTheme.hpBarColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.overlayStressBarColor}}</span>
+        <input type="color" name="overlayStressBarColor" value="{{overlayTheme.stressBarColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.overlayFateBarColor}}</span>
+        <input type="color" name="overlayFateBarColor" value="{{overlayTheme.fateBarColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.overlayCustomBarColor}}</span>
+        <input type="color" name="overlayCustomBarColor" value="{{overlayTheme.customBarColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.overlayPositiveButtonColor}}</span>
+        <input type="color" name="overlayPositiveButtonColor" value="{{overlayTheme.positiveButtonColor}}" />
+      </label>
+      <label class="theme-field">
+        <span>{{labels.overlayNegativeButtonColor}}</span>
+        <input type="color" name="overlayNegativeButtonColor" value="{{overlayTheme.negativeButtonColor}}" />
       </label>
       <label class="theme-field">
         <span>{{labels.overlayIconColor}}</span>

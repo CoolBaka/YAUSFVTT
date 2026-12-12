@@ -45,7 +45,9 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       inventoryBorderColor: "#4a4238",
       positiveColor: "#79c08b",
       negativeColor: "#e07a7a",
-      stressColor: "#7aa8e0"
+      stressColor: "#7aa8e0",
+      featureIconColor: "#e7c873",
+      featureIconOpacity: 80
     },
     overlay: {
       background: "#0c0b09",
@@ -53,6 +55,12 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       fieldBackground: "#1e1a15",
       fieldOpacity: 100,
       barColor: "#8f2727",
+      hpBarColor: "#8f2727",
+      stressBarColor: "#3f6fae",
+      fateBarColor: "#8a6a1f",
+      customBarColor: "#4b7a54",
+      positiveButtonColor: "#4b7a54",
+      negativeButtonColor: "#8f2727",
       iconColor: "#e7c873",
       iconTextColor: "#f5efe0",
       buttonColor: "#5c2929"
@@ -92,7 +100,9 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       inventoryBorderColor: "#d7d0c4",
       positiveColor: "#2f6a45",
       negativeColor: "#8f2727",
-      stressColor: "#3f6fae"
+      stressColor: "#3f6fae",
+      featureIconColor: "#6b4e16",
+      featureIconOpacity: 80
     },
     overlay: {
       background: "#ffffff",
@@ -100,6 +110,12 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       fieldBackground: "#f1eee8",
       fieldOpacity: 100,
       barColor: "#8f2727",
+      hpBarColor: "#8f2727",
+      stressBarColor: "#3f6fae",
+      fateBarColor: "#8a6a1f",
+      customBarColor: "#2f6a45",
+      positiveButtonColor: "#2f6a45",
+      negativeButtonColor: "#8f2727",
       iconColor: "#6b4e16",
       iconTextColor: "#1c1a17",
       buttonColor: "#e7ded0"
@@ -139,7 +155,9 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       inventoryBorderColor: "#d7d0c4",
       positiveColor: "#2f6a45",
       negativeColor: "#8f2727",
-      stressColor: "#3f6fae"
+      stressColor: "#3f6fae",
+      featureIconColor: "#6b4e16",
+      featureIconOpacity: 80
     },
     overlay: {
       background: "#ffffff",
@@ -147,6 +165,12 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       fieldBackground: "#f1eee8",
       fieldOpacity: 88,
       barColor: "#8f2727",
+      hpBarColor: "#8f2727",
+      stressBarColor: "#3f6fae",
+      fateBarColor: "#8a6a1f",
+      customBarColor: "#2f6a45",
+      positiveButtonColor: "#2f6a45",
+      negativeButtonColor: "#8f2727",
       iconColor: "#6b4e16",
       iconTextColor: "#1c1a17",
       buttonColor: "#e7ded0"
@@ -186,7 +210,9 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       inventoryBorderColor: "#cdb896",
       positiveColor: "#4b7a54",
       negativeColor: "#9a3d3d",
-      stressColor: "#5a7fa8"
+      stressColor: "#5a7fa8",
+      featureIconColor: "#8b5a3c",
+      featureIconOpacity: 80
     },
     overlay: {
       background: "#2c241b",
@@ -194,6 +220,12 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       fieldBackground: "#3a3025",
       fieldOpacity: 100,
       barColor: "#a34a35",
+      hpBarColor: "#a34a35",
+      stressBarColor: "#5a7fa8",
+      fateBarColor: "#b38a5d",
+      customBarColor: "#4b7a54",
+      positiveButtonColor: "#4b7a54",
+      negativeButtonColor: "#9a3d3d",
       iconColor: "#e7c873",
       iconTextColor: "#fff6e6",
       buttonColor: "#8b5a3c"

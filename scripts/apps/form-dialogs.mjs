@@ -139,13 +139,27 @@ function bindEffectsEditor(root) {
 
 function bindFeatureEditor(root) {
   const kind = root.querySelector("[name='kind']");
-  const fields = root.querySelector("[data-temporary-fields]");
-  if (!kind || !fields) return;
+  const fields = root.querySelectorAll("[data-temporary-fields]");
+  if (!kind || !fields.length) return;
   const update = () => {
-    fields.hidden = kind.value !== "temporary";
+    for (const field of fields) field.hidden = kind.value !== "temporary";
   };
   kind.addEventListener("change", update);
   update();
+
+  const iconInput = root.querySelector("[data-feature-icon]");
+  const pickIcon = root.querySelector("[data-pick-feature-icon]");
+  pickIcon?.addEventListener("click", () => {
+    if (!iconInput) return;
+    const picker = new FilePicker.implementation({
+      type: "image",
+      current: iconInput.value || "icons/svg/",
+      callback: path => {
+        iconInput.value = path;
+      }
+    });
+    picker.browse();
+  });
 }
 
 function bindResourceEditor(root) {
@@ -336,16 +350,17 @@ export async function openSkillDialog(skill = null, {
   };
 }
 
-export async function openFeatureDialog(feature = null) {
+export async function openFeatureDialog(feature = null, { isNew = !feature } = {}) {
   const raw = await inputDialog({
-    title: game.i18n.localize(feature ? "YAUS.FeatureDialog.EditTitle" : "YAUS.FeatureDialog.AddTitle"),
+    title: game.i18n.localize(isNew ? "YAUS.FeatureDialog.AddTitle" : "YAUS.FeatureDialog.EditTitle"),
     template: "feature-edit.hbs",
     context: {
-      isNew: !feature,
+      isNew,
       name: feature?.name ?? "",
       kind: feature?.kind ?? "positive",
       isTemporary: (feature?.kind ?? "positive") === "temporary",
       description: feature?.description ?? "",
+      icon: feature?.icon ?? "",
       addedOn: feature?.addedOn ?? "",
       removedOn: feature?.removedOn ?? "",
       kinds: [
@@ -358,6 +373,9 @@ export async function openFeatureDialog(feature = null) {
         name: game.i18n.localize("YAUS.FeatureDialog.Name"),
         kind: game.i18n.localize("YAUS.FeatureDialog.Kind"),
         description: game.i18n.localize("YAUS.FeatureDialog.Description"),
+        icon: game.i18n.localize("YAUS.FeatureDialog.Icon"),
+        iconHint: game.i18n.localize("YAUS.FeatureDialog.IconHint"),
+        chooseIcon: game.i18n.localize("YAUS.FeatureDialog.ChooseIcon"),
         addedOn: game.i18n.localize("YAUS.FeatureDialog.AddedOn"),
         removedOn: game.i18n.localize("YAUS.FeatureDialog.RemovedOn"),
         ...effectLabels()
@@ -378,6 +396,7 @@ export async function openFeatureDialog(feature = null) {
     name: String(raw.name ?? "").trim(),
     kind: String(raw.kind ?? "positive"),
     description: String(raw.description ?? ""),
+    icon: String(raw.icon ?? ""),
     addedOn: String(raw.addedOn ?? ""),
     removedOn: String(raw.removedOn ?? ""),
     effects: raw.effects ?? []

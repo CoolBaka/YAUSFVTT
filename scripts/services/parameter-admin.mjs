@@ -49,6 +49,8 @@ import {
   getCritExp,
   getCritFailExp,
   getCritExpCooldownMinutes,
+  getHighStressIconEnabled,
+  getHighStressIcon,
   resolveFistsDamageFormula
 } from "../settings.mjs";
 import {
@@ -237,6 +239,12 @@ export async function saveGeneralSettings(values) {
   const fatePenaltyMode = ["always", "progressive"].includes(values.fatePenaltyMode)
     ? values.fatePenaltyMode
     : getFatePenaltyMode();
+  const highStressIconEnabled = values.highStressIconEnabled === undefined
+    ? getHighStressIconEnabled()
+    : checked(values.highStressIconEnabled);
+  const highStressIcon = String(
+    values.highStressIcon ?? getHighStressIcon()
+  ).trim() || getHighStressIcon();
   const critExp = clampInt(values.critExp ?? getCritExp(), 0, 999999);
   const critFailExp = clampInt(values.critFailExp ?? getCritFailExp(), 0, 999999);
   const critExpCooldownMinutes = clampInt(
@@ -307,6 +315,14 @@ export async function saveGeneralSettings(values) {
   const stressColor = color.test(values.stressColor)
     ? values.stressColor
     : DEFAULT_THEME.stressColor;
+  const featureIconColor = color.test(values.featureIconColor)
+    ? values.featureIconColor
+    : DEFAULT_THEME.featureIconColor;
+  const featureIconOpacity = clampInt(
+    values.featureIconOpacity ?? DEFAULT_THEME.featureIconOpacity,
+    0,
+    100
+  );
   const panelBorders = values.panelBorders === undefined
     ? DEFAULT_THEME.panelBorders
     : checked(values.panelBorders);
@@ -389,6 +405,8 @@ export async function saveGeneralSettings(values) {
   await game.settings.set("yaus", SETTING_KEYS.STRESS_THRESHOLD_MODE, stressThresholdMode);
   await game.settings.set("yaus", SETTING_KEYS.STRESS_PENALTY, stressPenalty);
   await game.settings.set("yaus", SETTING_KEYS.FATE_PENALTY_MODE, fatePenaltyMode);
+  await game.settings.set("yaus", SETTING_KEYS.HIGH_STRESS_ICON_ENABLED, highStressIconEnabled);
+  await game.settings.set("yaus", SETTING_KEYS.HIGH_STRESS_ICON, highStressIcon);
   await game.settings.set("yaus", SETTING_KEYS.CRIT_EXP, critExp);
   await game.settings.set("yaus", SETTING_KEYS.CRIT_FAIL_EXP, critFailExp);
   await game.settings.set("yaus", SETTING_KEYS.CRIT_EXP_COOLDOWN, critExpCooldownMinutes);
@@ -415,7 +433,9 @@ export async function saveGeneralSettings(values) {
     inventoryBorderColor,
     positiveColor,
     negativeColor,
-    stressColor
+    stressColor,
+    featureIconColor,
+    featureIconOpacity
   });
 }
 
@@ -440,6 +460,8 @@ export function settingsSnapshot() {
     stressThresholdMode: getStressThresholdMode(),
     stressPenalty: getStressPenalty(),
     fatePenaltyMode: getFatePenaltyMode(),
+    highStressIconEnabled: getHighStressIconEnabled(),
+    highStressIcon: getHighStressIcon(),
     critExp: getCritExp(),
     critFailExp: getCritFailExp(),
     critExpCooldownMinutes: getCritExpCooldownMinutes(),
@@ -460,6 +482,8 @@ export function settingsSnapshot() {
     positiveColor: theme.positiveColor,
     negativeColor: theme.negativeColor,
     stressColor: theme.stressColor,
+    featureIconColor: theme.featureIconColor,
+    featureIconOpacity: theme.featureIconOpacity,
     overlayTheme: getActionOverlayTheme(),
     battlefieldMode: getBattlefieldMode(),
     chatTheme: getChatTheme(),

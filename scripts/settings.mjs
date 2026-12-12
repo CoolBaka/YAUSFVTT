@@ -49,6 +49,8 @@ export const SETTING_KEYS = Object.freeze({
   CRIT_FAIL_EXP: "critFailExp",
   CRIT_EXP_COOLDOWN: "critExpCooldownMinutes",
   ACTION_OVERLAY_THEME: "actionOverlayTheme",
+  HIGH_STRESS_ICON_ENABLED: "highStressIconEnabled",
+  HIGH_STRESS_ICON: "highStressIcon",
   BATTLEFIELD_MODE: "battlefieldMode",
   CHAT_THEME: "chatTheme",
   DIALOG_THEME: "dialogTheme",
@@ -58,6 +60,7 @@ export const SETTING_KEYS = Object.freeze({
 });
 
 export const DEFAULT_FISTS_DAMAGE_FORMULA = "{parameter} + {skill}";
+export const DEFAULT_HIGH_STRESS_ICON = "icons/svg/hazard.svg";
 
 export const SETTINGS_MENU_ID = "configuration";
 
@@ -268,6 +271,24 @@ export function registerSettings() {
     config: false,
     type: Object,
     default: { ...DEFAULT_ACTION_OVERLAY_THEME }
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.HIGH_STRESS_ICON_ENABLED, {
+    name: "YAUS.Settings.HighStressIcon.Enabled",
+    hint: "YAUS.Settings.HighStressIcon.EnabledHint",
+    scope: "world",
+    config: false,
+    type: Boolean,
+    default: false
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.HIGH_STRESS_ICON, {
+    name: "YAUS.Settings.HighStressIcon.Icon",
+    hint: "YAUS.Settings.HighStressIcon.IconHint",
+    scope: "world",
+    config: false,
+    type: String,
+    default: DEFAULT_HIGH_STRESS_ICON
   });
 
   game.settings.register(SYSTEM_ID, SETTING_KEYS.BATTLEFIELD_MODE, {
@@ -483,7 +504,16 @@ export function getDefaultTheme() {
       : DEFAULT_THEME.negativeColor,
     stressColor: color.test(raw?.stressColor)
       ? raw.stressColor
-      : DEFAULT_THEME.stressColor
+      : DEFAULT_THEME.stressColor,
+    featureIconColor: color.test(raw?.featureIconColor)
+      ? raw.featureIconColor
+      : DEFAULT_THEME.featureIconColor,
+    featureIconOpacity: clampInteger(
+      raw?.featureIconOpacity,
+      DEFAULT_THEME.featureIconOpacity,
+      0,
+      100
+    )
   };
 }
 
@@ -513,6 +543,24 @@ export function getActionOverlayTheme() {
     barColor: color.test(raw?.barColor)
       ? raw.barColor
       : DEFAULT_ACTION_OVERLAY_THEME.barColor,
+    hpBarColor: color.test(raw?.hpBarColor)
+      ? raw.hpBarColor
+      : DEFAULT_ACTION_OVERLAY_THEME.hpBarColor,
+    stressBarColor: color.test(raw?.stressBarColor)
+      ? raw.stressBarColor
+      : DEFAULT_ACTION_OVERLAY_THEME.stressBarColor,
+    fateBarColor: color.test(raw?.fateBarColor)
+      ? raw.fateBarColor
+      : DEFAULT_ACTION_OVERLAY_THEME.fateBarColor,
+    customBarColor: color.test(raw?.customBarColor)
+      ? raw.customBarColor
+      : DEFAULT_ACTION_OVERLAY_THEME.customBarColor,
+    positiveButtonColor: color.test(raw?.positiveButtonColor)
+      ? raw.positiveButtonColor
+      : DEFAULT_ACTION_OVERLAY_THEME.positiveButtonColor,
+    negativeButtonColor: color.test(raw?.negativeButtonColor)
+      ? raw.negativeButtonColor
+      : DEFAULT_ACTION_OVERLAY_THEME.negativeButtonColor,
     iconColor: color.test(raw?.iconColor)
       ? raw.iconColor
       : DEFAULT_ACTION_OVERLAY_THEME.iconColor,
@@ -523,6 +571,19 @@ export function getActionOverlayTheme() {
       ? raw.buttonColor
       : DEFAULT_ACTION_OVERLAY_THEME.buttonColor
   };
+}
+
+/** @returns {boolean} True when high-stress token icons are enabled. */
+export function getHighStressIconEnabled() {
+  return Boolean(game.settings.get(SYSTEM_ID, SETTING_KEYS.HIGH_STRESS_ICON_ENABLED));
+}
+
+/** @returns {string} Icon path used when an actor is above the stress threshold. */
+export function getHighStressIcon() {
+  const raw = String(
+    game.settings.get(SYSTEM_ID, SETTING_KEYS.HIGH_STRESS_ICON) ?? ""
+  ).trim();
+  return raw || DEFAULT_HIGH_STRESS_ICON;
 }
 
 /** @returns {"floating"|"fixed"} */

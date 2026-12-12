@@ -2,6 +2,8 @@ import { SYSTEM_ID } from "../config.mjs";
 import { actorResourceOptions } from "./resources.mjs";
 import { rerollRollMessage } from "./rolls.mjs";
 import { notifyError } from "./actor-state.mjs";
+import { addFeature } from "./actor-content.mjs";
+import { openFeatureDialog } from "../apps/form-dialogs.mjs";
 
 const { DialogV2 } = foundry.applications.api;
 
@@ -83,34 +85,82 @@ async function resolveRollActor(message) {
   }
 }
 
+async function resolveActorUuid(uuid) {
+  try {
+    const actor = await fromUuid(uuid);
+    return actor?.documentName === "Actor" ? actor : null;
+  } catch {
+    return null;
+  }
+}
+
+async function openInjuryTempFeature(actor) {
+  const feature = await openFeatureDialog({
+    name: game.i18n.localize("YAUS.Chat.InjuryTempFeatureName"),
+    kind: "temporary"
+  }, { isNew: true });
+  if (!feature) return;
+  await addFeature(actor, feature);
+}
+
 export function registerChatActions() {
   Hooks.on("renderChatMessageHTML", (message, html) => {
     const button = html.querySelector?.("[data-action='yausReroll']");
-    if (!button) return;
-    button.hidden = true;
-    const flags = message.flags?.[SYSTEM_ID]?.roll;
-    if (!flags) {
-      button.remove();
-      return;
-    }
-    button.dataset.messageId = message.id;
-    void resolveRollActor(message).then(actor => {
-      if (!actor || (!actor.isOwner && !game.user.isGM)) {
+    if (!button) {
+      // Continue below for other YAUS chat actions.
+    } else {
+      button.hidden = true;
+      const flags = message.flags?.[SYSTEM_ID]?.roll;
+      if (!flags) {
         button.remove();
-        return;
+      } else {
+        button.dataset.messageId = message.id;
+        void resolveRollActor(message).then(actor => {
+          if (!actor || (!actor.isOwner && !game.user.isGM)) {
+            button.remove();
+            return;
+          }
+          button.hidden = false;
+          button.addEventListener("click", async event => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (button.disabled) return;
+            button.disabled = true;
+            try {
+              await openRerollDialog(message, actor);
+            } finally {
+              button.disabled = false;
+            }
+          });
+        });
       }
-      button.hidden = false;
-      button.addEventListener("click", async event => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (button.disabled) return;
-        button.disabled = true;
-        try {
-          await openRerollDialog(message, actor);
-        } finally {
-          button.disabled = false;
+    }
+
+    for (const tempButton of html.querySelectorAll?.("[data-action='yausMakeTempFeature']") ?? []) {
+      const uuid = String(tempButton.dataset.actorUuid ?? "");
+      if (!uuid) {
+        tempButton.remove();
+        continue;
+      }
+      void resolveActorUuid(uuid).then(actor => {
+        if (!actor || (!actor.isOwner && !game.user.isGM)) {
+          tempButton.remove();
+          return;
         }
+        tempButton.addEventListener("click", async event => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (tempButton.disabled) return;
+          tempButton.disabled = true;
+          try {
+            await openInjuryTempFeature(actor);
+          } catch (error) {
+            notifyError(error);
+          } finally {
+            tempButton.disabled = false;
+          }
+        });
       });
-    });
+    }
   });
 }

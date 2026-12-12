@@ -16,6 +16,7 @@ export async function addFeature(actor, {
   name,
   kind = "positive",
   description = "",
+  icon = "",
   addedOn = "",
   removedOn = "",
   effects = []
@@ -27,6 +28,7 @@ export async function addFeature(actor, {
     name: ensureSkillName(name),
     kind: ["positive", "negative", "temporary"].includes(kind) ? kind : "positive",
     description: String(description ?? ""),
+    icon: String(icon ?? ""),
     addedOn: String(addedOn ?? ""),
     removedOn: String(removedOn ?? ""),
     effects: normalizeEffects(effects)
@@ -45,6 +47,7 @@ export async function updateFeature(actor, featureId, patch = {}) {
     name: patch.name === undefined ? current.name : ensureSkillName(patch.name),
     kind: ["positive", "negative", "temporary"].includes(patch.kind) ? patch.kind : current.kind,
     description: patch.description === undefined ? current.description : String(patch.description ?? ""),
+    icon: patch.icon === undefined ? current.icon ?? "" : String(patch.icon ?? ""),
     addedOn: patch.addedOn === undefined ? current.addedOn ?? "" : String(patch.addedOn ?? ""),
     removedOn: patch.removedOn === undefined ? current.removedOn ?? "" : String(patch.removedOn ?? ""),
     effects: patch.effects === undefined ? current.effects : normalizeEffects(patch.effects)

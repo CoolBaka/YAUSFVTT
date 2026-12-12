@@ -69,3 +69,32 @@ export async function cycleWildcardTokenImage(actor, direction, {
   });
   return next;
 }
+
+/** Actor id used by placed tokens, including synthetic token actors. */
+export function sceneActorId(actor) {
+  return String(actor?.token?.actorId ?? actor?.id ?? "");
+}
+
+/** Token documents on the current scene that belong to the actor. */
+export function sceneTokensForActor(actor, { scene = globalThis.canvas?.scene } = {}) {
+  const actorId = sceneActorId(actor);
+  if (!actorId) return [];
+  return Array.from(scene?.tokens ?? []).filter(token => {
+    return String(token?.actorId ?? "") === actorId;
+  });
+}
+
+/**
+ * Apply an image to every placed token of the actor on the current scene.
+ * Only `texture.src` is changed; wildcard flags and all other token settings
+ * are preserved.
+ */
+export async function applyTokenImageToScene(actor, image, {
+  scene = globalThis.canvas?.scene
+} = {}) {
+  const src = String(image ?? "");
+  if (!src) return 0;
+  const tokens = sceneTokensForActor(actor, { scene });
+  await Promise.all(tokens.map(token => token.update({ "texture.src": src })));
+  return tokens.length;
+}

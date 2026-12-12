@@ -194,6 +194,9 @@
                         <strong>{{feature.name}}</strong>
                       </span>
                       <div class="content-actions feature-actions">
+                        {{#if feature.showTemporaryIcon}}
+                          <span class="feature-expiry-icon" style="--yaus-feature-icon:url('{{feature.iconUrl}}')" aria-hidden="true"></span>
+                        {{/if}}
                         <button type="button" class="icon-button" data-action="editFeature" data-feature-id="{{feature.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}><i class="fa-solid fa-pen"></i></button>
                         <button type="button" class="icon-button danger" data-action="deleteFeature" data-feature-id="{{feature.id}}" title="{{localize 'YAUS.Common.Delete'}}" {{#unless @root.isEditable}}disabled{{/unless}}><i class="fa-solid fa-trash"></i></button>
                       </div>
@@ -740,6 +743,14 @@
           <label class="theme-field">
             <span>{{localize "YAUS.Theme.StressColor"}}</span>
             <input type="color" data-theme-field="stressColor" value="{{theme.stressColor}}" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="theme-field">
+            <span>{{localize "YAUS.Theme.FeatureIconColor"}}</span>
+            <input type="color" data-theme-field="featureIconColor" value="{{theme.featureIconColor}}" {{#unless isEditable}}disabled{{/unless}} />
+          </label>
+          <label class="theme-field">
+            <span>{{localize "YAUS.Theme.FeatureIconOpacity"}}</span>
+            <input type="number" data-theme-field="featureIconOpacity" value="{{theme.featureIconOpacity}}" min="0" max="100" step="1" {{#unless isEditable}}disabled{{/unless}} />
           </label>
         </div>
         <p class="hint-line">{{localize "YAUS.Theme.BorderHint"}}</p>

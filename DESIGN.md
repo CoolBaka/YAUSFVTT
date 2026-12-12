@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.9.16 beta |
+| Current release | 0.10.0 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -251,6 +251,45 @@ Implemented in 0.9.16:
 - **Skill panel cleanup.** The professional badge is shown beneath the skill
   level, and the redundant professional-skill hint was removed from the skill
   dialog.
+
+## 0.10.0 Release
+
+This release starts the final pre-1.0 line. Earlier 0.9.16 beta notes remain
+above as historical record.
+
+Implemented in 0.10.0:
+
+- **Action overlay resource bars.** Health, Stress, Fate, and visible natural
+  custom resources now use fill bars. Health and Stress values are centered
+  inside their bars, while Fate and custom resources share an eight-character
+  value area with conditional `+`/`-` controls.
+- **Action overlay quick controls.** Health and Stress gain full-height `+`/`-`
+  buttons flush with their bar edges. Fate and custom resources gain compact
+  adjustment controls whenever their formatted value leaves room. All controls
+  respect current minima and maxima.
+- **Action overlay colors.** Added separate HP, Stress, Fate, and custom-resource
+  bar colors plus positive and negative button colors. Global theme presets
+  supply values for every new color.
+- **Temporary feature icons.** Temporary feature creation and editing supports
+  SVG icons. The selected icon appears in the feature card action row to the
+  left of Edit, and is rendered on tokens through native Foundry status icons.
+- **Feature icon theming.** Added global feature-icon color and opacity settings
+  with per-theme defaults.
+- **High-stress token marker.** Added the optional **Apply token icon on high
+  stress** setting and a selectable high-stress icon. The marker follows the
+  actor's Stress warning state and updates on resource changes and world load.
+- **Injury quick action.** Attack chat cards with injury warnings include a
+  **Make Temp Feat** button that opens temporary-feature creation for the
+  injured actor.
+- **SVG icon path resolution.** Feature-sheet icons now resolve through Foundry's
+  asset route, fixing icons that were previously requested relative to the
+  system stylesheet. SVG icons remain compatible with vanilla token status
+  icons.
+- **Wildcard token controls.** Action-overlay token arrows are transparent and
+  the apply-image control updates only `texture.src` on the selected character's
+  tokens in the current scene, preserving wildcard defaults and flags.
+- **Compact skill names.** Skill names use the feature-name font family and
+  weight at `12px`.
 
 ## 1.0 Remaining Work
 
@@ -1360,6 +1399,8 @@ change the existing advancement, roll, or settings contracts except where stated
   NOT be rewritten by rendering.
 - **SHEET-018:** A professional skill's badge appears beneath its level on the
   skill row. The skill dialog omits the redundant professional-skill hint.
+- **SHEET-019:** Skill names use the same font family and weight as feature
+  names, at `12px`, with a compact line height.
 
 ## 27. Critical attacks, creation limits, and Dice So Nice
 
@@ -1401,8 +1442,9 @@ change the existing advancement, roll, or settings contracts except where stated
   the module is active and the prototype token uses a wildcard image path
   (`*`), YAUS offers previous/next token-image controls in the character sheet
   token panel and the character action overlay, and uses the selected image on
-  chat cards. YAUS does not replace or patch the Token HUD and does not register
-  a `renderTokenHUD` handler.
+  chat cards. The action overlay also offers an apply control that updates placed
+  tokens on the current scene. YAUS does not replace or patch the Token HUD and
+  does not register a `renderTokenHUD` handler.
 - **COMPAT-002:** Cycling updates only
   `prototypeToken.flags.token-hud-wildcard.default` with an image returned by
   `actor.getTokenImages()`. The wildcard texture path, `randomImg`, actor
@@ -1411,3 +1453,40 @@ change the existing advancement, roll, or settings contracts except where stated
 - **COMPAT-003:** Token image and scale updates performed by Token HUD Wildcard
   use standard `TokenDocument` updates and remain compatible with YAUS linked
   tokens, resource data, and Bar Brawl flags.
+- **COMPAT-004:** The action overlay's apply control updates the current image of
+  every token belonging to the selected actor on the active scene to the
+  wildcard image currently selected in the overlay. It updates only each
+  token's `texture.src`; wildcard flags, the prototype wildcard path, the
+  selected prototype default, and all other token data remain unchanged.
+
+## 29. Action overlay resources and token status icons
+
+- **ACTION-015:** Health, Stress, Fate, and each visible natural custom resource
+  render as fill bars in the action overlay. Health and Stress labels and values
+  are centered inside their bars and have full-height `+` and `-` buttons flush
+  with the bar edges. Fate and custom resource value areas share an
+  eight-character planning width; `+` and `-` controls appear when the formatted
+  value leaves room and adjust the resource by one within its limits.
+- **THEME-015:** The actor action overlay theme defines separate HP, Stress,
+  Fate, and custom-resource bar colors plus positive and negative button colors.
+  Every built-in color preset supplies these values, and the settings form
+  exposes them under the action overlay section.
+- **FEATURE-005:** Temporary features store an optional SVG icon. The icon
+  appears in the feature card's action row, immediately left of the Edit button,
+  and uses the globally configured feature-icon color and opacity. Every
+  built-in theme supplies defaults for both values. Icon paths resolve through
+  Foundry's asset route and remain compatible with vanilla status-effect icons.
+  The icon picker starts in `icons/svg/` when no icon is selected.
+- **STATUS-001:** Temporary features with an icon and the optional high-stress
+  marker use native Foundry `ActiveEffect` documents so vanilla token status
+  icons render on map load and update after feature or Stress changes. This MUST
+  NOT write icon data to token documents or alter Token HUD Wildcard settings.
+- **STATUS-002:** The global high-stress option has an enabled checkbox and a
+  selectable icon. When enabled and an actor's Stress is above its warning
+  threshold, the marker is present; otherwise it is removed. The marker follows
+  the normal damage/resource/token updates and is refreshed on world load.
+- **CHAT-002:** An injury warning on an attack chat card includes a **Make Temp
+  Feat** button. The button opens the temporary-feature creation dialog for the
+  injured actor in Add mode, prefilled with the localized Injury name.
+- **SETTINGS-014:** The high-stress marker settings are world-scoped and
+  GM-only. Changing them refreshes all YAUS actor status markers.

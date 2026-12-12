@@ -131,6 +131,18 @@ const FEATURE_KIND_ICONS = Object.freeze({
   temporary: "fa-solid fa-clock"
 });
 
+function featureIconUrl(icon) {
+  const value = String(icon ?? "").trim();
+  if (!value) return "";
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
+  try {
+    const route = foundry.utils.getRoute?.(value) ?? value;
+    return new URL(route, window.location.origin).href;
+  } catch {
+    return value;
+  }
+}
+
 function signedValue(value) {
   const number = Number(value) || 0;
   if (number > 0) return `+${number}`;
@@ -596,6 +608,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         kindIcon: FEATURE_KIND_ICONS[feature.kind] ?? FEATURE_KIND_ICONS.positive,
         hasEffects: (feature.effects?.length ?? 0) > 0,
         effectSummary: summarizeEffects(feature.effects, definitions),
+        iconUrl: featureIconUrl(feature.icon),
+        showTemporaryIcon: feature.kind === "temporary" && Boolean(feature.icon),
         showRemovedOn: feature.kind === "temporary" && Boolean(feature.removedOn)
       })),
       items,
@@ -638,7 +652,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       stressWarning,
       npcBoss: Boolean(system.npc?.boss),
       theme,
-      themeStyle: `--yaus-font:${theme.fontFamily};--yaus-ink:${theme.textColor};--yaus-surface:${hexToRgba(theme.backgroundColor, theme.backgroundOpacity)};--yaus-name-field-bg:${theme.nameFieldBackground};--yaus-card-border:${cardBorder};--yaus-card-border-width:${theme.borderWidth}px;--yaus-panel-border:${panelBorder};--yaus-panel-border-width:${theme.borderWidth}px;--yaus-inventory-bg:${theme.inventoryBackground};--yaus-inventory-header-bg:${theme.inventoryHeaderBackground};--yaus-inventory-border:${theme.inventoryBorderColor};--yaus-positive:${theme.positiveColor};--yaus-negative:${theme.negativeColor};--yaus-stress:${theme.stressColor};`,
+      themeStyle: `--yaus-font:${theme.fontFamily};--yaus-ink:${theme.textColor};--yaus-surface:${hexToRgba(theme.backgroundColor, theme.backgroundOpacity)};--yaus-name-field-bg:${theme.nameFieldBackground};--yaus-card-border:${cardBorder};--yaus-card-border-width:${theme.borderWidth}px;--yaus-panel-border:${panelBorder};--yaus-panel-border-width:${theme.borderWidth}px;--yaus-inventory-bg:${theme.inventoryBackground};--yaus-inventory-header-bg:${theme.inventoryHeaderBackground};--yaus-inventory-border:${theme.inventoryBorderColor};--yaus-positive:${theme.positiveColor};--yaus-negative:${theme.negativeColor};--yaus-stress:${theme.stressColor};--yaus-feature-icon-color:${theme.featureIconColor};--yaus-feature-icon-opacity:${theme.featureIconOpacity / 100};`,
       maxBorderWidth: MAX_BORDER_WIDTH,
       fonts: fontOptionsContext(theme.font),
       themePresetOptions: colorThemePresetOptions(theme.preset),
@@ -1259,6 +1273,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     set("positiveColor", charsheet.positiveColor);
     set("negativeColor", charsheet.negativeColor);
     set("stressColor", charsheet.stressColor);
+    set("featureIconColor", charsheet.featureIconColor);
+    set("featureIconOpacity", charsheet.featureIconOpacity);
     const panelBorders = this.element.querySelector("[data-theme-field='panelBorders']");
     if (panelBorders) panelBorders.checked = Boolean(charsheet.panelBorders);
   }
@@ -1281,6 +1297,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const positiveColor = this.element.querySelector("[data-theme-field='positiveColor']")?.value;
       const negativeColor = this.element.querySelector("[data-theme-field='negativeColor']")?.value;
       const stressColor = this.element.querySelector("[data-theme-field='stressColor']")?.value;
+      const featureIconColor = this.element.querySelector("[data-theme-field='featureIconColor']")?.value;
+      const featureIconOpacity = this.element.querySelector("[data-theme-field='featureIconOpacity']")?.value;
       await this.actor.update({
         "system.theme": themeFromForm({
           preset,
@@ -1298,7 +1316,9 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
           inventoryBorderColor,
           positiveColor,
           negativeColor,
-          stressColor
+          stressColor,
+          featureIconColor,
+          featureIconOpacity
         })
       });
     } catch (error) {

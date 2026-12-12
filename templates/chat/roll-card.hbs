@@ -120,7 +120,14 @@
   {{#if hasInjuryWarnings}}
     <div class="roll-injury-warnings">
       {{#each injuryWarnings as |warning|}}
-        <div class="roll-injury-warning"><i class="fa-solid fa-user-injured"></i> {{warning.text}}</div>
+        <div class="roll-injury-warning">
+          <span><i class="fa-solid fa-user-injured"></i> {{warning.text}}</span>
+          {{#if warning.actorUuid}}
+            <button type="button" class="chat-temp-feature-button" data-action="yausMakeTempFeature" data-actor-uuid="{{warning.actorUuid}}">
+              <i class="fa-solid fa-clock"></i> {{localize "YAUS.Chat.MakeTempFeat"}}
+            </button>
+          {{/if}}
+        </div>
       {{/each}}
     </div>
   {{/if}}

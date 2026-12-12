@@ -21,6 +21,16 @@
       <input type="text" name="removedOn" value="{{removedOn}}" />
     </label>
   </div>
+  <label class="form-field" data-temporary-fields {{#unless isTemporary}}hidden{{/unless}}>
+    <span>{{labels.icon}}</span>
+    <div class="settings-icon-field">
+      <input type="text" name="icon" value="{{icon}}" placeholder="icons/svg/" data-feature-icon />
+      <button type="button" class="icon-button" data-pick-feature-icon title="{{labels.chooseIcon}}" aria-label="{{labels.chooseIcon}}">
+        <i class="fa-solid fa-image"></i>
+      </button>
+    </div>
+    <small>{{labels.iconHint}}</small>
+  </label>
   <label class="form-field">
     <span>{{labels.description}}</span>
     <textarea name="description" rows="5">{{description}}</textarea>

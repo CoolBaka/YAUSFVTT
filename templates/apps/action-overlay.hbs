@@ -12,6 +12,11 @@
           <i class="fa-solid fa-chevron-right"></i>
         </button>
       {{/if}}
+      {{#if tokenWildcard}}
+        <button type="button" class="action-token-apply" data-action="applyTokenImage" title="{{labels.applyTokenImage}}" aria-label="{{labels.applyTokenImage}}">
+          <i class="fa-solid fa-arrow-up"></i>
+        </button>
+      {{/if}}
       {{#if showActorGear}}
         <button type="button" class="action-actor-gear" data-action="changeActor" title="{{labels.changeCharacter}}" aria-label="{{labels.changeCharacter}}">
           <i class="fa-solid fa-gear"></i>
@@ -21,65 +26,83 @@
 
     <div class="action-top-rows">
       <div class="action-row action-row-top">
-        <label class="action-bar-stat hp">
-          <span class="action-stat-label">{{labels.hp}}</span>
+        <div class="action-bar-stat hp" title="{{labels.hp}}">
           <span class="action-bar-track">
             <span class="action-bar-fill" style="width: {{hp.percent}}%"></span>
-            <input type="number" class="action-bar-input" data-actor-field="system.resources.health.value" value="{{hp.value}}" min="0" step="1" aria-label="{{labels.hp}}" {{#unless isEditable}}disabled{{/unless}} />
-            <span class="action-bar-max">/ {{hp.max}}</span>
+            {{#if isEditable}}
+              <button type="button" class="action-resource-adjust decrease action-bar-adjust" data-action="adjustResource" data-resource-id="hp" data-delta="-1" title="{{labels.decreaseResource}}" aria-label="{{labels.decreaseResource}}" {{#unless hp.canDecrease}}disabled{{/unless}}>−</button>
+            {{/if}}
+            <span class="action-bar-content">
+              <span class="action-bar-label">{{labels.hp}}</span>
+              <input type="number" class="action-bar-input" data-actor-field="system.resources.health.value" value="{{hp.value}}" min="0" step="1" aria-label="{{labels.hp}}" {{#unless isEditable}}disabled{{/unless}} />
+              <span class="action-bar-max">/ {{hp.max}}</span>
+            </span>
+            {{#if isEditable}}
+              <button type="button" class="action-resource-adjust increase action-bar-adjust" data-action="adjustResource" data-resource-id="hp" data-delta="1" title="{{labels.increaseResource}}" aria-label="{{labels.increaseResource}}" {{#unless hp.canIncrease}}disabled{{/unless}}>+</button>
+            {{/if}}
           </span>
-        </label>
+        </div>
 
-        <label class="action-resource-stat fate" title="{{labels.fate}}">
-          <span class="action-stat-label">{{labels.fate}}</span>
-          <input type="number" data-actor-field="system.resources.fate.value" value="{{fate.value}}" min="0" step="1" aria-label="{{labels.fate}}" {{#unless isEditable}}disabled{{/unless}} />
-          <span class="action-stat-max">/ {{fate.max}}</span>
-        </label>
+        {{#each topResources as |resource|}}
+          <div class="action-resource-stat {{resource.kind}}" title="{{resource.description}}">
+            <span class="action-resource-name">{{resource.name}}</span>
+            <span class="action-resource-track">
+              <span class="action-resource-fill" style="width: {{resource.percent}}%"></span>
+              {{#if resource.showDecrease}}
+                <button type="button" class="action-resource-adjust decrease" data-action="adjustResource" data-resource-id="{{resource.id}}" data-delta="-1" title="{{../labels.decreaseResource}}" aria-label="{{../labels.decreaseResource}}" {{#unless resource.canDecrease}}disabled{{/unless}}>−</button>
+              {{/if}}
+              <span class="action-resource-value">
+                <input type="number" data-actor-field="{{resource.path}}" value="{{resource.value}}" min="0" step="1" aria-label="{{resource.name}}" {{#unless resource.editable}}disabled{{/unless}} />
+                {{#if resource.hasMax}}<span class="action-resource-max">/ {{resource.max}}</span>{{/if}}
+              </span>
+              {{#if resource.showIncrease}}
+                <button type="button" class="action-resource-adjust increase" data-action="adjustResource" data-resource-id="{{resource.id}}" data-delta="1" title="{{../labels.increaseResource}}" aria-label="{{../labels.increaseResource}}" {{#unless resource.canIncrease}}disabled{{/unless}}>+</button>
+              {{/if}}
+            </span>
+          </div>
+        {{/each}}
 
-        {{#if nat2}}
-          <label class="action-resource-stat" title="{{nat2.description}}">
-            <span class="action-stat-label">{{nat2.name}}</span>
-            <input type="number" data-actor-field="{{nat2.path}}" value="{{nat2.value}}" min="0" step="1" aria-label="{{nat2.name}}" {{#unless isEditable}}disabled{{/unless}} />
-            {{#if nat2.hasMax}}<span class="action-stat-max">/ {{nat2.max}}</span>{{/if}}
-          </label>
-        {{/if}}
-
-        {{#if nat4}}
-          <label class="action-resource-stat" title="{{nat4.description}}">
-            <span class="action-stat-label">{{nat4.name}}</span>
-            <input type="number" data-actor-field="{{nat4.path}}" value="{{nat4.value}}" min="0" step="1" aria-label="{{nat4.name}}" {{#unless isEditable}}disabled{{/unless}} />
-            {{#if nat4.hasMax}}<span class="action-stat-max">/ {{nat4.max}}</span>{{/if}}
-          </label>
-        {{else}}
+        {{#unless hasFourthCustomResource}}
           <div class="action-character-name" title="{{actorName}}">{{actorName}}</div>
-        {{/if}}
+        {{/unless}}
       </div>
 
       <div class="action-row action-row-middle">
-        <label class="action-bar-stat stress {{#if stress.warning.active}}stress-{{stress.warning.level}}{{/if}}" title="{{#if stress.warning.active}}{{stress.warning.message}}{{else}}{{labels.stress}}{{/if}}">
-          <span class="action-stat-label stress-label {{#if stress.warning.active}}stress-{{stress.warning.level}}{{/if}}">{{labels.stress}}</span>
+        <div class="action-bar-stat stress {{#if stress.warning.active}}stress-{{stress.warning.level}}{{/if}}" title="{{#if stress.warning.active}}{{stress.warning.message}}{{else}}{{labels.stress}}{{/if}}">
           <span class="action-bar-track">
             <span class="action-bar-fill" style="width: {{stress.percent}}%"></span>
-            <input type="number" class="action-bar-input" data-actor-field="system.resources.stress.value" value="{{stress.value}}" min="0" step="1" aria-label="{{labels.stress}}" {{#unless isEditable}}disabled{{/unless}} />
-            <span class="action-bar-max">/ {{stress.max}}</span>
+            {{#if isEditable}}
+              <button type="button" class="action-resource-adjust decrease action-bar-adjust" data-action="adjustResource" data-resource-id="stress" data-delta="-1" title="{{labels.decreaseResource}}" aria-label="{{labels.decreaseResource}}" {{#unless stress.canDecrease}}disabled{{/unless}}>−</button>
+            {{/if}}
+            <span class="action-bar-content">
+              <span class="action-bar-label stress-label {{#if stress.warning.active}}stress-{{stress.warning.level}}{{/if}}">{{labels.stress}}</span>
+              <input type="number" class="action-bar-input" data-actor-field="system.resources.stress.value" value="{{stress.value}}" min="0" step="1" aria-label="{{labels.stress}}" {{#unless isEditable}}disabled{{/unless}} />
+              <span class="action-bar-max">/ {{stress.max}}</span>
+            </span>
+            {{#if isEditable}}
+              <button type="button" class="action-resource-adjust increase action-bar-adjust" data-action="adjustResource" data-resource-id="stress" data-delta="1" title="{{labels.increaseResource}}" aria-label="{{labels.increaseResource}}" {{#unless stress.canIncrease}}disabled{{/unless}}>+</button>
+            {{/if}}
           </span>
-        </label>
+        </div>
 
-        {{#if nat1}}
-          <label class="action-resource-stat" title="{{nat1.description}}">
-            <span class="action-stat-label">{{nat1.name}}</span>
-            <input type="number" data-actor-field="{{nat1.path}}" value="{{nat1.value}}" min="0" step="1" aria-label="{{nat1.name}}" {{#unless isEditable}}disabled{{/unless}} />
-            {{#if nat1.hasMax}}<span class="action-stat-max">/ {{nat1.max}}</span>{{/if}}
-          </label>
-        {{/if}}
-
-        {{#if nat3}}
-          <label class="action-resource-stat" title="{{nat3.description}}">
-            <span class="action-stat-label">{{nat3.name}}</span>
-            <input type="number" data-actor-field="{{nat3.path}}" value="{{nat3.value}}" min="0" step="1" aria-label="{{nat3.name}}" {{#unless isEditable}}disabled{{/unless}} />
-            {{#if nat3.hasMax}}<span class="action-stat-max">/ {{nat3.max}}</span>{{/if}}
-          </label>
-        {{/if}}
+        {{#each middleResources as |resource|}}
+          <div class="action-resource-stat {{resource.kind}}" title="{{resource.description}}">
+            <span class="action-resource-name">{{resource.name}}</span>
+            <span class="action-resource-track">
+              <span class="action-resource-fill" style="width: {{resource.percent}}%"></span>
+              {{#if resource.showDecrease}}
+                <button type="button" class="action-resource-adjust decrease" data-action="adjustResource" data-resource-id="{{resource.id}}" data-delta="-1" title="{{../labels.decreaseResource}}" aria-label="{{../labels.decreaseResource}}" {{#unless resource.canDecrease}}disabled{{/unless}}>−</button>
+              {{/if}}
+              <span class="action-resource-value">
+                <input type="number" data-actor-field="{{resource.path}}" value="{{resource.value}}" min="0" step="1" aria-label="{{resource.name}}" {{#unless resource.editable}}disabled{{/unless}} />
+                {{#if resource.hasMax}}<span class="action-resource-max">/ {{resource.max}}</span>{{/if}}
+              </span>
+              {{#if resource.showIncrease}}
+                <button type="button" class="action-resource-adjust increase" data-action="adjustResource" data-resource-id="{{resource.id}}" data-delta="1" title="{{../labels.increaseResource}}" aria-label="{{../labels.increaseResource}}" {{#unless resource.canIncrease}}disabled{{/unless}}>+</button>
+              {{/if}}
+            </span>
+          </div>
+        {{/each}}
 
         <button type="button" class="action-select-button" data-action="selectTokens" title="{{labels.selectTokens}}" aria-label="{{labels.selectTokens}}">
           <i class="fa-solid fa-expand"></i>

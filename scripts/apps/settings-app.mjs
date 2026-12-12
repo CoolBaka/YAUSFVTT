@@ -15,7 +15,8 @@ import {
   updateDefaultSkillWeaponDefault
 } from "../services/skill-admin.mjs";
 import { notifyError } from "../services/actor-state.mjs";
-import { fontOptionsContext } from "../helpers/theme.mjs";
+import { fontOptionsContext, applyGlobalAppearance } from "../helpers/theme.mjs";
+import { actionOverlay } from "./action-overlay.mjs";
 import {
   COLOR_THEME_PRESETS,
   colorThemePresetOptions
@@ -203,6 +204,11 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         fatePenalty: game.i18n.localize("YAUS.Settings.FatePenalty.Name"),
         fatePenaltyHint: game.i18n.localize("YAUS.Settings.FatePenalty.Hint"),
         fatePenaltyMode: game.i18n.localize("YAUS.Settings.FatePenalty.Mode"),
+        highStressIconEnabled: game.i18n.localize("YAUS.Settings.HighStressIcon.Enabled"),
+        highStressIconEnabledHint: game.i18n.localize("YAUS.Settings.HighStressIcon.EnabledHint"),
+        highStressIcon: game.i18n.localize("YAUS.Settings.HighStressIcon.Icon"),
+        highStressIconHint: game.i18n.localize("YAUS.Settings.HighStressIcon.IconHint"),
+        selectIcon: game.i18n.localize("YAUS.Settings.SelectIcon"),
         battlefield: game.i18n.localize("YAUS.Settings.Battlefield.Name"),
         battlefieldHint: game.i18n.localize("YAUS.Settings.Battlefield.Hint"),
         battlefieldMode: game.i18n.localize("YAUS.Settings.Battlefield.Mode"),
@@ -249,6 +255,8 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         positiveColor: game.i18n.localize("YAUS.Theme.PositiveColor"),
         negativeColor: game.i18n.localize("YAUS.Theme.NegativeColor"),
         stressColor: game.i18n.localize("YAUS.Theme.StressColor"),
+        featureIconColor: game.i18n.localize("YAUS.Theme.FeatureIconColor"),
+        featureIconOpacity: game.i18n.localize("YAUS.Theme.FeatureIconOpacity"),
         overlayTheme: game.i18n.localize("YAUS.Settings.ActionOverlayTheme.Name"),
         overlayThemeHint: game.i18n.localize("YAUS.Settings.ActionOverlayTheme.Hint"),
         overlayBackground: game.i18n.localize("YAUS.Theme.OverlayBackground"),
@@ -256,6 +264,12 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         overlayFieldBackground: game.i18n.localize("YAUS.Theme.OverlayFieldBackground"),
         overlayFieldOpacity: game.i18n.localize("YAUS.Theme.OverlayFieldOpacity"),
         overlayBarColor: game.i18n.localize("YAUS.Theme.OverlayBarColor"),
+        overlayHpBarColor: game.i18n.localize("YAUS.Theme.OverlayHpBarColor"),
+        overlayStressBarColor: game.i18n.localize("YAUS.Theme.OverlayStressBarColor"),
+        overlayFateBarColor: game.i18n.localize("YAUS.Theme.OverlayFateBarColor"),
+        overlayCustomBarColor: game.i18n.localize("YAUS.Theme.OverlayCustomBarColor"),
+        overlayPositiveButtonColor: game.i18n.localize("YAUS.Theme.OverlayPositiveButtonColor"),
+        overlayNegativeButtonColor: game.i18n.localize("YAUS.Theme.OverlayNegativeButtonColor"),
         overlayIconColor: game.i18n.localize("YAUS.Theme.OverlayIconColor"),
         overlayIconTextColor: game.i18n.localize("YAUS.Theme.OverlayIconTextColor"),
         overlayButtonColor: game.i18n.localize("YAUS.Theme.OverlayButtonColor"),
@@ -287,6 +301,19 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   _onRender(context, options) {
     super._onRender(context, options);
+    const highStressIcon = this.element?.querySelector("[data-flag-icon]");
+    const pickHighStressIcon = this.element?.querySelector("[data-pick-flag-icon]");
+    pickHighStressIcon?.addEventListener("click", () => {
+      if (!highStressIcon) return;
+      const picker = new FilePicker.implementation({
+        type: "image",
+        current: highStressIcon.value,
+        callback: path => {
+          highStressIcon.value = path;
+        }
+      });
+      picker.browse();
+    });
     const presetSelect = this.element?.querySelector("[name='colorThemePreset']");
     if (presetSelect) {
       presetSelect.addEventListener("change", () => {
@@ -335,6 +362,8 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
     set("positiveColor", charsheet.positiveColor);
     set("negativeColor", charsheet.negativeColor);
     set("stressColor", charsheet.stressColor);
+    set("featureIconColor", charsheet.featureIconColor);
+    set("featureIconOpacity", charsheet.featureIconOpacity);
     const panelBorders = this.element.querySelector("[name='panelBorders']");
     if (panelBorders) panelBorders.checked = Boolean(charsheet.panelBorders);
 
@@ -344,6 +373,12 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
     set("overlayFieldBackground", overlay.fieldBackground);
     set("overlayFieldOpacity", overlay.fieldOpacity);
     set("overlayBarColor", overlay.barColor);
+    set("overlayHpBarColor", overlay.hpBarColor);
+    set("overlayStressBarColor", overlay.stressBarColor);
+    set("overlayFateBarColor", overlay.fateBarColor);
+    set("overlayCustomBarColor", overlay.customBarColor);
+    set("overlayPositiveButtonColor", overlay.positiveButtonColor);
+    set("overlayNegativeButtonColor", overlay.negativeButtonColor);
     set("overlayIconColor", overlay.iconColor);
     set("overlayIconTextColor", overlay.iconTextColor);
     set("overlayButtonColor", overlay.buttonColor);
@@ -389,6 +424,8 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         stressThresholdMode: raw.stressThresholdMode,
         stressPenalty: raw.stressPenalty,
         fatePenaltyMode: raw.fatePenaltyMode,
+        highStressIconEnabled: Boolean(raw.highStressIconEnabled),
+        highStressIcon: raw.highStressIcon,
         critExp: raw.critExp,
         critFailExp: raw.critFailExp,
         critExpCooldownMinutes: raw.critExpCooldownMinutes,
@@ -415,12 +452,20 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         positiveColor: raw.positiveColor,
         negativeColor: raw.negativeColor,
         stressColor: raw.stressColor,
+        featureIconColor: raw.featureIconColor,
+        featureIconOpacity: raw.featureIconOpacity,
         overlayTheme: {
           background: raw.overlayBackground,
           backgroundOpacity: raw.overlayBackgroundOpacity,
           fieldBackground: raw.overlayFieldBackground,
           fieldOpacity: raw.overlayFieldOpacity,
           barColor: raw.overlayBarColor,
+          hpBarColor: raw.overlayHpBarColor,
+          stressBarColor: raw.overlayStressBarColor,
+          fateBarColor: raw.overlayFateBarColor,
+          customBarColor: raw.overlayCustomBarColor,
+          positiveButtonColor: raw.overlayPositiveButtonColor,
+          negativeButtonColor: raw.overlayNegativeButtonColor,
           iconColor: raw.overlayIconColor,
           iconTextColor: raw.overlayIconTextColor,
           buttonColor: raw.overlayButtonColor
@@ -455,6 +500,8 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
           misc: raw.itemIconMisc
         }
       });
+      applyGlobalAppearance();
+      actionOverlay.applyTheme();
       ui.notifications.info(game.i18n.localize("YAUS.Notifications.settingsSaved"));
       await this.render();
     } catch (error) {
