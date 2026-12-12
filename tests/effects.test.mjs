@@ -1,11 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  collectAttackEffects,
   collectEffectSources,
   collectEffectTotals,
+  collectSkillEffectTotals,
   combineStatModifiers,
+  effectiveSkillLevel,
+  filterAttackEffects,
   normalizeEffect,
-  normalizeEffects
+  normalizeEffects,
+  resolveHitEffectDeltas
 } from "../scripts/rules/effects.mjs";
 import {
   actorSkillsFromDefaults,
@@ -225,4 +230,223 @@ test("default skill normalization removes duplicates and invalid entries", () =>
   assert.deepEqual(normalized[1].effects, [
     { category: "stat", target: "stat.defense", value: 2 }
   ]);
+});
+
+test("event and skill effects normalize their extra options", () => {
+  assert.deepEqual(normalizeEffect({
+    category: "onBeingHit",
+    target: "event.damage",
+    value: -1,
+    attackType: "melee"
+  }), {
+    category: "onBeingHit",
+    target: "event.damage",
+    value: -1,
+    attackType: "melee"
+  });
+  assert.deepEqual(normalizeEffect({
+    category: "skill",
+    target: "skill.default-stealth",
+    value: -2,
+    mode: "changeLevel"
+  }), {
+    category: "skill",
+    target: "skill.default-stealth",
+    value: -2,
+    mode: "changeLevel"
+  });
+  assert.deepEqual(normalizeEffect({
+    category: "skill",
+    target: "skill.default-stealth",
+    value: 0,
+    mode: "limitMax"
+  }), {
+    category: "skill",
+    target: "skill.default-stealth",
+    value: 0,
+    mode: "limitMax"
+  });
+  assert.deepEqual(normalizeEffect({
+    category: "onHit",
+    target: "event.damage",
+    value: 2,
+    attackType: "invalid"
+  }), {
+    category: "onHit",
+    target: "event.damage",
+    value: 2,
+    attackType: "any"
+  });
+  assert.deepEqual(normalizeEffect({
+    category: "skill",
+    target: "skill.default-stealth",
+    value: 2,
+    mode: "limitMax",
+    perLevel: true
+  }), {
+    category: "skill",
+    target: "skill.default-stealth",
+    value: 2,
+    mode: "limitMax"
+  });
+  assert.equal(normalizeEffect({
+    category: "skill",
+    target: "event.damage",
+    value: 1
+  }), null);
+  assert.deepEqual(normalizeEffect({
+    category: "skill",
+    target: "skill.default-stealth",
+    value: -2,
+    mode: "limitMax"
+  }), {
+    category: "skill",
+    target: "skill.default-stealth",
+    value: 0,
+    mode: "limitMax"
+  });
+});
+
+test("skill effects collect level changes and the lowest maximum", () => {
+  const effects = collectSkillEffectTotals({
+    skills: [{
+      id: "stealth",
+      level: 2,
+      effects: [{ target: "skill.stealth", value: -1, mode: "changeLevel" }]
+    }],
+    features: [{
+      effects: [
+        { target: "skill.stealth", value: 2, mode: "limitMax" },
+        { target: "skill.stealth", value: 1, mode: "limitMax" }
+      ]
+    }],
+    equipment: [
+      {
+        equipped: true,
+        effects: [{ target: "skill.stealth", value: -2, mode: "changeLevel" }]
+      },
+      {
+        equipped: false,
+        effects: [{ target: "skill.stealth", value: -9, mode: "changeLevel" }]
+      }
+    ]
+  });
+  assert.equal(effects.changes.stealth, -3);
+  assert.equal(effects.limits.stealth, 1);
+  assert.equal(effectiveSkillLevel({ id: "stealth", level: 4 }, effects), 1);
+  assert.equal(effectiveSkillLevel({ id: "stealth", level: 1 }, {
+    changes: { stealth: -5 }
+  }), 0);
+});
+
+test("attack effects collect active on-hit and on-being-hit entries", () => {
+  const effects = collectAttackEffects({
+    skills: [{
+      level: 3,
+      effects: [{
+        category: "onHit",
+        target: "event.targetStress",
+        value: 1,
+        perLevel: true,
+        attackType: "melee"
+      }]
+    }],
+    features: [{
+      effects: [{
+        category: "onBeingHit",
+        target: "event.damage",
+        value: -1,
+        attackType: "any"
+      }]
+    }],
+    equipment: [
+      {
+        equipped: true,
+        effects: [{
+          category: "onHit",
+          target: "event.ownHp",
+          value: 2,
+          attackType: "ranged"
+        }]
+      },
+      {
+        equipped: false,
+        effects: [{
+          category: "onHit",
+          target: "event.ownHp",
+          value: 9,
+          attackType: "any"
+        }]
+      }
+    ]
+  });
+
+  assert.deepEqual(
+    effects.map(effect => ({ category: effect.category, target: effect.target, value: effect.value })),
+    [
+      { category: "onHit", target: "targetStress", value: 3 },
+      { category: "onBeingHit", target: "damage", value: -1 },
+      { category: "onHit", target: "ownHp", value: 2 }
+    ]
+  );
+});
+
+test("hit deltas apply damage modifiers and resource changes", () => {
+  const deltas = resolveHitEffectDeltas({
+    attackerEffects: [
+      { target: "damage", value: 1 },
+      { target: "targetStress", value: 3 }
+    ],
+    defenderEffects: [
+      { target: "damage", value: -1 },
+      { target: "ownStress", value: 1 },
+      { target: "targetHp", value: -2 }
+    ],
+    damage: 5
+  });
+  assert.deepEqual(deltas, {
+    damage: 5,
+    targetHpDelta: -5,
+    targetStressDelta: 4,
+    attackerHpDelta: -2,
+    attackerStressDelta: 0
+  });
+});
+
+test("armor can reduce incoming damage to zero", () => {
+  assert.deepEqual(resolveHitEffectDeltas({
+    defenderEffects: [{ target: "damage", value: -1 }],
+    damage: 1
+  }), {
+    damage: 0,
+    targetHpDelta: 0,
+    targetStressDelta: 0,
+    attackerHpDelta: 0,
+    attackerStressDelta: 0
+  });
+});
+
+test("attack effects filter by event category and attack type", () => {
+  const effects = [
+    { category: "onHit", attackType: "any", target: "targetStress", value: 1 },
+    { category: "onHit", attackType: "melee", target: "damage", value: 2 },
+    { category: "onHit", attackType: "ranged", target: "damage", value: 3 },
+    { category: "onBeingHit", attackType: "melee", target: "damage", value: -1 }
+  ];
+  assert.deepEqual(
+    filterAttackEffects(effects, "onHit", "melee")
+      .map(effect => effect.target),
+    ["targetStress", "damage"]
+  );
+  assert.deepEqual(
+    filterAttackEffects(effects, "onHit", "ranged")
+      .map(effect => effect.target),
+    ["targetStress", "damage"]
+  );
+  assert.deepEqual(
+    filterAttackEffects(effects, "onBeingHit", "melee")
+      .map(effect => effect.target),
+    ["damage"]
+  );
+  assert.equal(filterAttackEffects(effects, "onBeingHit", "ranged").length, 0);
 });

@@ -18,6 +18,9 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Free-form ordinary/professional skills, features, and equipment.
 - Custom 2d6 rolls with face mapping, critical results, modifiers, and optional difficulty.
 - Per-level skill mechanical changes and linked item/resource quantities.
+- On-hit and on-being-hit mechanical changes for damage, HP, and Stress.
+- Skill maximum limits and effective-level changes with separate roll and advancement values.
+- Resource maximums can use fixed values, parameter values, or skill levels.
 - Battlefield with floating, fixed, and pinned modes plus Foundry Combat integration.
 - Character action overlay with resource fill bars, quick resource controls, and script-hotbar switching.
 - Temporary-feature icons, injury quick-create, and optional high-stress token markers.

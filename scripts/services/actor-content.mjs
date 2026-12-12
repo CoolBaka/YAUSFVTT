@@ -1,6 +1,7 @@
 import {
   ITEM_TYPES,
   RANGE_BANDS,
+  RESOURCE_MAX_MODES,
   RESOURCE_TYPES,
   WEAPON_TYPES
 } from "../config.mjs";
@@ -78,6 +79,9 @@ function normalizeResourceData(data, current = {}) {
     throw new YausRuleError("invalidNumber");
   }
   const type = RESOURCE_TYPES.includes(pick("type")) ? pick("type") : "ordinary";
+  const maxMode = RESOURCE_MAX_MODES.includes(pick("maxMode"))
+    ? pick("maxMode")
+    : "fixed";
   return {
     id: current.id ?? newId("resource"),
     name: ensureSkillName(pick("name")),
@@ -85,6 +89,8 @@ function normalizeResourceData(data, current = {}) {
     type,
     value,
     max,
+    maxMode,
+    maxSource: maxMode === "fixed" ? "" : String(pick("maxSource") ?? ""),
     linkedItemId: String(pick("linkedItemId") ?? "")
   };
 }

@@ -98,7 +98,10 @@ async function openInjuryTempFeature(actor) {
   const feature = await openFeatureDialog({
     name: game.i18n.localize("YAUS.Chat.InjuryTempFeatureName"),
     kind: "temporary"
-  }, { isNew: true });
+  }, {
+    isNew: true,
+    skills: actor.system.skills ?? []
+  });
   if (!feature) return;
   await addFeature(actor, feature);
 }

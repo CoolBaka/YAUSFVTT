@@ -1,7 +1,14 @@
 import { RANGE_BAND_IDS, SYSTEM_ID } from "../config.mjs";
 import { resolveRoll, attackHitsTarget } from "../rules/dice.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
-import { collectEffectTotals } from "../rules/effects.mjs";
+import {
+  collectAttackEffects,
+  collectEffectTotals,
+  collectSkillEffectTotals,
+  effectiveSkillLevel,
+  filterAttackEffects,
+  resolveHitEffectDeltas
+} from "../rules/effects.mjs";
 import { readParameterValue } from "../rules/parameters.mjs";
 import {
   getCritExp,
@@ -329,8 +336,59 @@ function buildTargetSummary(targets) {
   }));
 }
 
-async function buildAttackTargets(targets, damage, resolved) {
+function attackEffectsFor(actor, category, attackKind) {
+  if (!actor) return [];
+  const effects = collectAttackEffects({
+    skills: actor.system?.skills ?? [],
+    features: actor.system?.features ?? [],
+    equipment: actor.system?.equipment ?? []
+  });
+  return filterAttackEffects(effects, category, attackKind);
+}
+
+async function applyActorResourceDelta(actor, { hp = 0, stress = 0 } = {}) {
+  if (!actor || (hp === 0 && stress === 0)) return false;
+  const update = {};
+  const apply = (key, delta, max, capPositive = false) => {
+    if (delta === 0) return;
+    const resourcePath = `system.resources.${key}.value`;
+    const resource = actor.system?.resources?.[key];
+    if (!resource) return;
+    const current = Math.max(0, Math.trunc(Number(resource.value) || 0));
+    const limit = max === null || max === undefined
+      ? null
+      : Math.max(0, Math.trunc(Number(max) || 0));
+    let next = current + delta;
+    if (delta < 0) {
+      next = Math.max(0, next);
+    } else if (capPositive && limit !== null) {
+      next = Math.max(current, Math.min(limit, next));
+    }
+    if (next !== current) update[resourcePath] = next;
+  };
+  const healthMax = actor.system?.derived?.healthMax
+    ?? actor.system?.resources?.health?.max
+    ?? null;
+  const stressMax = actor.system?.derived?.stressMax
+    ?? actor.system?.resources?.stress?.max
+    ?? null;
+  apply("health", hp, healthMax, true);
+  apply("stress", stress, stressMax);
+  if (!Object.keys(update).length) return false;
+  try {
+    await actor.update(update);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function buildAttackTargets(targets, damage, resolved, {
+  attacker = null,
+  attackKind = "ranged"
+} = {}) {
   const attackTargets = [];
+  const attackerEffects = attackEffectsFor(attacker, "onHit", attackKind);
   for (const target of targets ?? []) {
     const defense = Number(target.defense);
     if (!Number.isFinite(defense)) continue;
@@ -338,24 +396,36 @@ async function buildAttackTargets(targets, damage, resolved) {
     let damageApplied = false;
     let injury = false;
     let injuryThreshold = null;
-    if (hit && damage && target.actor) {
-      const path = target.actor.system?.resources?.health
-        ? "system.resources.health.value"
-        : target.actor.system?.attributes?.hp
-          ? "system.attributes.hp.value"
-          : null;
-      if (path) {
-        const amount = Math.max(0, Number(damage.total ?? 0));
-        const current = Number(foundry.utils.getProperty(target.actor, path) ?? 0);
-        const next = Math.max(0, current - amount);
-        try {
-          await target.actor.update({ [path]: next });
-          damageApplied = true;
-        } catch {
-          damageApplied = false;
-        }
+    let damageAmount = null;
+    if (hit) {
+      const defenderEffects = attackEffectsFor(target.actor, "onBeingHit", attackKind);
+      const deltas = resolveHitEffectDeltas({
+        attackerEffects,
+        defenderEffects,
+        damage: Number(damage?.total ?? 0)
+      });
+      damageAmount = deltas.damage;
+      const {
+        targetHpDelta,
+        targetStressDelta,
+        attackerHpDelta,
+        attackerStressDelta
+      } = deltas;
+
+      if (target.actor && (targetHpDelta !== 0 || targetStressDelta !== 0)) {
+        damageApplied = await applyActorResourceDelta(target.actor, {
+          hp: targetHpDelta,
+          stress: targetStressDelta
+        });
         injuryThreshold = actorInjuryThreshold(target.actor);
-        injury = damageApplied && amount > 0 && amount >= injuryThreshold;
+        injury = damageApplied && targetHpDelta < 0
+          && Math.abs(targetHpDelta) >= injuryThreshold;
+      }
+      if (attacker && (attackerHpDelta !== 0 || attackerStressDelta !== 0)) {
+        await applyActorResourceDelta(attacker, {
+          hp: attackerHpDelta,
+          stress: attackerStressDelta
+        });
       }
     }
     attackTargets.push({
@@ -368,7 +438,7 @@ async function buildAttackTargets(targets, damage, resolved) {
       hit,
       result: hit ? "hit" : "miss",
       resultLabel: game.i18n.localize(hit ? "YAUS.Equipped.Hit" : "YAUS.Equipped.Miss"),
-      damage: hit && damage ? Number(damage.total ?? 0) : null,
+      damage: hit && (damage || damageAmount > 0) ? damageAmount : null,
       damageApplied,
       injury,
       injuryThreshold
@@ -394,6 +464,7 @@ export async function executeRoll(actor, {
   distance = null,
   range = null,
   meleeWarning = false,
+  melee = false,
   attackName = ""
 } = {}) {
   assertCanEdit(actor);
@@ -434,7 +505,13 @@ export async function executeRoll(actor, {
     : null;
   if (skillId && !skill) throw new YausRuleError("unknownSkill");
 
-  const skillLevel = Number(skill?.level ?? 0);
+  const skillEffects = collectSkillEffectTotals({
+    skills: actor.system.skills ?? [],
+    features: actor.system.features ?? [],
+    equipment: actor.system.equipment ?? []
+  });
+  const skillLevel = skill ? effectiveSkillLevel(skill, skillEffects) : 0;
+  const skillForRoll = skill ? { ...skill, level: skillLevel } : null;
   const numericModifier = Number(modifier ?? 0);
   if (!Number.isInteger(numericModifier)) throw new YausRuleError("invalidModifier");
 
@@ -501,7 +578,10 @@ export async function executeRoll(actor, {
   orderDiceSoNiceRolls([roll, damageRoll]);
 
   const attackTargets = isAttack
-    ? await buildAttackTargets(targets, damage, resolved)
+    ? await buildAttackTargets(targets, damage, resolved, {
+      attacker: actor,
+      attackKind: melee ? "melee" : "ranged"
+    })
     : [];
   const targetSummary = isAttack
     ? buildTargetSummary(attackTargets)
@@ -513,7 +593,7 @@ export async function executeRoll(actor, {
   const context = buildCardContext({
     actor,
     definition,
-    skill,
+    skill: skillForRoll,
     resolved,
     modifier: numericModifier,
     fatePenalty: penalties.fatePenalty,
@@ -550,11 +630,12 @@ export async function executeRoll(actor, {
           parameterValue,
           parameterLabel: parameterLabel(definition),
           parameterAbbreviation: parameterAbbreviation(definition),
-          skill: skill ? {
-            id: skill.id,
-            name: skill.name,
-            level: skill.level,
-            professional: Boolean(skill.professional)
+          skill: skillForRoll ? {
+            id: skillForRoll.id,
+            name: skillForRoll.name,
+            level: skillForRoll.level,
+            baseLevel: skill.level,
+            professional: Boolean(skillForRoll.professional)
           } : null,
           modifier: numericModifier,
           fatePenalty: penalties.fatePenalty,

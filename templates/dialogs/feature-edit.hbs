@@ -50,9 +50,19 @@
                 <option value="{{category.id}}" {{#if (eq category.id effect.category)}}selected{{/if}}>{{category.label}}</option>
               {{/each}}
             </select>
+            <select data-effect-attack-type aria-label="{{../labels.attackType}}" hidden>
+              {{#each ../effectAttackTypes as |type|}}
+                <option value="{{type.id}}" {{#if (eq type.id effect.attackType)}}selected{{/if}}>{{type.label}}</option>
+              {{/each}}
+            </select>
             <select data-effect-target aria-label="{{../labels.mechanicalChanges}}">
               {{#each ../effectTargets as |target|}}
                 <option value="{{target.value}}" data-category="{{target.category}}" {{#if (eq target.value effect.target)}}selected{{/if}}>{{target.label}}</option>
+              {{/each}}
+            </select>
+            <select data-effect-skill-mode aria-label="{{../labels.skillMode}}" hidden>
+              {{#each ../effectSkillModes as |mode|}}
+                <option value="{{mode.id}}" {{#if (eq mode.id effect.mode)}}selected{{/if}}>{{mode.label}}</option>
               {{/each}}
             </select>
             <input type="number" data-effect-value value="{{effect.value}}" step="1" aria-label="{{../labels.effectValue}}" />
@@ -72,9 +82,19 @@
               <option value="{{category.id}}" {{#if (eq category.id "stat")}}selected{{/if}}>{{category.label}}</option>
             {{/each}}
           </select>
+          <select data-effect-attack-type hidden>
+            {{#each effectAttackTypes as |type|}}
+              <option value="{{type.id}}">{{type.label}}</option>
+            {{/each}}
+          </select>
           <select data-effect-target>
             {{#each effectTargets as |target|}}
               <option value="{{target.value}}" data-category="{{target.category}}" {{#if (eq target.value "stat.healthMax")}}selected{{/if}}>{{target.label}}</option>
+            {{/each}}
+          </select>
+          <select data-effect-skill-mode hidden>
+            {{#each effectSkillModes as |mode|}}
+              <option value="{{mode.id}}" {{#if (eq mode.id "changeLevel")}}selected{{/if}}>{{mode.label}}</option>
             {{/each}}
           </select>
           <input type="number" data-effect-value value="0" step="1" />

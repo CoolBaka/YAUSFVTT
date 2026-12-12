@@ -21,9 +21,35 @@
       <input type="number" name="value" value="{{value}}" min="0" step="1" />
     </label>
     <label class="form-field">
-      <span>{{labels.max}}</span>
-      <input type="number" name="max" value="{{max}}" min="0" step="1" placeholder="—" />
-      <small>{{labels.maxHint}}</small>
+      <span>{{labels.maxMode}}</span>
+      <select name="maxMode" data-resource-max-mode>
+        {{#each maxModeOptions as |option|}}
+          <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+        {{/each}}
+      </select>
     </label>
   </div>
+  <label class="form-field" data-resource-fixed-max>
+    <span>{{labels.max}}</span>
+    <input type="number" name="max" value="{{max}}" min="0" step="1" placeholder="—" />
+    <small>{{labels.maxHint}}</small>
+  </label>
+  <label class="form-field" data-resource-parameter-max hidden>
+    <span>{{labels.maxSource}}</span>
+    <select name="parameterMaxSource">
+      <option value="">-</option>
+      {{#each parameterOptions as |option|}}
+        <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+      {{/each}}
+    </select>
+  </label>
+  <label class="form-field" data-resource-skill-max hidden>
+    <span>{{labels.maxSource}}</span>
+    <select name="skillMaxSource">
+      <option value="">-</option>
+      {{#each skillOptions as |option|}}
+        <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+      {{/each}}
+    </select>
+  </label>
 </div>

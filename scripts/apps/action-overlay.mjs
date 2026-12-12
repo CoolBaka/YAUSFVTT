@@ -1,5 +1,5 @@
 import { SYSTEM_ID } from "../config.mjs";
-import { sortedResourceEntries } from "../helpers/resources.mjs";
+import { resourceMaxValue, sortedResourceEntries } from "../helpers/resources.mjs";
 import {
   customAttackData,
   fistsAttackData,
@@ -281,7 +281,7 @@ class ActionOverlay {
     }
 
     const isEditable = game.user.isGM || actor.isOwner;
-    const naturalResources = sortedResourceEntries(actor.system.customResources ?? [])
+    const naturalResources = sortedResourceEntries(actor.system.customResources ?? [], actor)
       .filter(resource => resource.type === "natural")
       .map(resource => ({
         ...resource,
@@ -313,7 +313,7 @@ class ActionOverlay {
       name: resource.name,
       path: `system.customResources.${resource.index}.value`,
       value: resource.value,
-      max: resource.hasMax ? resource.max : null,
+      max: resource.hasMax ? resource.effectiveMax : null,
       description: resource.description,
       editable: isEditable
     }));
@@ -493,8 +493,7 @@ class ActionOverlay {
         .find(entry => entry.id === resourceId);
       if (!resource) return;
       const current = Math.max(0, Math.trunc(Number(resource.value) || 0));
-      const hasMax = resource.max !== null && resource.max !== undefined;
-      const max = hasMax ? Math.max(0, Math.trunc(Number(resource.max) || 0)) : null;
+      const max = resourceMaxValue(resource, this.actor);
       const next = Math.max(0, max === null ? current + step : Math.min(max, current + step));
       if (next === current) return;
       await updateResource(this.actor, resource.id, { value: next });

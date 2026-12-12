@@ -67,7 +67,7 @@
                     <span class="natural-resource-name header-resource-name">{{resource.name}}</span>
                     <span class="stat-value-line">
                       <input type="number" data-resource-value data-resource-id="{{resource.id}}" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} aria-label="{{resource.name}}" />
-                      {{#if resource.hasMax}}<em>/ {{resource.max}}</em>{{/if}}
+                      {{#if resource.hasMax}}<em>/ {{resource.effectiveMax}}</em>{{/if}}
                     </span>
                   </label>
                 {{/each}}
@@ -380,7 +380,16 @@
                       {{/unless}}
                     </div>
                   </div>
-                  <div class="skill-level" aria-label="{{localize 'YAUS.Skill.Level'}}">{{skill.level}}{{#if skill.professional}}<span class="skill-type professional skill-level-prof">{{localize "YAUS.Skill.ProfessionalShort"}}</span>{{/if}}</div>
+                  <div class="skill-level" aria-label="{{localize 'YAUS.Skill.Level'}}">
+                    {{skill.level}}
+                    {{#if skill.showModifiedLevel}}
+                      <span class="skill-modified-level" title="{{localize 'YAUS.Skill.ModifiedLevel'}}">{{skill.effectiveLevel}}</span>
+                    {{/if}}
+                    {{#if skill.overLimit}}
+                      <span class="skill-limit-warning" title="{{skill.increaseHint}}"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                    {{/if}}
+                    {{#if skill.professional}}<span class="skill-type professional skill-level-prof">{{localize "YAUS.Skill.ProfessionalShort"}}</span>{{/if}}
+                  </div>
                 </article>
               {{/each}}
             </div>
@@ -532,10 +541,18 @@
                     <span>{{localize "YAUS.Resource.Value"}}</span>
                     <input type="number" data-resource-value data-resource-id="{{resource.id}}" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} />
                   </label>
-                  <label class="resource-value-field">
-                    <span>{{localize "YAUS.Resource.Max"}}</span>
-                    <input type="number" data-resource-max data-resource-id="{{resource.id}}" value="{{#if resource.hasMax}}{{resource.max}}{{/if}}" min="0" step="1" placeholder="—" {{#unless @root.isEditable}}disabled{{/unless}} />
-                  </label>
+                  {{#if resource.isDynamicMax}}
+                    <div class="resource-value-field resource-max-source">
+                      <span>{{localize "YAUS.Resource.Max"}}</span>
+                      <strong>{{resource.effectiveMax}}</strong>
+                      <small>{{localize "YAUS.Resource.MaxFrom"}}: {{resource.maxSourceLabel}}</small>
+                    </div>
+                  {{else}}
+                    <label class="resource-value-field">
+                      <span>{{localize "YAUS.Resource.Max"}}</span>
+                      <input type="number" data-resource-max data-resource-id="{{resource.id}}" value="{{#if resource.hasMax}}{{resource.max}}{{/if}}" min="0" step="1" placeholder="—" {{#unless @root.isEditable}}disabled{{/unless}} />
+                    </label>
+                  {{/if}}
                   <div class="content-actions">
                     <button type="button" class="icon-button" data-action="editResource" data-resource-id="{{resource.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
                       <i class="fa-solid fa-pen"></i>
@@ -564,10 +581,18 @@
                     <span>{{localize "YAUS.Resource.Value"}}</span>
                     <input type="number" data-resource-value data-resource-id="{{resource.id}}" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} />
                   </label>
-                  <label class="resource-value-field">
-                    <span>{{localize "YAUS.Resource.Max"}}</span>
-                    <input type="number" data-resource-max data-resource-id="{{resource.id}}" value="{{#if resource.hasMax}}{{resource.max}}{{/if}}" min="0" step="1" placeholder="—" {{#unless @root.isEditable}}disabled{{/unless}} />
-                  </label>
+                  {{#if resource.isDynamicMax}}
+                    <div class="resource-value-field resource-max-source">
+                      <span>{{localize "YAUS.Resource.Max"}}</span>
+                      <strong>{{resource.effectiveMax}}</strong>
+                      <small>{{localize "YAUS.Resource.MaxFrom"}}: {{resource.maxSourceLabel}}</small>
+                    </div>
+                  {{else}}
+                    <label class="resource-value-field">
+                      <span>{{localize "YAUS.Resource.Max"}}</span>
+                      <input type="number" data-resource-max data-resource-id="{{resource.id}}" value="{{#if resource.hasMax}}{{resource.max}}{{/if}}" min="0" step="1" placeholder="—" {{#unless @root.isEditable}}disabled{{/unless}} />
+                    </label>
+                  {{/if}}
                   <div class="content-actions">
                     <button type="button" class="icon-button" data-action="editResource" data-resource-id="{{resource.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
                       <i class="fa-solid fa-pen"></i>

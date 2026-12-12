@@ -1375,6 +1375,25 @@
   line-height: 1;
 }
 
+.skills-panel .skill-modified-level {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  color: var(--yaus-accent);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.skills-panel .skill-limit-warning {
+  position: absolute;
+  top: -4px;
+  left: -7px;
+  color: var(--yaus-negative);
+  font-size: 10px;
+  line-height: 1;
+}
+
 .skills-panel .skill-controls {
   display: flex;
   flex-wrap: nowrap;
@@ -2032,6 +2051,18 @@
   text-align: center;
 }
 
+.resource-max-source strong {
+  color: var(--yaus-ink);
+  font-size: 12px;
+  text-transform: none;
+}
+
+.resource-max-source small {
+  color: var(--yaus-muted);
+  font-size: 10px;
+  text-transform: none;
+}
+
 .resource-row .content-actions {
   margin-left: auto;
 }
@@ -2334,14 +2365,35 @@
 }
 
 .effect-row {
-  display: grid;
-  grid-template-columns: minmax(90px, 0.8fr) minmax(150px, 1.4fr) 70px 28px;
+  display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   align-items: center;
 }
 
-.effect-row.skill-effect-row {
-  grid-template-columns: minmax(90px, 0.8fr) minmax(150px, 1.4fr) minmax(120px, 1.2fr) 28px;
+.effect-row [data-effect-category] {
+  flex: 0 1 110px;
+}
+
+.effect-row [data-effect-target] {
+  flex: 2 1 160px;
+}
+
+.effect-row [data-effect-attack-type],
+.effect-row [data-effect-skill-mode] {
+  flex: 1 1 110px;
+}
+
+.effect-row .effect-value-field {
+  flex: 1 1 140px;
+}
+
+.effect-row > input[data-effect-value] {
+  flex: 1 1 90px;
+}
+
+.effect-row > .icon-button {
+  flex: 0 0 28px;
 }
 
 .effect-value-field {
@@ -2397,7 +2449,13 @@
 [data-range-section][hidden],
 [data-range-toggle-row][hidden],
 [data-range-fields][hidden],
-[data-temporary-fields][hidden] {
+[data-temporary-fields][hidden],
+[data-effect-attack-type][hidden],
+[data-effect-skill-mode][hidden],
+.effect-per-level[hidden],
+[data-resource-fixed-max][hidden],
+[data-resource-parameter-max][hidden],
+[data-resource-skill-max][hidden] {
   display: none !important;
 }
 

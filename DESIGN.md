@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.10.0 beta |
+| Current release | 0.11.0 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -291,6 +291,27 @@ Implemented in 0.10.0:
 - **Compact skill names.** Skill names use the feature-name font family and
   weight at `12px`.
 
+## 0.11.0 Release
+
+Implemented in 0.11.0:
+
+- **Dynamic resource maximums.** Custom resources can use a fixed number, an
+  actor parameter value, or a skill level as their maximum. Dynamic maxima are
+  displayed read-only with their source and are used by the action overlay,
+  roll resource checks, token bars, and adjustment controls.
+- **On-hit and on-being-hit effects.** Skills, features, and equipped items can
+  react to attacks. Each effect chooses Any, Melee, or Ranged and changes the
+  attacker's or defender's HP or Stress, outgoing/incoming damage, or the other
+  side's HP or Stress. Attack resolution applies these changes per hit and per
+  target.
+- **Skill limits and modified levels.** Mechanical changes can cap a skill's
+  development or change its effective level. The sheet keeps the original level
+  as the main value, shows the modified level smaller in the corner, uses the
+  original for advancement costs, and uses the modified level for rolls.
+- **Skill targets everywhere.** Skill effect targets are available in actor
+  feature/item dialogs, world item sheets, default skill definitions, and the
+  injury temporary-feature dialog.
+
 ## 1.0 Remaining Work
 
 The beta feature set is complete. Only the following work remains before 1.0:
@@ -542,7 +563,7 @@ Do not store parameter values as hard-coded named properties such as
     professional: false,
     default: false,                       // default skills cannot be renamed or removed
     description: "",
-    effects: [{ category: "stat", target: "stat.healthMax", value: 1, perLevel: false }]
+    effects: [{ category: "stat", target: "stat.healthMax", value: 1, perLevel: false, attackType: "any", mode: "changeLevel" }]
   }],
 
   resources: {
@@ -992,6 +1013,14 @@ change the existing advancement, roll, or settings contracts except where stated
   Empty maximum means no maximum.
 - **RESOURCE-004:** Deleting a resource removes references to it from custom
   attacks and equipment attacks in the same actor update.
+- **RESOURCE-008:** Custom resources store `maxMode` (`fixed`, `parameter`, or
+  `skill`) and `maxSource`. Fixed maximums use the stored `max`; parameter
+  maximums use the actor's effective parameter value; skill maximums use the
+  actor's skill level. A missing or invalid source means no maximum.
+- **RESOURCE-009:** Resource dialogs expose the maximum type and parameter/skill
+  source. The sheet displays dynamic maximums read-only with their source, and
+  the action overlay, roll resource options, token-bar updates, and adjustment
+  controls use the resolved effective maximum.
 
 ### 16.2 Attack resource costs and roll resource use
 
@@ -1375,6 +1404,28 @@ change the existing advancement, roll, or settings contracts except where stated
 - **EFFECT-004:** Manual stat modifier fields store integers, default to `0`,
   and treat an empty field as `0`. Mechanical sources never overwrite the
   manual value; they are combined with it for derived stats.
+- **EFFECT-005:** Attack event categories are `onHit` and `onBeingHit`. Both
+  store an `attackType` of `any`, `melee`, or `ranged` and support event targets
+  `event.ownStress`, `event.ownHp`, `event.damage`, `event.targetStress`, and
+  `event.targetHp`. They apply only after an attack hits a targeted actor and
+  only when the attack type matches or is `any`. `damage` modifies outgoing
+  damage for `onHit` and incoming damage for `onBeingHit`; own/target resource
+  targets adjust that side's current HP or Stress after damage. Current values
+  never drop below `0`; HP healing is capped at maximum HP, while Stress may
+  exceed its maximum so the over-stress warning still applies. Effects from
+  skills and features are always active; item effects require the item to be
+  equipped.
+- **EFFECT-006:** Skill effect categories use `mode: "limitMax"` or
+  `mode: "changeLevel"`. `limitMax` caps the target skill's developable level at
+  the stored nonnegative value, with the lowest active cap winning. `changeLevel`
+  adds its signed value to the skill's effective level. The effective level is
+  clamped to a minimum of `0` and used for rolls. The original stored level is
+  used for advancement costs, refunds, and deletion refunds.
+- **SKILL-011:** The skill row displays the original stored level as the primary
+  number and shows the effective level as a smaller value at its upper right
+  when the two differ. A skill above an active maximum displays a warning and
+  cannot be increased until it is lowered; character-creation confirmation also
+  rejects over-limit skills.
 - **LINK-001:** Converting an item to a resource offers **Linked** in addition to
   the existing delete/keep choices. Linked conversion creates or updates an
   ordinary resource with `linkedItemId` set to the equipment item id and does not

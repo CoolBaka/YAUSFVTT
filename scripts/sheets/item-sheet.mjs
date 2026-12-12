@@ -1,4 +1,5 @@
 import { SYSTEM_ID } from "../config.mjs";
+import { getDefaultSkills } from "../settings.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 import { openItemDialog } from "../apps/form-dialogs.mjs";
 
@@ -35,7 +36,10 @@ export class YausItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     queueMicrotask(async () => {
       await this.close({ animate: false });
       try {
-        const result = await openItemDialog(data, { skills: [], resources: [] });
+        const result = await openItemDialog(data, {
+          skills: getDefaultSkills(),
+          resources: []
+        });
         if (!result) return;
         const { name, img, type, ...system } = result;
         await item.update({ name, img, type, system });

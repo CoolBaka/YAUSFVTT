@@ -80,7 +80,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       professionalLabel: skill.professional
         ? game.i18n.localize("YAUS.Skill.ProfessionalShort")
         : "",
-      effectSummary: summarizeEffects(skill.effects, snapshot.definitions),
+      effectSummary: summarizeEffects(skill.effects, snapshot.definitions, null, snapshot.defaultSkills),
       weaponDefaultOptions: [
         { id: "", label: "-", selected: !skill.weaponDefault },
         {
@@ -558,7 +558,10 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async _onAddDefaultSkill() {
     try {
-      const data = await openSkillDialog(null, { defaultDefinition: true });
+      const data = await openSkillDialog(null, {
+        defaultDefinition: true,
+        skills: settingsSnapshot().defaultSkills
+      });
       if (!data) return;
       await createDefaultSkill(data);
       ui.notifications.info(game.i18n.localize("YAUS.Notifications.defaultSkillAdded"));
@@ -571,9 +574,13 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
   static async _onEditDefaultSkill(event, target) {
     try {
       const id = target.dataset.skillId;
-      const skill = settingsSnapshot().defaultSkills.find(entry => entry.id === id);
+      const snapshot = settingsSnapshot();
+      const skill = snapshot.defaultSkills.find(entry => entry.id === id);
       if (!skill) return;
-      const data = await openSkillDialog(skill, { defaultDefinition: true });
+      const data = await openSkillDialog(skill, {
+        defaultDefinition: true,
+        skills: snapshot.defaultSkills
+      });
       if (!data) return;
       await updateDefaultSkill(id, data);
       ui.notifications.info(game.i18n.localize("YAUS.Notifications.defaultSkillUpdated"));

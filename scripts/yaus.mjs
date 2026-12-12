@@ -25,6 +25,7 @@ import { collectEffectTotals } from "./rules/effects.mjs";
 import { actorSkillsFromDefaults } from "./rules/default-skills.mjs";
 import { applyGlobalAppearance } from "./helpers/theme.mjs";
 import { COLOR_THEME_PRESETS } from "./helpers/color-presets.mjs";
+import { resourceMaxValue } from "./helpers/resources.mjs";
 import { YausActorSheet } from "./sheets/actor-sheet.mjs";
 import { YausItemSheet } from "./sheets/item-sheet.mjs";
 import { YausSettingsApp } from "./apps/settings-app.mjs";
@@ -223,8 +224,9 @@ Hooks.once("init", () => {
     const current = Math.max(0, Number(resource.value) || 0);
     let next = isDelta ? current + Number(value) : Number(value);
     if (!Number.isFinite(next)) return false;
-    if (isBar && resource.max !== null && resource.max !== undefined) {
-      next = Math.min(Math.max(0, next), Math.max(0, Number(resource.max) || 0));
+    const max = resourceMaxValue(resource, actor);
+    if (isBar && max !== null) {
+      next = Math.min(Math.max(0, next), max);
     } else {
       next = Math.max(0, next);
     }

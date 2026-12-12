@@ -1,13 +1,19 @@
 import {
   ITEM_TYPES,
   RANGE_BANDS,
+  RESOURCE_MAX_MODES,
   RESOURCE_TYPES,
   SYSTEM_ID,
   WEAPON_TYPES
 } from "../config.mjs";
 import { getParameterDefinitions, getParameterLimit } from "../settings.mjs";
 import { normalizeEffects } from "../rules/effects.mjs";
-import { effectCategoryOptions, effectTargetOptions } from "../helpers/effects.mjs";
+import {
+  effectAttackTypeOptions,
+  effectCategoryOptions,
+  effectSkillModeOptions,
+  effectTargetOptions
+} from "../helpers/effects.mjs";
 import { parameterAbbreviation, parameterLabel } from "../helpers/parameters.mjs";
 import { resourceOptions } from "../helpers/resources.mjs";
 
@@ -71,11 +77,13 @@ function defaultRangeOptions(selected) {
   }));
 }
 
-function effectContext(effects) {
+function effectContext(effects, { skills = [] } = {}) {
   return {
     effects: normalizeEffects(effects),
     effectCategories: effectCategoryOptions(),
-    effectTargets: effectTargetOptions()
+    effectTargets: effectTargetOptions(getParameterDefinitions(), skills),
+    effectAttackTypes: effectAttackTypeOptions(),
+    effectSkillModes: effectSkillModeOptions()
   };
 }
 
@@ -85,6 +93,8 @@ function effectLabels() {
     addEffect: game.i18n.localize("YAUS.Effects.Add"),
     removeEffect: game.i18n.localize("YAUS.Effects.Remove"),
     effectValue: game.i18n.localize("YAUS.Effects.Value"),
+    attackType: game.i18n.localize("YAUS.Effects.AttackType"),
+    skillMode: game.i18n.localize("YAUS.Effects.SkillMode"),
     perLevel: game.i18n.localize("YAUS.Effects.PerLevel"),
     perLevelHint: game.i18n.localize("YAUS.Effects.PerLevelHint")
   };
@@ -95,19 +105,25 @@ function collectEffects(form) {
     category: row.querySelector("[data-effect-category]")?.value ?? "stat",
     target: row.querySelector("[data-effect-target]")?.value ?? "",
     value: Number(row.querySelector("[data-effect-value]")?.value ?? 0),
-    perLevel: Boolean(row.querySelector("[data-effect-per-level]")?.checked)
+    perLevel: Boolean(row.querySelector("[data-effect-per-level]")?.checked),
+    attackType: row.querySelector("[data-effect-attack-type]")?.value ?? "any",
+    mode: row.querySelector("[data-effect-skill-mode]")?.value ?? "changeLevel"
   })).filter(effect => effect.target);
 }
 
 function bindEffectRow(row) {
   const category = row.querySelector("[data-effect-category]");
   const target = row.querySelector("[data-effect-target]");
+  const attackType = row.querySelector("[data-effect-attack-type]");
+  const skillMode = row.querySelector("[data-effect-skill-mode]");
   if (!category || !target) return;
 
   const filterTargets = () => {
     let firstValue = "";
+    const isEventCategory = category.value === "onHit" || category.value === "onBeingHit";
     for (const option of target.options) {
-      const visible = option.dataset.category === category.value;
+      const visible = option.dataset.category === category.value
+        || (isEventCategory && option.dataset.category === "event");
       option.hidden = !visible;
       option.style.display = visible ? "" : "none";
       option.disabled = !visible;
@@ -116,9 +132,18 @@ function bindEffectRow(row) {
     if (!target.value || target.selectedOptions[0]?.disabled) {
       target.value = firstValue;
     }
+    if (attackType) {
+      attackType.hidden = !isEventCategory;
+    }
+    if (skillMode) skillMode.hidden = category.value !== "skill";
+    const perLevel = row.querySelector(".effect-per-level");
+    if (perLevel) {
+      perLevel.hidden = category.value === "skill" && skillMode?.value === "limitMax";
+    }
   };
 
   category.addEventListener("change", filterTargets);
+  skillMode?.addEventListener("change", filterTargets);
   row.querySelector("[data-remove-effect]")?.addEventListener("click", () => row.remove());
   filterTargets();
 }
@@ -270,8 +295,30 @@ export async function openParameterDialog(definition = null) {
   };
 }
 
-export async function openResourceDialog(resource = null) {
+function bindResourceMaxEditor(root) {
+  const mode = root.querySelector("[data-resource-max-mode]");
+  if (!mode) return;
+  const fixed = root.querySelector("[data-resource-fixed-max]");
+  const parameter = root.querySelector("[data-resource-parameter-max]");
+  const skill = root.querySelector("[data-resource-skill-max]");
+  const update = () => {
+    if (fixed) fixed.hidden = mode.value !== "fixed";
+    if (parameter) parameter.hidden = mode.value !== "parameter";
+    if (skill) skill.hidden = mode.value !== "skill";
+  };
+  mode.addEventListener("change", update);
+  update();
+}
+
+export async function openResourceDialog(resource = null, {
+  parameters = getParameterDefinitions(),
+  skills = []
+} = {}) {
   const selectedType = RESOURCE_TYPES.includes(resource?.type) ? resource.type : "ordinary";
+  const selectedMaxMode = RESOURCE_MAX_MODES.includes(resource?.maxMode)
+    ? resource.maxMode
+    : "fixed";
+  const selectedMaxSource = String(resource?.maxSource ?? "");
   const raw = await inputDialog({
     title: game.i18n.localize(resource ? "YAUS.ResourceDialog.EditTitle" : "YAUS.ResourceDialog.AddTitle"),
     template: "resource-edit.hbs",
@@ -282,6 +329,22 @@ export async function openResourceDialog(resource = null) {
       type: selectedType,
       value: resource?.value ?? 0,
       max: resource?.max ?? "",
+      maxMode: selectedMaxMode,
+      maxModeOptions: RESOURCE_MAX_MODES.map(mode => ({
+        id: mode,
+        label: game.i18n.localize(`YAUS.ResourceMaxMode.${mode}`),
+        selected: mode === selectedMaxMode
+      })),
+      parameterOptions: parameters.map(definition => ({
+        id: definition.id,
+        label: `${parameterLabel(definition)} (${parameterAbbreviation(definition)})`,
+        selected: definition.id === selectedMaxSource
+      })),
+      skillOptions: skills.map(skill => ({
+        id: skill.id,
+        label: `${skill.name} (${skill.level})`,
+        selected: skill.id === selectedMaxSource
+      })),
       typeOptions: RESOURCE_TYPES.map(type => ({
         id: type,
         label: game.i18n.localize(`YAUS.ResourceType.${type}`),
@@ -293,25 +356,36 @@ export async function openResourceDialog(resource = null) {
         type: game.i18n.localize("YAUS.ResourceDialog.Type"),
         value: game.i18n.localize("YAUS.ResourceDialog.Value"),
         max: game.i18n.localize("YAUS.ResourceDialog.Max"),
-        maxHint: game.i18n.localize("YAUS.ResourceDialog.MaxHint")
+        maxMode: game.i18n.localize("YAUS.ResourceDialog.MaxMode"),
+        maxHint: game.i18n.localize("YAUS.ResourceDialog.MaxHint"),
+        maxSource: game.i18n.localize("YAUS.ResourceDialog.MaxSource")
       }
     },
-    width: 460
+    width: 460,
+    render: root => bindResourceMaxEditor(root)
   });
   if (!raw) return null;
   const maxText = String(raw.max ?? "").trim();
+  const maxMode = RESOURCE_MAX_MODES.includes(raw.maxMode) ? raw.maxMode : "fixed";
   return {
     name: String(raw.name ?? "").trim(),
     description: String(raw.description ?? ""),
     type: String(raw.type ?? "ordinary"),
     value: Number(raw.value ?? 0),
-    max: maxText === "" ? null : Number(maxText)
+    max: maxText === "" ? null : Number(maxText),
+    maxMode,
+    maxSource: maxMode === "parameter"
+      ? String(raw.parameterMaxSource ?? "")
+      : maxMode === "skill"
+        ? String(raw.skillMaxSource ?? "")
+        : ""
   };
 }
 
 export async function openSkillDialog(skill = null, {
   allowProfessional = true,
-  defaultDefinition = false
+  defaultDefinition = false,
+  skills = []
 } = {}) {
   const raw = await inputDialog({
     title: game.i18n.localize(skill ? "YAUS.SkillDialog.EditTitle" : "YAUS.SkillDialog.AddTitle"),
@@ -324,7 +398,7 @@ export async function openSkillDialog(skill = null, {
       professional: Boolean(skill?.professional),
       description: skill?.description ?? "",
       allowProfessional,
-      ...effectContext(skill?.effects),
+      ...effectContext(skill?.effects, { skills }),
       labels: {
         name: game.i18n.localize("YAUS.SkillDialog.Name"),
         level: game.i18n.localize("YAUS.SkillDialog.Level"),
@@ -350,7 +424,7 @@ export async function openSkillDialog(skill = null, {
   };
 }
 
-export async function openFeatureDialog(feature = null, { isNew = !feature } = {}) {
+export async function openFeatureDialog(feature = null, { isNew = !feature, skills = [] } = {}) {
   const raw = await inputDialog({
     title: game.i18n.localize(isNew ? "YAUS.FeatureDialog.AddTitle" : "YAUS.FeatureDialog.EditTitle"),
     template: "feature-edit.hbs",
@@ -368,7 +442,7 @@ export async function openFeatureDialog(feature = null, { isNew = !feature } = {
         { id: "negative", label: game.i18n.localize("YAUS.FeatureKind.negative"), selected: feature?.kind === "negative" },
         { id: "temporary", label: game.i18n.localize("YAUS.FeatureKind.temporary"), selected: feature?.kind === "temporary" }
       ],
-      ...effectContext(feature?.effects),
+      ...effectContext(feature?.effects, { skills }),
       labels: {
         name: game.i18n.localize("YAUS.FeatureDialog.Name"),
         kind: game.i18n.localize("YAUS.FeatureDialog.Kind"),
@@ -403,7 +477,11 @@ export async function openFeatureDialog(feature = null, { isNew = !feature } = {
   };
 }
 
-export async function openItemDialog(item = null, { skills = [], resources = [] } = {}) {
+export async function openItemDialog(item = null, {
+  skills = [],
+  resources = [],
+  actor = null
+} = {}) {
   const definitions = getParameterDefinitions();
   const selectedType = item?.type ?? "misc";
   const selectedWeaponType = item?.weaponType ?? "meleeAgi";
@@ -426,7 +504,7 @@ export async function openItemDialog(item = null, { skills = [], resources = [] 
       specialSkill: item?.specialSkill ?? "",
       resourceId: selectedResourceId,
       resourceCost: item?.resourceCost ?? 0,
-      resourceOptions: resourceOptions(resources).map(option => ({
+      resourceOptions: resourceOptions(resources, actor).map(option => ({
         ...option,
         selected: option.id === selectedResourceId
       })),
@@ -454,7 +532,7 @@ export async function openItemDialog(item = null, { skills = [], resources = [] 
         name: skill.name,
         selected: skill.id === item?.specialSkill
       })),
-      ...effectContext(item?.effects),
+      ...effectContext(item?.effects, { skills }),
       labels: {
         name: game.i18n.localize("YAUS.ItemDialog.Name"),
         type: game.i18n.localize("YAUS.ItemDialog.Type"),
@@ -526,7 +604,11 @@ export async function openItemDialog(item = null, { skills = [], resources = [] 
   };
 }
 
-export async function openAttackDialog(attack = null, { skills = [], resources = [] } = {}) {
+export async function openAttackDialog(attack = null, {
+  skills = [],
+  resources = [],
+  actor = null
+} = {}) {
   const definitions = getParameterDefinitions();
   const selectedResourceId = String(attack?.resourceId ?? "");
   const raw = await inputDialog({
@@ -546,7 +628,7 @@ export async function openAttackDialog(attack = null, { skills = [], resources =
       defaultRange: attack?.defaultRange ?? "normal",
       defaultRangeOptions: defaultRangeOptions(attack?.defaultRange),
       rangeBands: rangeBandsContext(attack),
-      resourceOptions: resourceOptions(resources).map(option => ({
+      resourceOptions: resourceOptions(resources, actor).map(option => ({
         ...option,
         selected: option.id === selectedResourceId
       })),

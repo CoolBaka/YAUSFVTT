@@ -26,7 +26,7 @@ export async function openItemViewer(actor, itemId) {
   if (!item) return;
 
   const definitions = getParameterDefinitions();
-  const effects = effectRows(item.effects, definitions);
+  const effects = effectRows(item.effects, definitions, null, actor.system.skills ?? []);
   const attack = weaponAttackData(item, actor);
   const showDefense = item.type === "armor";
   const damage = String(item.damage ?? "").trim();
@@ -84,7 +84,8 @@ export async function openItemViewer(actor, itemId) {
           await dialog.close();
           const data = await openItemDialog(current, {
             skills: actor.system.skills ?? [],
-            resources: actor.system.customResources ?? []
+            resources: actor.system.customResources ?? [],
+            actor
           });
           if (!data) {
             openItemViewer(actor, itemId);

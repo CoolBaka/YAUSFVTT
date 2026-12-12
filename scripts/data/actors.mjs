@@ -2,11 +2,18 @@ import {
   ITEM_TYPES,
   MAX_BORDER_WIDTH,
   RANGE_BANDS,
+  RESOURCE_MAX_MODES,
   RESOURCE_TYPES,
   WEAPON_TYPES
 } from "../config.mjs";
 import { computeDerived } from "../rules/derived.mjs";
-import { collectEffectTotals, combineStatModifiers } from "../rules/effects.mjs";
+import {
+  collectEffectTotals,
+  combineStatModifiers,
+  EFFECT_ATTACK_TYPES,
+  EFFECT_CATEGORIES,
+  EFFECT_SKILL_MODES
+} from "../rules/effects.mjs";
 import { parameterMinimum } from "../rules/parameters.mjs";
 import { getDefenseBase, getParameterDefinitions } from "../settings.mjs";
 
@@ -16,7 +23,7 @@ export const effectSchema = () => new fields.SchemaField({
   category: new fields.StringField({
     required: true,
     blank: false,
-    choices: ["parameter", "stat", "variable"],
+    choices: EFFECT_CATEGORIES,
     initial: "stat"
   }),
   target: new fields.StringField({
@@ -25,7 +32,19 @@ export const effectSchema = () => new fields.SchemaField({
     initial: "stat.healthMax"
   }),
   value: new fields.NumberField({ required: true, integer: true, initial: 0 }),
-  perLevel: new fields.BooleanField({ required: true, initial: false })
+  perLevel: new fields.BooleanField({ required: true, initial: false }),
+  attackType: new fields.StringField({
+    required: true,
+    blank: false,
+    choices: EFFECT_ATTACK_TYPES,
+    initial: "any"
+  }),
+  mode: new fields.StringField({
+    required: true,
+    blank: false,
+    choices: EFFECT_SKILL_MODES,
+    initial: "changeLevel"
+  })
 });
 
 const skillSchema = () => new fields.SchemaField({
@@ -72,6 +91,13 @@ const resourceSchema = () => new fields.SchemaField({
     min: 0,
     initial: null
   }),
+  maxMode: new fields.StringField({
+    required: true,
+    blank: false,
+    choices: RESOURCE_MAX_MODES,
+    initial: "fixed"
+  }),
+  maxSource: new fields.StringField({ required: true, blank: true, initial: "" }),
   linkedItemId: new fields.StringField({ required: true, blank: true, initial: "" })
 });
 

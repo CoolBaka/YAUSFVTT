@@ -1,5 +1,24 @@
 /** Categories used by mechanical changes on skills, features, and items. */
-export const EFFECT_CATEGORIES = Object.freeze(["parameter", "stat", "variable"]);
+export const EFFECT_CATEGORIES = Object.freeze([
+  "parameter",
+  "stat",
+  "variable",
+  "skill",
+  "onHit",
+  "onBeingHit"
+]);
+
+export const EFFECT_ATTACK_TYPES = Object.freeze(["any", "melee", "ranged"]);
+
+export const EFFECT_SKILL_MODES = Object.freeze(["limitMax", "changeLevel"]);
+
+export const EFFECT_EVENT_TARGETS = Object.freeze([
+  { id: "ownStress", labelKey: "YAUS.EffectTarget.ownStress" },
+  { id: "ownHp", labelKey: "YAUS.EffectTarget.ownHp" },
+  { id: "damage", labelKey: "YAUS.EffectTarget.damage" },
+  { id: "targetStress", labelKey: "YAUS.EffectTarget.targetStress" },
+  { id: "targetHp", labelKey: "YAUS.EffectTarget.targetHp" }
+]);
 
 export const EFFECT_STAT_TARGETS = Object.freeze([
   { id: "healthMax", labelKey: "YAUS.EffectTarget.healthMax" },
@@ -28,25 +47,39 @@ export function effectCategoryFromTarget(target) {
 export function normalizeEffect(raw) {
   if (!raw || typeof raw !== "object") return null;
   const value = Number(raw.value);
-  if (!Number.isFinite(value) || Math.trunc(value) === 0) return null;
-
   const rawTarget = String(raw.target ?? "").trim();
   if (!rawTarget) return null;
   const targetCategory = effectCategoryFromTarget(rawTarget);
   const fallbackCategory = EFFECT_CATEGORIES.includes(raw.category) ? raw.category : null;
-  const category = targetCategory ?? fallbackCategory;
+  const eventTarget = rawTarget.startsWith("event.");
+  const category = targetCategory
+    ?? (eventTarget
+      ? (fallbackCategory === "onHit" || fallbackCategory === "onBeingHit" ? fallbackCategory : null)
+      : fallbackCategory);
   if (!category) return null;
+  const mode = EFFECT_SKILL_MODES.includes(raw.mode) ? raw.mode : "changeLevel";
+  const allowZero = category === "skill" && mode === "limitMax";
+  if (!Number.isFinite(value) || (Math.trunc(value) === 0 && !allowZero)) return null;
+  const normalizedValue = category === "skill" && mode === "limitMax"
+    ? Math.max(0, Math.trunc(value))
+    : Math.trunc(value);
 
-  const target = targetCategory ? rawTarget : `${category}.${rawTarget}`;
+  const target = targetCategory || eventTarget ? rawTarget : `${category}.${rawTarget}`;
   const perLevel = raw.perLevel === true
     || raw.perLevel === "true"
     || raw.perLevel === "on"
     || raw.perLevel === 1;
+  const applyPerLevel = perLevel && !(category === "skill" && mode === "limitMax");
+  const attackType = EFFECT_ATTACK_TYPES.includes(raw.attackType)
+    ? raw.attackType
+    : "any";
   return {
     category,
     target,
-    value: Math.trunc(value),
-    ...(perLevel ? { perLevel: true } : {})
+    value: normalizedValue,
+    ...(applyPerLevel ? { perLevel: true } : {}),
+    ...(category === "onHit" || category === "onBeingHit" ? { attackType } : {}),
+    ...(category === "skill" ? { mode } : {})
   };
 }
 
@@ -96,6 +129,114 @@ export function collectEffectTotals({ skills = [], features = [], equipment = []
   }
 
   return totals;
+}
+
+/**
+ * Collect skill level changes and maximum limits from all active sources.
+ * Skill limits use the lowest cap; level changes sum and apply per-level when
+ * requested.
+ */
+export function collectSkillEffectTotals({ skills = [], features = [], equipment = [] } = {}) {
+  const changes = {};
+  const limits = {};
+  const add = (effects, level = 1) => {
+    for (const effect of normalizeEffects(effects)) {
+      if (effect.category !== "skill") continue;
+      const [, id] = effect.target.split(".");
+      if (!id) continue;
+      if (effect.mode === "limitMax") {
+        const cap = Math.max(0, effect.value);
+        limits[id] = limits[id] === undefined ? cap : Math.min(limits[id], cap);
+        continue;
+      }
+      const multiplier = effect.perLevel ? Math.max(0, Math.trunc(Number(level) || 0)) : 1;
+      changes[id] = (changes[id] ?? 0) + effect.value * multiplier;
+    }
+  };
+
+  for (const skill of skills ?? []) add(skill?.effects, skill?.level ?? 0);
+  for (const feature of features ?? []) add(feature?.effects);
+  for (const item of equipment ?? []) {
+    if (item?.equipped) add(item.effects);
+  }
+  return { changes, limits };
+}
+
+/** Effective skill level after active skill-level effects. */
+export function effectiveSkillLevel(skill, skillEffects) {
+  const base = Math.max(0, Math.trunc(Number(skill?.level) || 0));
+  return Math.max(0, base + Number(skillEffects?.changes?.[skill?.id] ?? 0));
+}
+
+/**
+ * Collect on-hit and on-being-hit effects from active skill, feature, and
+ * equipped-item sources.
+ */
+export function collectAttackEffects({ skills = [], features = [], equipment = [] } = {}) {
+  const effects = [];
+  const add = (sourceEffects, level = 1) => {
+    for (const effect of normalizeEffects(sourceEffects)) {
+      if (effect.category !== "onHit" && effect.category !== "onBeingHit") continue;
+      const [, target] = effect.target.split(".");
+      if (!target) continue;
+      const multiplier = effect.perLevel ? Math.max(0, Math.trunc(Number(level) || 0)) : 1;
+      const value = effect.value * multiplier;
+      if (!value) continue;
+      effects.push({
+        ...effect,
+        target,
+        value,
+        attackType: effect.attackType ?? "any"
+      });
+    }
+  };
+
+  for (const skill of skills ?? []) add(skill?.effects, skill?.level ?? 0);
+  for (const feature of features ?? []) add(feature?.effects);
+  for (const item of equipment ?? []) {
+    if (item?.equipped) add(item.effects);
+  }
+  return effects;
+}
+
+/** Keep attack effects for one event category and matching attack type. */
+export function filterAttackEffects(effects, category, attackType = "any") {
+  return (effects ?? []).filter(effect => {
+    return effect?.category === category
+      && (effect.attackType === "any" || effect.attackType === attackType);
+  });
+}
+
+/**
+ * Resolve the damage and resource deltas for one hit. Attacker effects use the
+ * `onHit` perspective and defender effects use the `onBeingHit` perspective;
+ * callers are responsible for filtering by attack type.
+ */
+export function resolveHitEffectDeltas({
+  attackerEffects = [],
+  defenderEffects = [],
+  damage = 0
+} = {}) {
+  const total = (effects, target) => {
+    return (effects ?? [])
+      .filter(effect => effect?.target === target)
+      .reduce((sum, effect) => sum + (Number(effect.value) || 0), 0);
+  };
+  const damageModifier = total(attackerEffects, "damage")
+    + total(defenderEffects, "damage");
+  const damageAmount = Math.max(0, Math.trunc(Number(damage) || 0) + damageModifier);
+  return {
+    damage: damageAmount,
+    targetHpDelta: -damageAmount
+      + total(attackerEffects, "targetHp")
+      + total(defenderEffects, "ownHp"),
+    targetStressDelta: total(attackerEffects, "targetStress")
+      + total(defenderEffects, "ownStress"),
+    attackerHpDelta: total(attackerEffects, "ownHp")
+      + total(defenderEffects, "targetHp"),
+    attackerStressDelta: total(attackerEffects, "ownStress")
+      + total(defenderEffects, "targetStress")
+  };
 }
 
 /**

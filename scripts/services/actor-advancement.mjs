@@ -1,6 +1,6 @@
 import { MAX_SKILL_LEVEL } from "../config.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
-import { normalizeEffects } from "../rules/effects.mjs";
+import { collectSkillEffectTotals, normalizeEffects } from "../rules/effects.mjs";
 import {
   parameterStepCost,
   parameterStepRefund,
@@ -105,7 +105,16 @@ export async function increaseSkill(actor, skillId) {
   const index = skills.findIndex(skill => skill.id === skillId);
   if (index < 0) throw new YausRuleError("unknownSkill");
   const skill = skills[index];
-  if (skill.level >= MAX_SKILL_LEVEL) throw new YausRuleError("skillAtMaximum");
+  const skillEffects = collectSkillEffectTotals({
+    skills: actor.system.skills ?? [],
+    features: actor.system.features ?? [],
+    equipment: actor.system.equipment ?? []
+  });
+  const max = Math.min(MAX_SKILL_LEVEL, skillEffects.limits[skill.id] ?? MAX_SKILL_LEVEL);
+  if (skill.level > max) {
+    throw new YausRuleError("skillLimitExceeded", { max });
+  }
+  if (skill.level >= max) throw new YausRuleError("skillAtMaximum");
 
   const phase = currentPhase(actor);
   if (phase === PHASES.CREATION && skill.professional && skill.level === 0) {
@@ -289,6 +298,17 @@ export async function confirmCreation(actor) {
   const skills = plainSkills(actor);
   if (skills.some(skill => skill.level < 0 || skill.level > MAX_SKILL_LEVEL)) {
     throw new YausRuleError("creationSkillOutOfRange");
+  }
+  const skillEffects = collectSkillEffectTotals({
+    skills: actor.system.skills ?? [],
+    features: actor.system.features ?? [],
+    equipment: actor.system.equipment ?? []
+  });
+  for (const skill of skills) {
+    const limit = skillEffects.limits[skill.id];
+    if (limit !== undefined && skill.level > limit) {
+      throw new YausRuleError("skillLimitExceeded", { max: limit });
+    }
   }
   if (professionalCount(skills) > getProfessionalSkillLimit()) {
     throw new YausRuleError("professionalLimit");

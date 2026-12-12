@@ -12,7 +12,11 @@ import {
   actorFatePenalty,
   actorStressState
 } from "../helpers/actor-conditions.mjs";
-import { collectEffectTotals } from "../rules/effects.mjs";
+import {
+  collectEffectTotals,
+  collectSkillEffectTotals,
+  effectiveSkillLevel
+} from "../rules/effects.mjs";
 import {
   actorTokenId,
   battlefieldTargetRanges
@@ -113,14 +117,23 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!parameters.some(parameter => parameter.selected)) {
       parameters[0].selected = true;
     }
-    const skills = (this.actor.system.skills ?? []).map(skill => ({
-      id: skill.id,
-      name: skill.name,
-      level: skill.level,
-      label: `${skill.name} (${skill.level})`,
-      selected: skill.id === this.initialSkillId
-    }));
-    const resources = resourceOptions(this.actor.system.customResources ?? []).map(resource => ({
+    const skillEffects = collectSkillEffectTotals({
+      skills: this.actor.system.skills ?? [],
+      features: this.actor.system.features ?? [],
+      equipment: this.actor.system.equipment ?? []
+    });
+    const skills = (this.actor.system.skills ?? []).map(skill => {
+      const level = effectiveSkillLevel(skill, skillEffects);
+      return {
+        id: skill.id,
+        name: skill.name,
+        level,
+        baseLevel: skill.level,
+        label: `${skill.name} (${level})`,
+        selected: skill.id === this.initialSkillId
+      };
+    });
+    const resources = resourceOptions(this.actor.system.customResources ?? [], this.actor).map(resource => ({
       ...resource,
       selected: resource.id === this.initialResourceId
     }));
@@ -302,7 +315,12 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       ?? 0
     );
     const skill = skillId ? (this.actor.system.skills ?? []).find(entry => entry.id === skillId) : null;
-    const skillLevel = Number(skill?.level ?? 0);
+    const skillEffects = collectSkillEffectTotals({
+      skills: this.actor.system.skills ?? [],
+      features: this.actor.system.features ?? [],
+      equipment: this.actor.system.equipment ?? []
+    });
+    const skillLevel = skill ? effectiveSkillLevel(skill, skillEffects) : 0;
     const skillName = skill?.name ?? game.i18n.localize("YAUS.Roll.NoSkill");
     const distance = this.form.elements.namedItem("distance")?.value;
     const rangeModifier = this.isAttack ? rangeModifierFor(this.range, distance) : 0;
@@ -389,6 +407,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         distance,
         range: this.range,
         meleeWarning,
+        melee: this.isMelee,
         isAttack: this.isAttack,
         attackName: this.attackName,
         targets

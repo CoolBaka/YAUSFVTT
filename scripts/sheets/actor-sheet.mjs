@@ -51,8 +51,16 @@ import {
 import {
   summarizeEffects
 } from "../helpers/effects.mjs";
-import { collectEffectSources } from "../rules/effects.mjs";
-import { sortedResourceEntries } from "../helpers/resources.mjs";
+import {
+  collectEffectSources,
+  collectSkillEffectTotals,
+  effectiveSkillLevel
+} from "../rules/effects.mjs";
+import {
+  resourceMaxMode,
+  resourceMaxSource,
+  sortedResourceEntries
+} from "../helpers/resources.mjs";
 import {
   COLOR_THEME_PRESETS,
   colorThemePresetOptions
@@ -385,9 +393,17 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       };
     });
 
+    const skillEffectTotals = collectSkillEffectTotals({
+      skills: system.skills ?? [],
+      features: system.features ?? [],
+      equipment: system.equipment ?? []
+    });
     const skills = skillList.map(skill => {
       const isProfessional = Boolean(skill.professional);
-      const max = MAX_SKILL_LEVEL;
+      const limitMax = skillEffectTotals.limits[skill.id];
+      const max = Math.min(MAX_SKILL_LEVEL, limitMax ?? MAX_SKILL_LEVEL);
+      const effectiveLevel = effectiveSkillLevel(skill, skillEffectTotals);
+      const overLimit = skill.level > max;
       const nextCost = skillStepCost(skill.level + 1, {
         phase,
         professional: isProfessional,
@@ -412,11 +428,17 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         && professionalTotal >= professionalLimit;
       const enough = isNpc || funds >= nextCost;
       const canIncrease = isEditable
+        && !overLimit
         && skill.level < max
         && !professionalBlocked
         && (isNpc || enough);
       let increaseHint;
-      if (skill.level >= max) increaseHint = game.i18n.localize("YAUS.Hints.atMaximum");
+      if (overLimit) increaseHint = game.i18n.format("YAUS.Hints.skillLimitExceeded", { max });
+      else if (skill.level >= max) {
+        increaseHint = limitMax !== undefined
+          ? game.i18n.format("YAUS.Hints.skillAtLimit", { max })
+          : game.i18n.localize("YAUS.Hints.atMaximum");
+      }
       else if (professionalBlocked) increaseHint = game.i18n.localize("YAUS.Errors.professionalLimit");
       else if (!enough) {
         increaseHint = game.i18n.format("YAUS.Hints.insufficient", {
@@ -437,7 +459,12 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         ...skill,
         isDefault: Boolean(skill.default),
         hasEffects: (skill.effects?.length ?? 0) > 0,
-        effectSummary: summarizeEffects(skill.effects, definitions, skill.level),
+        effectSummary: summarizeEffects(skill.effects, definitions, skill.level, skillList),
+        effectiveLevel,
+        levelModifier: effectiveLevel - skill.level,
+        showModifiedLevel: effectiveLevel !== skill.level,
+        limitMax: limitMax ?? null,
+        overLimit,
         canIncrease,
         canDecrease: isEditable && skill.level > 0,
         increaseHint,
@@ -457,7 +484,10 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const invalidParameter = parameters.some(parameter => {
       return parameter.baseValue < parameter.min || parameter.baseValue > parameter.max;
     });
-    const invalidSkill = skills.some(skill => skill.level < 0 || skill.level > MAX_SKILL_LEVEL);
+    const overLimitSkill = skills.find(skill => skill.overLimit);
+    const invalidSkill = skills.some(skill => {
+      return skill.level < 0 || skill.level > MAX_SKILL_LEVEL || skill.overLimit;
+    });
     const canConfirm = isEditable
       && phase === PHASES.CREATION
       && parameterPoints === 0
@@ -472,6 +502,10 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       confirmHint = game.i18n.localize("YAUS.Errors.professionalLimit");
     } else if (invalidParameter) {
       confirmHint = game.i18n.localize("YAUS.Hints.parameterOutOfRange");
+    } else if (overLimitSkill) {
+      confirmHint = game.i18n.format("YAUS.Errors.skillLimitExceeded", {
+        max: overLimitSkill.limitMax
+      });
     } else if (invalidSkill) {
       confirmHint = game.i18n.localize("YAUS.Errors.creationSkillOutOfRange");
     }
@@ -525,7 +559,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       typeIcon: itemTypeIcon(item.type, itemIcons),
       typeLabel: itemTypeLabel(item.type),
       hasEffects: (item.effects?.length ?? 0) > 0,
-      effectSummary: summarizeEffects(item.effects, definitions),
+      effectSummary: summarizeEffects(item.effects, definitions, null, skillList),
       linkedResource: linkedResourceByItem.get(item.id) ?? null,
       linkedResourceName: linkedResourceByItem.get(item.id)?.name ?? "",
       equipTitle: game.i18n.localize(
@@ -565,12 +599,30 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       attack: customAttackData(attack, actor)
     }));
     const fists = fistsAttackData(actor);
-    const resources = sortedResourceEntries(system.customResources ?? []).map(resource => {
+    const parameterById = new Map(definitions.map(definition => [definition.id, definition]));
+    const skillById = new Map(skills.map(skill => [skill.id, skill]));
+    const resources = sortedResourceEntries(system.customResources ?? [], actor).map(resource => {
       const linkedItem = resource.linkedItemId ? equipmentById.get(resource.linkedItemId) ?? null : null;
+      const maxMode = resourceMaxMode(resource);
+      const maxSource = resourceMaxSource(resource);
+      let maxSourceLabel = "";
+      if (maxMode === "parameter") {
+        const definition = parameterById.get(maxSource);
+        if (definition) {
+          maxSourceLabel = `${parameterLabel(definition)} (${parameterAbbreviation(definition)})`;
+        }
+      } else if (maxMode === "skill") {
+        const skill = skillById.get(maxSource);
+        if (skill) maxSourceLabel = `${skill.name} (${skill.level})`;
+      }
       return {
         ...resource,
         linkedItem,
-        linkedItemName: linkedItem?.name ?? ""
+        linkedItemName: linkedItem?.name ?? "",
+        maxMode,
+        maxSource,
+        maxSourceLabel,
+        isDynamicMax: maxMode !== "fixed"
       };
     });
     const naturalResources = resources.filter(resource => resource.type === "natural");
@@ -607,7 +659,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         kindLabel: game.i18n.localize(`YAUS.FeatureKind.${feature.kind}`),
         kindIcon: FEATURE_KIND_ICONS[feature.kind] ?? FEATURE_KIND_ICONS.positive,
         hasEffects: (feature.effects?.length ?? 0) > 0,
-        effectSummary: summarizeEffects(feature.effects, definitions),
+        effectSummary: summarizeEffects(feature.effects, definitions, null, skillList),
         iconUrl: featureIconUrl(feature.icon),
         showTemporaryIcon: feature.kind === "temporary" && Boolean(feature.icon),
         showRemovedOn: feature.kind === "temporary" && Boolean(feature.removedOn)
@@ -837,7 +889,9 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   static async _onAddSkill() {
     try {
-      const data = await openSkillDialog();
+      const data = await openSkillDialog(null, {
+        skills: this.actor.system.skills ?? []
+      });
       if (!data) return;
       await addSkill(this.actor, data);
     } catch (error) {
@@ -849,7 +903,9 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     try {
       const skill = this.actor.system.skills.find(entry => entry.id === target.dataset.skillId);
       if (!skill || skill.default) return;
-      const data = await openSkillDialog(skill);
+      const data = await openSkillDialog(skill, {
+        skills: this.actor.system.skills ?? []
+      });
       if (!data) return;
       await updateSkill(this.actor, skill.id, data);
     } catch (error) {
@@ -908,7 +964,9 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   static async _onAddFeature() {
     try {
-      const data = await openFeatureDialog();
+      const data = await openFeatureDialog(null, {
+        skills: this.actor.system.skills ?? []
+      });
       if (!data) return;
       await addFeature(this.actor, data);
     } catch (error) {
@@ -920,7 +978,9 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     try {
       const feature = this.actor.system.features.find(entry => entry.id === target.dataset.featureId);
       if (!feature) return;
-      const data = await openFeatureDialog(feature);
+      const data = await openFeatureDialog(feature, {
+        skills: this.actor.system.skills ?? []
+      });
       if (!data) return;
       await updateFeature(this.actor, feature.id, data);
     } catch (error) {
@@ -974,7 +1034,10 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   static async _onAddResource() {
     try {
-      const data = await openResourceDialog();
+      const data = await openResourceDialog(null, {
+        parameters: getParameterDefinitions(),
+        skills: this.actor.system.skills ?? []
+      });
       if (!data) return;
       await addResource(this.actor, data);
     } catch (error) {
@@ -987,7 +1050,10 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const resource = (this.actor.system.customResources ?? [])
         .find(entry => entry.id === target.dataset.resourceId);
       if (!resource) return;
-      const data = await openResourceDialog(resource);
+      const data = await openResourceDialog(resource, {
+        parameters: getParameterDefinitions(),
+        skills: this.actor.system.skills ?? []
+      });
       if (!data) return;
       await updateResource(this.actor, resource.id, data);
     } catch (error) {
@@ -1015,7 +1081,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     try {
       const data = await openItemDialog(null, {
         skills: this.actor.system.skills ?? [],
-        resources: this.actor.system.customResources ?? []
+        resources: this.actor.system.customResources ?? [],
+        actor: this.actor
       });
       if (!data) return;
       await addItem(this.actor, data);
@@ -1038,7 +1105,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       if (!item) return;
       const data = await openItemDialog(item, {
         skills: this.actor.system.skills ?? [],
-        resources: this.actor.system.customResources ?? []
+        resources: this.actor.system.customResources ?? [],
+        actor: this.actor
       });
       if (!data) return;
       await updateItem(this.actor, item.id, data);
@@ -1074,7 +1142,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     try {
       const data = await openAttackDialog(null, {
         skills: this.actor.system.skills ?? [],
-        resources: this.actor.system.customResources ?? []
+        resources: this.actor.system.customResources ?? [],
+        actor: this.actor
       });
       if (!data) return;
       await addAttack(this.actor, data);
@@ -1090,7 +1159,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       if (!attack) return;
       const data = await openAttackDialog(attack, {
         skills: this.actor.system.skills ?? [],
-        resources: this.actor.system.customResources ?? []
+        resources: this.actor.system.customResources ?? [],
+        actor: this.actor
       });
       if (!data) return;
       await updateAttack(this.actor, attack.id, data);

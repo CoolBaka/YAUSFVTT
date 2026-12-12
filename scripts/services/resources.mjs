@@ -24,12 +24,12 @@ export function actorResourceOptions(actor) {
     hasMax: true,
     type: "fate"
   }];
-  for (const resource of sortedResourceEntries(actor.system.customResources ?? [])) {
+  for (const resource of sortedResourceEntries(actor.system.customResources ?? [], actor)) {
     options.push({
       id: resource.id,
       name: resource.name,
       value: Math.max(0, Number(resource.value) || 0),
-      max: resource.hasMax ? Number(resource.max) : null,
+      max: resource.hasMax ? resource.effectiveMax : null,
       hasMax: resource.hasMax,
       type: resource.type
     });

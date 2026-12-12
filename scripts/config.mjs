@@ -10,6 +10,7 @@ export const MAX_BORDER_WIDTH = 8;
 export const ITEM_TYPES = Object.freeze(["weapon", "armor", "clothing", "misc"]);
 
 export const RESOURCE_TYPES = Object.freeze(["natural", "ordinary"]);
+export const RESOURCE_MAX_MODES = Object.freeze(["fixed", "parameter", "skill"]);
 
 /** Distance bands shared by the battlefield and weapon range modifiers. */
 export const RANGE_BANDS = Object.freeze([
