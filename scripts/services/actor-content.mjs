@@ -163,6 +163,9 @@ function normalizeItemData(data, current = {}) {
     resourceId: String(pick("resourceId") ?? ""),
     resourceCost: integerField(pick("resourceCost"), 0, { min: 0 }),
     rangeEnabled: Boolean(pick("rangeEnabled")),
+    defaultRange: RANGE_BANDS.some(band => band.id === pick("defaultRange"))
+      ? pick("defaultRange")
+      : "normal",
     rangeModifiers: Object.fromEntries(RANGE_BANDS.map(band => [
       band.id,
       integerField(pick("rangeModifiers")?.[band.id], 0)
@@ -268,7 +271,19 @@ function normalizeAttackData(data, current = {}) {
     specialParameter: String(pick("specialParameter") ?? ""),
     specialSkill: String(pick("specialSkill") ?? ""),
     resourceId: String(pick("resourceId") ?? ""),
-    resourceCost: integerField(pick("resourceCost"), 0, { min: 0 })
+    resourceCost: integerField(pick("resourceCost"), 0, { min: 0 }),
+    rangeEnabled: Boolean(pick("rangeEnabled")),
+    defaultRange: RANGE_BANDS.some(band => band.id === pick("defaultRange"))
+      ? pick("defaultRange")
+      : "normal",
+    rangeModifiers: Object.fromEntries(RANGE_BANDS.map(band => [
+      band.id,
+      integerField(pick("rangeModifiers")?.[band.id], 0)
+    ])),
+    rangeDisabled: Object.fromEntries(RANGE_BANDS.map(band => [
+      band.id,
+      Boolean(pick("rangeDisabled")?.[band.id])
+    ]))
   };
 }
 

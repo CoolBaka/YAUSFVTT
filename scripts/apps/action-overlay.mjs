@@ -8,6 +8,13 @@ import {
 import { getActionOverlayTheme } from "../settings.mjs";
 import { hexToRgba } from "../helpers/theme.mjs";
 import { actorStressState, stressWarningMessage } from "../helpers/actor-conditions.mjs";
+import {
+  cycleWildcardTokenImage,
+  getWildcardTokenImages,
+  isWildcardTokenSource,
+  resolveDisplayTokenImage,
+  tokenHudWildcardActive
+} from "../helpers/token-wildcard.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 import { updateResource } from "../services/actor-content.mjs";
 import { YausRollDialog } from "./roll-dialog.mjs";
@@ -226,7 +233,7 @@ class ActionOverlay {
   async render() {
     if (!this.element) this.build();
     const token = ++this.renderToken;
-    const context = this._buildContext();
+    const context = await this._buildContext();
     const content = await renderTemplate(
       `systems/${SYSTEM_ID}/templates/apps/action-overlay.hbs`,
       context
@@ -236,7 +243,7 @@ class ActionOverlay {
     this.applyMode();
   }
 
-  _buildContext() {
+  async _buildContext() {
     const actor = this.actor;
     const labels = {
       hp: game.i18n.localize("YAUS.Stats.HP"),
@@ -250,7 +257,9 @@ class ActionOverlay {
       defaultRoll: game.i18n.localize("YAUS.ActionOverlay.DefaultRoll"),
       selectCharacter: game.i18n.localize("YAUS.ActionOverlay.SelectCharacter"),
       chooseCharacter: game.i18n.localize("YAUS.ActionOverlay.ChooseCharacter"),
-      changeCharacter: game.i18n.localize("YAUS.ActionOverlay.ChangeCharacter")
+      changeCharacter: game.i18n.localize("YAUS.ActionOverlay.ChangeCharacter"),
+      previousTokenImage: game.i18n.localize("YAUS.Header.PreviousTokenImage"),
+      nextTokenImage: game.i18n.localize("YAUS.Header.NextTokenImage")
     };
     if (!actor) {
       return {
@@ -287,14 +296,19 @@ class ActionOverlay {
     const percent = (value, max) => {
       return max > 0 ? Math.max(0, Math.min(100, Math.round((value / max) * 100))) : 0;
     };
+    const tokenWildcardImages = await getWildcardTokenImages(actor);
+    const tokenWildcard = isEditable
+      && tokenHudWildcardActive()
+      && isWildcardTokenSource(actor.prototypeToken?.texture?.src)
+      && tokenWildcardImages.length > 1;
+    const actorImg = resolveDisplayTokenImage(actor, tokenWildcardImages);
 
     return {
       hasActor: true,
       isEditable,
       actorName: actor.name,
-      actorImg: actor.token?.texture?.src
-        || actor.prototypeToken?.texture?.src
-        || actor.img,
+      actorImg,
+      tokenWildcard,
       showActorGear: !game.user.isGM && this.getSelectableActors().length > 1,
       hp: {
         value: hpValue,
@@ -347,6 +361,9 @@ class ActionOverlay {
       case "changeActor":
         await this.chooseActor();
         break;
+      case "cycleTokenImage":
+        await this.cycleTokenImage(target.dataset.direction);
+        break;
       case "selectTargets":
         await this.activateTargets();
         break;
@@ -367,6 +384,16 @@ class ActionOverlay {
         break;
       default:
         break;
+    }
+  }
+
+  async cycleTokenImage(direction) {
+    try {
+      if (!this.actor || (!this.actor.isOwner && !game.user.isGM)) return;
+      await cycleWildcardTokenImage(this.actor, direction);
+      await this.render();
+    } catch (error) {
+      notifyError(error);
     }
   }
 

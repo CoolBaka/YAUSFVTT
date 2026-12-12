@@ -16,9 +16,11 @@
               <div class="stat-value-line">
                 <input type="number" name="system.resources.fate.value" value="{{fate.value}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} aria-label="{{localize 'YAUS.Stats.Fate'}}" />
                 <em>/ {{fate.max}}</em>
-                <button type="button" class="mini-stat-add-button" data-action="refillFate" title="{{localize 'YAUS.FateSpending.Refill'}}" {{#unless isEditable}}disabled{{/unless}}>
-                  <i class="fa-solid fa-plus"></i>
-                </button>
+                {{#if fate.canRefill}}
+                  <button type="button" class="mini-stat-add-button" data-action="refillFate" title="{{localize 'YAUS.FateSpending.Refill'}}" {{#unless isEditable}}disabled{{/unless}}>
+                    <i class="fa-solid fa-plus"></i>
+                  </button>
+                {{/if}}
               </div>
             </div>
             <div class="mini-stat health">
@@ -293,10 +295,20 @@
 
         <section class="panel token-panel dashboard-token">
           <div class="token-art-wrap">
+            {{#if tokenWildcard}}
+              <button type="button" class="token-wildcard-arrow token-wildcard-prev" data-action="cycleTokenImage" data-direction="-1" title="{{localize 'YAUS.Header.PreviousTokenImage'}}" aria-label="{{localize 'YAUS.Header.PreviousTokenImage'}}">
+                <i class="fa-solid fa-chevron-left"></i>
+              </button>
+            {{/if}}
             <button type="button" class="token-art-slot {{#if tokenCustom}}has-custom-art{{/if}}" data-action="editToken" title="{{localize 'YAUS.Header.EditToken'}}">
               <img src="{{tokenImg}}" alt="{{localize 'YAUS.Header.Token'}}" />
               {{#unless tokenCustom}}<span>{{localize "YAUS.Header.Token"}}</span>{{/unless}}
             </button>
+            {{#if tokenWildcard}}
+              <button type="button" class="token-wildcard-arrow token-wildcard-next" data-action="cycleTokenImage" data-direction="1" title="{{localize 'YAUS.Header.NextTokenImage'}}" aria-label="{{localize 'YAUS.Header.NextTokenImage'}}">
+                <i class="fa-solid fa-chevron-right"></i>
+              </button>
+            {{/if}}
             {{#if isEditable}}
               {{#unless actor.isToken}}
                 <button type="button" class="token-config-button" data-action="configurePrototypeToken" title="{{localize 'YAUS.Header.ConfigureToken'}}">
@@ -342,9 +354,6 @@
                       {{#if skill.isDefault}}
                         <i class="fa-solid fa-lock skill-default-lock" title="{{localize 'YAUS.Skill.DefaultLocked'}}"></i>
                       {{/if}}
-                      {{#if skill.professional}}
-                        <span class="skill-type professional">{{localize "YAUS.Skill.ProfessionalShort"}}</span>
-                      {{/if}}
                     </div>
                     <div class="skill-controls">
                       {{#unless skill.isDefault}}
@@ -368,7 +377,7 @@
                       {{/unless}}
                     </div>
                   </div>
-                  <div class="skill-level" aria-label="{{localize 'YAUS.Skill.Level'}}">{{skill.level}}</div>
+                  <div class="skill-level" aria-label="{{localize 'YAUS.Skill.Level'}}">{{skill.level}}{{#if skill.professional}}<span class="skill-type professional skill-level-prof">{{localize "YAUS.Skill.ProfessionalShort"}}</span>{{/if}}</div>
                 </article>
               {{/each}}
             </div>
@@ -594,7 +603,7 @@
             </button>
           </div>
         {{else}}
-          <div class="biography-content">{{#if system.biography}}{{system.biography}}{{else}}<span class="empty-state">{{localize "YAUS.Biography.Placeholder"}}</span>{{/if}}</div>
+          <div class="biography-content">{{#if biographyHTML}}{{{biographyHTML}}}{{else}}<span class="empty-state">{{localize "YAUS.Biography.Placeholder"}}</span>{{/if}}</div>
         {{/if}}
       </section>
     </div>

@@ -81,6 +81,13 @@ export const rangeModifiersSchema = () => new fields.SchemaField(
   ]))
 );
 
+export const rangeDefaultSchema = () => new fields.StringField({
+  required: true,
+  blank: false,
+  choices: RANGE_BANDS.map(band => band.id),
+  initial: "normal"
+});
+
 export const rangeDisabledSchema = () => new fields.SchemaField(
   Object.fromEntries(RANGE_BANDS.map(band => [
     band.id,
@@ -115,6 +122,7 @@ const equipmentSchema = () => new fields.SchemaField({
   resourceId: new fields.StringField({ required: true, blank: true, initial: "" }),
   resourceCost: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
   rangeEnabled: new fields.BooleanField({ required: true, initial: false }),
+  defaultRange: rangeDefaultSchema(),
   rangeModifiers: rangeModifiersSchema(),
   rangeDisabled: rangeDisabledSchema(),
   effects: new fields.ArrayField(effectSchema(), { required: true, initial: [] })
@@ -129,7 +137,11 @@ const customAttackSchema = () => new fields.SchemaField({
   specialParameter: new fields.StringField({ required: true, blank: true, initial: "" }),
   specialSkill: new fields.StringField({ required: true, blank: true, initial: "" }),
   resourceId: new fields.StringField({ required: true, blank: true, initial: "" }),
-  resourceCost: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 })
+  resourceCost: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
+  rangeEnabled: new fields.BooleanField({ required: true, initial: false }),
+  defaultRange: rangeDefaultSchema(),
+  rangeModifiers: rangeModifiersSchema(),
+  rangeDisabled: rangeDisabledSchema()
 });
 
 /**

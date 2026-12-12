@@ -51,6 +51,41 @@
     </label>
   </div>
 
+  <fieldset class="range-config" data-range-section>
+    <legend>{{labels.rangeModifiers}}</legend>
+    <label class="checkbox-field range-toggle-row">
+      <input type="checkbox" name="rangeEnabled" data-range-enabled {{#if rangeEnabled}}checked{{/if}} />
+      <span>{{labels.useRange}}</span>
+    </label>
+    <div data-range-fields>
+      <label class="form-field range-default-field">
+        <span>{{labels.defaultRange}}</span>
+        <select name="defaultRange">
+          {{#each defaultRangeOptions as |option|}}
+            <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+          {{/each}}
+        </select>
+        <small>{{labels.defaultRangeHint}}</small>
+      </label>
+      <div class="range-grid">
+        {{#each rangeBands as |band|}}
+          <div class="range-row">
+            <span class="range-label">{{band.label}}</span>
+            <label class="range-value-field">
+              <span>{{../labels.rangeModifier}}</span>
+              <input type="number" name="{{band.modifierName}}" value="{{band.modifier}}" step="1" />
+            </label>
+            <label class="checkbox-field range-disabled-field">
+              <input type="checkbox" name="{{band.disabledName}}" {{#if band.disabled}}checked{{/if}} />
+              <span>{{../labels.disableRange}}</span>
+            </label>
+          </div>
+        {{/each}}
+      </div>
+    </div>
+    <small>{{labels.rangeModifiersHint}}</small>
+  </fieldset>
+
   <label class="form-field">
     <span>{{labels.description}}</span>
     <textarea name="description" rows="4">{{description}}</textarea>

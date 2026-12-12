@@ -74,6 +74,9 @@
   {{#if meleeWarning}}
     <div class="roll-warning"><i class="fa-solid fa-circle-exclamation"></i> {{labels.notInCqbWarning}}</div>
   {{/if}}
+  {{#if rangeDisabledWarning}}
+    <div class="roll-warning"><i class="fa-solid fa-circle-exclamation"></i> {{labels.rangeDisabled}}</div>
+  {{/if}}
 
   {{#if hasDamage}}
     <dl class="roll-damage">

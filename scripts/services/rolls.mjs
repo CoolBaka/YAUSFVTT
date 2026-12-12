@@ -18,6 +18,10 @@ import {
 } from "../helpers/actor-conditions.mjs";
 import { parameterAbbreviation, parameterLabel } from "../helpers/parameters.mjs";
 import {
+  getWildcardTokenImages,
+  resolveDisplayTokenImage
+} from "../helpers/token-wildcard.mjs";
+import {
   isRangeDisabled,
   rangeBandLabel,
   rangeModifierFor
@@ -110,8 +114,10 @@ function buildCardContext({
   isAttack,
   attackName,
   meleeWarning,
+  rangeDisabledWarning = false,
   critExp,
-  rerolls
+  rerolls,
+  tokenImages = []
 }) {
   const label = parameterLabel(definition);
   const abbreviation = parameterAbbreviation(definition);
@@ -138,7 +144,7 @@ function buildCardContext({
     actor: {
       name: actor.name,
       img: actor.img,
-      tokenImg: actor.prototypeToken?.texture?.src || actor.img
+      tokenImg: resolveDisplayTokenImage(actor, tokenImages)
     },
     skill: skill
       ? { name: skill.name, level: skill.level, professional: skill.professional }
@@ -183,6 +189,7 @@ function buildCardContext({
     isAttack: Boolean(isAttack),
     attackName: isAttack ? String(attackName ?? "").trim() : "",
     meleeWarning: Boolean(meleeWarning),
+    rangeDisabledWarning: Boolean(rangeDisabledWarning),
     attackTargets,
     hasAttackTargets: attackTargets.length > 0,
     injuryWarnings,
@@ -214,6 +221,7 @@ function buildCardContext({
       resourceRemaining: game.i18n.localize("YAUS.Chat.ResourceRemaining"),
       range: game.i18n.localize("YAUS.Roll.Range"),
       rangeModifier: game.i18n.localize("YAUS.Roll.RangeModifier"),
+      rangeDisabled: game.i18n.localize("YAUS.Roll.RangeDisabled"),
       notInCqbWarning: game.i18n.localize("YAUS.Roll.NotInCqbWarning"),
       targets: targetSummary.length === 1
         ? game.i18n.localize("YAUS.Chat.Target")
@@ -432,9 +440,7 @@ export async function executeRoll(actor, {
   if (distanceBand && !RANGE_BAND_IDS.includes(distanceBand)) {
     throw new YausRuleError("invalidRange");
   }
-  if (distanceBand && isRangeDisabled(range, distanceBand)) {
-    throw new YausRuleError("rangeDisabled", { range: rangeBandLabel(distanceBand) });
-  }
+  const rangeDisabledWarning = Boolean(distanceBand && isRangeDisabled(range, distanceBand));
   const rangeModifier = rangeModifierFor(range, distanceBand);
   const penalties = rollPenalties(actor);
   const totalModifier = numericModifier
@@ -500,6 +506,7 @@ export async function executeRoll(actor, {
     : buildTargetSummary(targets);
   const critExp = await awardCritExp(actor, resolved);
   const rerolls = [];
+  const tokenImages = await getWildcardTokenImages(actor);
 
   const context = buildCardContext({
     actor,
@@ -520,8 +527,10 @@ export async function executeRoll(actor, {
     isAttack,
     attackName,
     meleeWarning,
+    rangeDisabledWarning,
     critExp,
-    rerolls
+    rerolls,
+    tokenImages
   });
   const content = await renderRollCard(context);
 
@@ -564,6 +573,7 @@ export async function executeRoll(actor, {
             modifier: rangeModifier
           } : null,
           meleeWarning: Boolean(meleeWarning),
+          rangeDisabled: rangeDisabledWarning,
           damage: damage ? { ...damage } : null,
           isAttack: Boolean(isAttack),
           attackName: isAttack ? String(attackName ?? "").trim() : "",
@@ -675,6 +685,7 @@ export async function rerollRollMessage(message, actor, {
       at: Date.now()
     }
   ];
+  const tokenImages = await getWildcardTokenImages(actor);
 
   const context = buildCardContext({
     actor,
@@ -695,8 +706,10 @@ export async function rerollRollMessage(message, actor, {
     isAttack: Boolean(flags.isAttack),
     attackName: flags.attackName ?? "",
     meleeWarning: Boolean(flags.meleeWarning),
+    rangeDisabledWarning: Boolean(flags.rangeDisabled),
     critExp,
-    rerolls
+    rerolls,
+    tokenImages
   });
   const content = await renderRollCard(context);
 

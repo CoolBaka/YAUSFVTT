@@ -1,7 +1,17 @@
 {{#if hasActor}}
   <div class="action-top-area">
     <div class="action-token-column">
+      {{#if tokenWildcard}}
+        <button type="button" class="action-token-arrow action-token-prev" data-action="cycleTokenImage" data-direction="-1" title="{{labels.previousTokenImage}}" aria-label="{{labels.previousTokenImage}}">
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+      {{/if}}
       <img src="{{actorImg}}" alt="{{actorName}}" title="{{actorName}}" />
+      {{#if tokenWildcard}}
+        <button type="button" class="action-token-arrow action-token-next" data-action="cycleTokenImage" data-direction="1" title="{{labels.nextTokenImage}}" aria-label="{{labels.nextTokenImage}}">
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      {{/if}}
       {{#if showActorGear}}
         <button type="button" class="action-actor-gear" data-action="changeActor" title="{{labels.changeCharacter}}" aria-label="{{labels.changeCharacter}}">
           <i class="fa-solid fa-gear"></i>

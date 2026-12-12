@@ -34,6 +34,14 @@ import {
   parameterAbbreviation,
   parameterLabel
 } from "../helpers/parameters.mjs";
+import { resolveBiographyPlaceholders } from "../helpers/biography.mjs";
+import {
+  cycleWildcardTokenImage,
+  getWildcardTokenImages,
+  isWildcardTokenSource,
+  resolveDisplayTokenImage,
+  tokenHudWildcardActive
+} from "../helpers/token-wildcard.mjs";
 import {
   effectiveTheme,
   fontOptionsContext,
@@ -182,6 +190,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       resetTheme: YausActorSheet._onResetTheme,
       editPortrait: YausActorSheet._onEditPortrait,
       editToken: YausActorSheet._onEditToken,
+      cycleTokenImage: YausActorSheet._onCycleTokenImage,
       configurePrototypeToken: YausActorSheet._onConfigurePrototypeToken,
       increaseExperience: YausActorSheet._onIncreaseExperience,
       decreaseExperience: YausActorSheet._onDecreaseExperience,
@@ -223,6 +232,13 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const multiplier = getAdvancementMultiplier();
     const phase = currentPhase(actor);
     const isNpc = actor.type === "npc";
+    const biographyHTML = await foundry.applications.ux.TextEditor.implementation.enrichHTML(
+      resolveBiographyPlaceholders(system.biography, system),
+      {
+        secrets: Boolean(actor.isOwner),
+        rollData: typeof actor.getRollData === "function" ? actor.getRollData() : {}
+      }
+    );
     const isEditable = this.isEditable;
     const labels = {
       points: game.i18n.localize("YAUS.Points.Points"),
@@ -548,7 +564,12 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const naturalResources = resources.filter(resource => resource.type === "natural");
     const ordinaryResources = resources.filter(resource => resource.type !== "natural");
     const headerResources = resources.slice(0, 4);
-    const tokenImg = actor.prototypeToken?.texture?.src || actor.img;
+    const tokenWildcardImages = await getWildcardTokenImages(actor);
+    const tokenWildcard = isEditable
+      && tokenHudWildcardActive()
+      && isWildcardTokenSource(actor.prototypeToken?.texture?.src)
+      && tokenWildcardImages.length > 1;
+    const tokenImg = resolveDisplayTokenImage(actor, tokenWildcardImages);
     const defaultIcon = CONST.DEFAULT_TOKEN;
     const biographyEditing = this._biographyEditing === true;
 
@@ -608,7 +629,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         canDecreaseExperience: isEditable && experience > 0
       },
       derived,
-      fate: { value: fateValue, max: fateMax },
+      fate: { value: fateValue, max: fateMax, canRefill: fateValue < fateMax },
       injury: {
         label: game.i18n.localize("YAUS.Injury.Label"),
         hint: game.i18n.localize("YAUS.Injury.Hint"),
@@ -622,9 +643,11 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       fonts: fontOptionsContext(theme.font),
       themePresetOptions: colorThemePresetOptions(theme.preset),
       tokenImg,
+      tokenWildcard,
       portraitCustom: Boolean(actor.img) && actor.img !== defaultIcon,
       tokenCustom: Boolean(tokenImg) && tokenImg !== defaultIcon,
       biographyEditing,
+      biographyHTML,
       npcPresets,
       npcRandomConfirmed: Boolean(system.npc?.randomConfirmed),
       npcPool,
@@ -1315,6 +1338,16 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         callback: path => this.actor.update({ prototypeToken: { texture: { src: path } } })
       });
       await picker.browse();
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onCycleTokenImage(event, target) {
+    try {
+      if (!this.actor.isOwner && !game.user.isGM) return;
+      const direction = Number(target.dataset.direction) < 0 ? -1 : 1;
+      await cycleWildcardTokenImage(this.actor, direction);
     } catch (error) {
       notifyError(error);
     }

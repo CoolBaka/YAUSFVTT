@@ -202,7 +202,7 @@ export function parameterKind(definition) {
   return definition?.kind === "base" ? "base" : "additional";
 }
 
-/** @returns {number} Normal minimum value for a definition. */
+/** Normal minimum: `1` for base parameters, `0` for additional parameters. */
 export function parameterMinimum(definition) {
   return parameterKind(definition) === "base" ? 1 : 0;
 }

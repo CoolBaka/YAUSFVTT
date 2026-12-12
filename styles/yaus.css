@@ -986,8 +986,8 @@
 
 .token-config-button {
   position: absolute;
-  top: 6px;
   right: 6px;
+  bottom: 6px;
   z-index: 2;
   display: inline-grid;
   place-items: center;
@@ -999,6 +999,35 @@
   background: color-mix(in srgb, var(--yaus-panel) 88%, transparent);
   color: var(--yaus-ink);
   font-size: 12px;
+}
+
+.token-wildcard-arrow {
+  position: absolute;
+  top: 6px;
+  z-index: 3;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--yaus-border);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--yaus-panel) 88%, transparent);
+  color: var(--yaus-ink);
+  font-size: 11px;
+}
+
+.token-wildcard-prev {
+  left: 6px;
+}
+
+.token-wildcard-next {
+  right: 6px;
+}
+
+.token-wildcard-arrow:hover {
+  border-color: var(--yaus-accent);
+  color: var(--yaus-accent);
 }
 
 .token-config-button:hover {
@@ -1326,11 +1355,21 @@
 .skills-panel .skill-level {
   grid-column: 2;
   grid-row: 1 / span 2;
+  position: relative;
   align-self: center;
   min-width: 0;
   font-size: 26px;
   line-height: 1;
   text-align: center;
+}
+
+.skills-panel .skill-level-prof {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  line-height: 1;
 }
 
 .skills-panel .skill-controls {
@@ -3881,7 +3920,7 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
 
 .action-actor-gear {
   position: absolute;
-  top: 4px;
+  bottom: 4px;
   left: 4px;
   z-index: 2;
   display: inline-grid;
@@ -3894,6 +3933,35 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   background: var(--yaus-action-button-color, #8b3434);
   color: var(--yaus-action-icon-color, #e7c873);
   font-size: 10px;
+}
+
+.action-token-arrow {
+  position: absolute;
+  top: 4px;
+  z-index: 3;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(247, 239, 226, 0.35);
+  border-radius: 5px;
+  background: var(--yaus-action-button-color, #8b3434);
+  color: var(--yaus-action-icon-color, #e7c873);
+  font-size: 9px;
+}
+
+.action-token-prev {
+  left: 4px;
+}
+
+.action-token-next {
+  right: 4px;
+}
+
+.action-token-arrow:hover {
+  border-color: var(--yaus-action-icon-color, #e7c873);
+  color: var(--yaus-action-icon-color, #e7c873);
 }
 
 .action-actor-gear:hover {

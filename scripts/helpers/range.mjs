@@ -11,6 +11,7 @@ export function emptyRangeDisabled() {
 export function defaultRangeConfig() {
   return {
     enabled: false,
+    defaultRange: "normal",
     modifiers: emptyRangeModifiers(),
     disabled: emptyRangeDisabled()
   };
@@ -33,7 +34,10 @@ export function itemRangeConfig(item) {
     band.id,
     Boolean(item?.rangeDisabled?.[band.id])
   ]));
-  return { enabled, modifiers, disabled };
+  const defaultRange = RANGE_BANDS.some(band => band.id === item?.defaultRange)
+    ? item.defaultRange
+    : "normal";
+  return { enabled, defaultRange, modifiers, disabled };
 }
 
 export function rangeBandLabel(bandId) {

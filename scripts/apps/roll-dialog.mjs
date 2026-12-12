@@ -132,7 +132,10 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const autoRange = attackTargets.length && attackTargets.every(target => target.distance)
       ? attackTargets[0].distance
       : null;
-    const selectedDistance = autoRange || this.initialDistance || defaultRangeBand(this.range);
+    const configuredDefault = this.range?.enabled
+      ? (this.range.defaultRange ?? "normal")
+      : "";
+    const selectedDistance = autoRange || this.initialDistance || configuredDefault || defaultRangeBand(this.range);
     const rangeLocked = Boolean(autoRange);
     const rangeConflict = new Set(
       attackTargets.map(target => target.distance).filter(Boolean)
@@ -362,7 +365,11 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const resourceId = useResource ? String(data.resourceId ?? "") : "";
     const resourceCost = useResource ? Number(data.resourceCost ?? 0) : 0;
     const distance = this.isAttack
-      ? String(data.distance ?? defaultRangeBand(this.range))
+      ? String(data.distance ?? (
+        this.range?.enabled
+          ? (this.range.defaultRange ?? "normal")
+          : defaultRangeBand(this.range)
+      ))
       : null;
     const targets = this.isAttack ? this._attackTargets() : userTargets();
     const meleeWarning = this.isMelee

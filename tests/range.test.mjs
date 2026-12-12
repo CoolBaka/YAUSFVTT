@@ -41,6 +41,26 @@ test("melee weapons do not use range modifiers", () => {
   assert.equal(range.modifiers.cqb, 4);
 });
 
+test("range tables store a default distance", () => {
+  assert.equal(itemRangeConfig({ weaponType: "rangedAgi" }).defaultRange, "normal");
+  assert.equal(
+    itemRangeConfig({ weaponType: "rangedAgi", defaultRange: "far" }).defaultRange,
+    "far"
+  );
+  assert.equal(
+    itemRangeConfig({ weaponType: "rangedAgi", defaultRange: "invalid" }).defaultRange,
+    "normal"
+  );
+  assert.equal(
+    itemRangeConfig({
+      weaponType: "special",
+      rangeEnabled: true,
+      defaultRange: "close"
+    }).defaultRange,
+    "close"
+  );
+});
+
 test("attacks without a range table default to CQB", () => {
   assert.equal(defaultRangeBand(itemRangeConfig({ weaponType: "meleeStr" })), "cqb");
   assert.equal(defaultRangeBand(itemRangeConfig({ weaponType: "rangedAgi" })), "normal");

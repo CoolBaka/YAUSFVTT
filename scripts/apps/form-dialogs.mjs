@@ -62,6 +62,15 @@ function rangeBandsContext(item) {
   }));
 }
 
+function defaultRangeOptions(selected) {
+  const value = RANGE_BANDS.some(band => band.id === selected) ? selected : "normal";
+  return RANGE_BANDS.map(band => ({
+    id: band.id,
+    label: game.i18n.localize(band.labelKey),
+    selected: band.id === value
+  }));
+}
+
 function effectContext(effects) {
   return {
     effects: normalizeEffects(effects),
@@ -148,6 +157,17 @@ function bindResourceEditor(root) {
     if (Number(costInput.value) > 0) return;
     costInput.value = "1";
   });
+}
+
+function bindRangeEditor(root) {
+  const rangeEnabled = root.querySelector("[data-range-enabled]");
+  const rangeFields = root.querySelector("[data-range-fields]");
+  if (!rangeEnabled || !rangeFields) return;
+  const update = () => {
+    rangeFields.hidden = !rangeEnabled.checked;
+  };
+  rangeEnabled.addEventListener("change", update);
+  update();
 }
 
 function bindItemEditor(root) {
@@ -296,7 +316,6 @@ export async function openSkillDialog(skill = null, {
         level: game.i18n.localize("YAUS.SkillDialog.Level"),
         levelHint: game.i18n.localize("YAUS.SkillDialog.LevelHint"),
         professional: game.i18n.localize("YAUS.SkillDialog.Professional"),
-        professionalHint: game.i18n.localize("YAUS.SkillDialog.ProfessionalHint"),
         description: game.i18n.localize("YAUS.SkillDialog.Description"),
         ...effectLabels()
       }
@@ -393,6 +412,8 @@ export async function openItemDialog(item = null, { skills = [], resources = [] 
         selected: option.id === selectedResourceId
       })),
       rangeEnabled: Boolean(item?.rangeEnabled),
+      defaultRange: item?.defaultRange ?? "normal",
+      defaultRangeOptions: defaultRangeOptions(item?.defaultRange),
       rangeBands: rangeBandsContext(item),
       typeOptions: ITEM_TYPES.map(type => ({
         id: type,
@@ -438,6 +459,8 @@ export async function openItemDialog(item = null, { skills = [], resources = [] 
         noResource: game.i18n.localize("YAUS.ItemDialog.NoResource"),
         rangeModifiers: game.i18n.localize("YAUS.ItemDialog.RangeModifiers"),
         rangeModifiersHint: game.i18n.localize("YAUS.ItemDialog.RangeModifiersHint"),
+        defaultRange: game.i18n.localize("YAUS.ItemDialog.DefaultRange"),
+        defaultRangeHint: game.i18n.localize("YAUS.ItemDialog.DefaultRangeHint"),
         useRange: game.i18n.localize("YAUS.ItemDialog.UseRange"),
         disableRange: game.i18n.localize("YAUS.ItemDialog.DisableRange"),
         rangeModifier: game.i18n.localize("YAUS.ItemDialog.RangeModifier"),
@@ -471,6 +494,7 @@ export async function openItemDialog(item = null, { skills = [], resources = [] 
     resourceId: String(raw.resourceId ?? ""),
     resourceCost: Number(raw.resourceCost ?? 0),
     rangeEnabled: checked(raw.rangeEnabled),
+    defaultRange: String(raw.defaultRange ?? "normal"),
     rangeModifiers: Object.fromEntries(RANGE_BANDS.map(band => [
       band.id,
       Number(raw[rangeFieldName(band.id, "rangeModifier")] ?? 0)
@@ -499,6 +523,10 @@ export async function openAttackDialog(attack = null, { skills = [], resources =
       specialSkill: attack?.specialSkill ?? "",
       resourceId: selectedResourceId,
       resourceCost: attack?.resourceCost ?? 0,
+      rangeEnabled: Boolean(attack?.rangeEnabled),
+      defaultRange: attack?.defaultRange ?? "normal",
+      defaultRangeOptions: defaultRangeOptions(attack?.defaultRange),
+      rangeBands: rangeBandsContext(attack),
       resourceOptions: resourceOptions(resources).map(option => ({
         ...option,
         selected: option.id === selectedResourceId
@@ -525,11 +553,21 @@ export async function openAttackDialog(attack = null, { skills = [], resources =
         resource: game.i18n.localize("YAUS.AttackDialog.Resource"),
         resourceCost: game.i18n.localize("YAUS.AttackDialog.ResourceCost"),
         resourceCostHint: game.i18n.localize("YAUS.AttackDialog.ResourceCostHint"),
-        noResource: game.i18n.localize("YAUS.AttackDialog.NoResource")
+        noResource: game.i18n.localize("YAUS.AttackDialog.NoResource"),
+        rangeModifiers: game.i18n.localize("YAUS.ItemDialog.RangeModifiers"),
+        rangeModifiersHint: game.i18n.localize("YAUS.ItemDialog.RangeModifiersHint"),
+        defaultRange: game.i18n.localize("YAUS.ItemDialog.DefaultRange"),
+        defaultRangeHint: game.i18n.localize("YAUS.ItemDialog.DefaultRangeHint"),
+        useRange: game.i18n.localize("YAUS.ItemDialog.UseRange"),
+        disableRange: game.i18n.localize("YAUS.ItemDialog.DisableRange"),
+        rangeModifier: game.i18n.localize("YAUS.ItemDialog.RangeModifier")
       }
     },
     width: 560,
-    render: root => bindResourceEditor(root)
+    render: root => {
+      bindResourceEditor(root);
+      bindRangeEditor(root);
+    }
   });
   if (!raw) return null;
   return {
@@ -540,7 +578,17 @@ export async function openAttackDialog(attack = null, { skills = [], resources =
     specialParameter: String(raw.specialParameter ?? ""),
     specialSkill: String(raw.specialSkill ?? ""),
     resourceId: String(raw.resourceId ?? ""),
-    resourceCost: Number(raw.resourceCost ?? 0)
+    resourceCost: Number(raw.resourceCost ?? 0),
+    rangeEnabled: checked(raw.rangeEnabled),
+    defaultRange: String(raw.defaultRange ?? "normal"),
+    rangeModifiers: Object.fromEntries(RANGE_BANDS.map(band => [
+      band.id,
+      Number(raw[rangeFieldName(band.id, "rangeModifier")] ?? 0)
+    ])),
+    rangeDisabled: Object.fromEntries(RANGE_BANDS.map(band => [
+      band.id,
+      checked(raw[rangeFieldName(band.id, "rangeDisabled")])
+    ]))
   };
 }
 

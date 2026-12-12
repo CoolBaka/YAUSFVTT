@@ -1,6 +1,7 @@
 import { WEAPON_TYPES } from "../config.mjs";
 import {
   effectSchema,
+  rangeDefaultSchema,
   rangeDisabledSchema,
   rangeModifiersSchema
 } from "./actors.mjs";
@@ -30,6 +31,7 @@ export class ItemDataModel extends foundry.abstract.TypeDataModel {
       resourceId: new fields.StringField({ required: true, blank: true, initial: "" }),
       resourceCost: new fields.NumberField({ required: true, integer: true, min: 0, initial: 0 }),
       rangeEnabled: new fields.BooleanField({ required: true, initial: false }),
+      defaultRange: rangeDefaultSchema(),
       rangeModifiers: rangeModifiersSchema(),
       rangeDisabled: rangeDisabledSchema(),
       effects: new fields.ArrayField(effectSchema(), { required: true, initial: [] })

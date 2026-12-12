@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.9.15 beta |
+| Current release | 0.9.16 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -217,6 +217,41 @@ Implemented in 0.9.15:
   dialog text color, and range/melee warnings use the dialog negative color.
   Dialog positive and negative colors follow the active theme.
 
+## 0.9.16 Release
+
+Implemented in 0.9.16:
+
+- **Biography HTML and legacy placeholders.** The biography tab renders safe
+  Foundry HTML and resolves legacy Simple Worldbuilding placeholders
+  (`{{@d.*}}` and `{{@custom.*}}`) for display. Unknown placeholders are left
+  untouched, and the stored biography source is never rewritten.
+- **Token HUD Wildcard integration.** When the Token HUD Wildcard module is
+  active and the prototype token uses a wildcard path, the character sheet and
+  action overlay show previous/next controls for cycling the character's token
+  images. The selected image is used by new and re-rolled YAUS chat cards.
+  Cycling updates only the module's `default` flag; the wildcard path and other
+  module flags remain unchanged.
+- **Custom attack range tables.** Custom attack creation and edit dialogs can
+  opt into the CQB/Close/Normal/Far range table, with a modifier and **Disabled**
+  flag per band. The range data is stored on the attack and used by rolls from
+  the character sheet and action overlay.
+- **Configurable default distance.** Weapons and custom attacks with a range
+  table store a default distance, Normal by default. Outside battle, the attack
+  roll dialog preselects it while leaving the selector freely changeable;
+  battlefield-derived distance still overrides it.
+- **Disabled-distance warnings.** A disabled distance is no longer a hard error.
+  The roll dialog and chat card show the same warning style as the melee CQB
+  warning, and the attack can continue.
+- **Fate refill visibility.** The header Fate refill button is hidden while Fate
+  is at its maximum and returns when Fate is below maximum.
+- **Parameter minima clarification.** Base parameters have a normal minimum of
+  `1`; additional parameters have a normal minimum of `0` and may remain at `0`.
+  Normal controls, creation confirmation, and NPC randomization enforce these
+  minima.
+- **Skill panel cleanup.** The professional badge is shown beneath the skill
+  level, and the redundant professional-skill hint was removed from the skill
+  dialog.
+
 ## 1.0 Remaining Work
 
 The beta feature set is complete. Only the following work remains before 1.0:
@@ -311,6 +346,7 @@ Base parameters are always present and have stable internal IDs:
 - **PARAM-007:** The Abyss is not built into the system. A GM can create it as an additional parameter named “Abyss”, set its maximum to `1`, and optionally exclude it from NPC generation. This is the canonical way to support setting-specific parameters.
 - **PARAM-008:** Additional parameters have a GM-only `excludeFromNpc` flag. When true, the NPC randomizer MUST NOT allocate points to that parameter and MUST preserve its existing value. It remains visible and manually editable on NPC sheets.
 - **PARAM-009:** Normal controls enforce the configured minimum and maximum. A GM override may set nonnegative integer values outside these limits; the NPC randomizer never exceeds configured limits.
+- **PARAM-010:** The four base parameters have a normal minimum of `1`. GM-defined additional parameters have a normal minimum of `0` and may remain at `0`. Normal sheet controls, creation confirmation, and NPC randomization MUST enforce these minima.
 
 ### 4.2 Skills
 
@@ -1007,19 +1043,21 @@ change the existing advancement, roll, or settings contracts except where stated
   (higher first), then player characters before NPCs. A GM can edit initiative
   values in the normal combat tracker; existing combatants are not automatically
   updated when actor statistics change.
-- **BATTLE-007:** Weapon items store `rangeEnabled` (used by special weapons),
+- **BATTLE-007:** Weapon items and custom attacks store `rangeEnabled` (used by
+  special weapons and custom attacks), `defaultRange` (default `normal`),
   `rangeModifiers` per distance band, and `rangeDisabled` per distance band.
-  Ranged weapons always use their range table; special weapons opt in with the
-  checkbox; melee weapons do not use range tables.
+  Ranged weapons always use their range table; special weapons and custom
+  attacks opt in with the checkbox; melee weapons do not use range tables.
 - **BATTLE-008:** Attack roll dialogs show a distance selector outside battle.
-  Inside battle, when the attacker and all selected targets have battlefield
-  slots in distance fields, the distance is derived from the slot gap: same
-  field = CQB, one field apart = Close, two = Normal, three or more = Far.
-  The selector becomes read-only and shows the derived distance.
+  Outside battle, the selector preselects the attack's configured
+  `defaultRange` (Normal by default) and remains freely changeable. Inside
+  battle, when the attacker and all selected targets have battlefield slots in
+  distance fields, the distance is derived from the slot gap: same field = CQB,
+  one field apart = Close, two = Normal, three or more = Far. The selector
+  becomes read-only and shows the derived distance.
 - **BATTLE-009:** The selected distance's modifier is added to the attack total
   and recorded in chat and message flags. A distance marked disabled by the
-  weapon cannot be attacked; the roll dialog blocks it and the service
-  revalidates it.
+  weapon is reported with a warning in the roll dialog and chat card.
 - **BATTLE-010:** The overlay close button hides the battlefield only for
   players. While the battlefield is active, a GM cannot hide it with this
   button; they receive a warning to stop it through the Battle control in the
@@ -1063,6 +1101,10 @@ change the existing advancement, roll, or settings contracts except where stated
   muted text, icon, and button colors for headings, round labels, token names,
   hints, and empty-slot text. No battlefield text may remain hardcoded to a
   light color when a light theme is selected.
+- **BATTLE-020:** Custom attack creation and edit dialogs expose an optional
+  range table with a default distance (Normal by default), a modifier for each
+  distance band, and a **Disabled** flag for each band. Custom attack rolls from
+  the character sheet and action overlay use the stored table.
 
 ## 18. Sheet, roll, and feature refinements
 
@@ -1310,6 +1352,14 @@ change the existing advancement, roll, or settings contracts except where stated
 - **SHEET-015:** The Features and Equipped items & attacks panels have
   minimize/expand buttons immediately left of their Add buttons. Collapsing hides
   the corresponding list until expanded again.
+- **SHEET-016:** The Fate header refill button is hidden while Fate equals its
+  maximum and is shown again when Fate is below maximum.
+- **SHEET-017:** The biography tab enriches safe Foundry HTML on render and
+  resolves legacy `{{@d.*}}` / `{{@custom.*}}` placeholders for display only.
+  Unknown placeholders are left untouched, and the stored biography text MUST
+  NOT be rewritten by rendering.
+- **SHEET-018:** A professional skill's badge appears beneath its level on the
+  skill row. The skill dialog omits the redundant professional-skill hint.
 
 ## 27. Critical attacks, creation limits, and Dice So Nice
 
@@ -1344,3 +1394,20 @@ change the existing advancement, roll, or settings contracts except where stated
 - **THEME-014:** Roll-dialog secondary labels use the dialog text color. Range
   and melee warnings use the dialog negative color, which follows the active
   theme's negative color. This applies to the Cream preset and other themes.
+
+## 28. Module compatibility
+
+- **COMPAT-001:** Token HUD Wildcard (`token-hud-wildcard`) is supported. When
+  the module is active and the prototype token uses a wildcard image path
+  (`*`), YAUS offers previous/next token-image controls in the character sheet
+  token panel and the character action overlay, and uses the selected image on
+  chat cards. YAUS does not replace or patch the Token HUD and does not register
+  a `renderTokenHUD` handler.
+- **COMPAT-002:** Cycling updates only
+  `prototypeToken.flags.token-hud-wildcard.default` with an image returned by
+  `actor.getTokenImages()`. The wildcard texture path, `randomImg`, actor
+  portrait, and all other Token HUD Wildcard flags remain untouched. Controls
+  are not shown when the module is inactive or the token is not a wildcard.
+- **COMPAT-003:** Token image and scale updates performed by Token HUD Wildcard
+  use standard `TokenDocument` updates and remain compatible with YAUS linked
+  tokens, resource data, and Bar Brawl flags.

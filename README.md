@@ -23,6 +23,7 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Inventory transfer, world items, and item/resource conversion.
 - NPC Weak/Normal/Strong random generation.
 - Native portrait and token artwork fields.
+- Token HUD Wildcard integration: cycle wildcard token images from the character sheet and action overlay.
 - Optional Bar Brawl token resource integration.
 - Per-actor and global appearance settings.
 - English and Russian localization.
