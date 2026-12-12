@@ -39,7 +39,7 @@ const DEFAULT_DEFINITIONS = Object.freeze([
     name: "Hand-to-Hand",
     nameKey: "YAUS.DefaultSkills.handToHand",
     professional: false,
-    weaponDefault: "",
+    weaponDefault: "fists",
     description: "",
     effects: []
   },
@@ -97,11 +97,17 @@ export function defaultSkillDefinitions() {
 
 function inferWeaponDefault(raw, id, name) {
   if (raw.weaponDefault !== undefined) {
-    return ["melee", "ranged"].includes(raw.weaponDefault) ? raw.weaponDefault : "";
+    return ["melee", "ranged", "fists"].includes(raw.weaponDefault)
+      ? raw.weaponDefault
+      : "";
   }
   if (id === "default-melee" || name.toLowerCase() === "melee") return "melee";
   if (id === "default-shooting" || ["shooting", "guns"].includes(name.toLowerCase())) {
     return "ranged";
+  }
+  if (id === "default-hand-to-hand"
+    || ["hand-to-hand", "hand to hand"].includes(name.toLowerCase())) {
+    return "fists";
   }
   return "";
 }

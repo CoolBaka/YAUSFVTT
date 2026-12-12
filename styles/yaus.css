@@ -1908,6 +1908,30 @@
   cursor: grab;
 }
 
+.sort-drag-handle {
+  flex: 0 0 auto;
+  color: var(--yaus-muted);
+  font-size: 10px;
+  cursor: grab;
+}
+
+.sort-drag-handle:active {
+  cursor: grabbing;
+}
+
+.skill-title-row .sort-drag-handle {
+  margin-right: 2px;
+}
+
+.feature-actions .sort-drag-handle {
+  width: 14px;
+  text-align: center;
+}
+
+.equipped-row .sort-drag-handle {
+  margin-right: 2px;
+}
+
 .inventory-name-button,
 .inventory-description-button {
   display: block;

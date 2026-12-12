@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.11.11 beta |
+| Current release | 0.12.0 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -334,6 +334,29 @@ Hotfix implemented in 0.11.11:
   aborted after the actor update. The settings window and notifications now
   refresh correctly after the operation.
 
+## 0.12.0 Release
+
+Implemented in 0.12.0:
+
+- **Fists default skill.** Base Skill settings now expose a **Fists** slot
+  alongside Melee and Ranged. The built-in Fists attack uses the configured
+  skill and falls back to the built-in Hand-to-Hand skill when none is set.
+  Only one skill may own each default slot.
+- **Drag-handle ordering.** Skills, features, custom resources, custom attacks,
+  and equipped items expose dedicated drag handles. Dropping a row onto another
+  swaps their stored order without changing their data. Skills and features
+  reorder within their own lists, while custom attacks and equipped items share
+  one combined order.
+- **Resource ordering.** Custom resources reorder within the natural or
+  ordinary group, with Fate fixed first. The stored order drives the Resources
+  tab, sheet header, and natural-resource placement in the action overlay.
+- **Overlay attack order.** The Actor Action Overlay now renders its attack
+  buttons from the same combined equipped order as the character sheet. The
+  Fists button remains first, up to three custom attacks are shown, and equipped
+  weapon attacks follow the configured order.
+- **Equipped drag fix.** Attack and item rows now expose the identifiers needed
+  for drops, restoring drag reordering in the Equipped items & attacks panel.
+
 ## 1.0 Remaining Work
 
 The beta feature set is complete. Only the following work remains before 1.0:
@@ -645,6 +668,11 @@ Do not store parameter values as hard-coded named properties such as
     specialSkill: ""
   }],
 
+  equippedOrder: [                          // Combined equipped panel/overlay order
+    "attack:generated-id",
+    "item:generated-id"
+  ],
+
   theme: {
     customized: false,
     font: "default",
@@ -682,6 +710,7 @@ NPCs extend/add:
 - **DATA-008:** NPCs do not use creation points or EXP for normal editing. Their parameter/skill edits are direct edits by an owner/GM, bounded by normal controls unless GM override is used. NPC `experience` remains visible but is not spent by NPC controls.
 - **DATA-009:** Use one shared actor sheet class and templates with type conditionals, or two registered sheet classes sharing partials. Either is acceptable if behavior and appearance remain consistent.
 - **DATA-010:** Use native `actor.img` for main artwork and `actor.prototypeToken.texture.src` for token artwork. Do not create duplicate image fields.
+- **DATA-011:** `equippedOrder` stores stable `attack:<id>` and `item:<id>` tokens for the combined equipped panel and action overlay order. Stale tokens are ignored and rows missing from the stored order are appended.
 
 ## 7. Transaction services
 
@@ -1048,6 +1077,11 @@ change the existing advancement, roll, or settings contracts except where stated
   source. The sheet displays dynamic maximums read-only with their source, and
   the action overlay, roll resource options, token-bar updates, and adjustment
   controls use the resolved effective maximum.
+- **RESOURCE-010:** Custom resources expose a drag handle; dropping one resource
+  onto another of the same type swaps their stored order. Fate remains fixed at
+  the top and has no handle. Natural resources stay grouped before ordinary
+  resources. The stored order drives the Resources tab, the sheet header, and
+  the placement of natural resources in the action overlay.
 
 ### 16.2 Attack resource costs and roll resource use
 
@@ -1267,7 +1301,7 @@ change the existing advancement, roll, or settings contracts except where stated
 
 - **ACTION-010:** The first attack button in the action overlay is always the
   built-in Fists attack, followed by up to three custom attacks and equipped
-  weapon attacks.
+  weapon attacks in the combined order configured on the character sheet.
 - **ACTION-011:** A Select Tokens button sits immediately left of Select Targets
   and activates the vanilla token-select tool.
 - **ACTION-012:** The GM can set the overlay background, editable-field
@@ -1453,6 +1487,10 @@ change the existing advancement, roll, or settings contracts except where stated
   when the two differ. A skill above an active maximum displays a warning and
   cannot be increased until it is lowered; character-creation confirmation also
   rejects over-limit skills.
+- **SKILL-012:** Default-skill settings expose a **Fists** weapon-default slot
+  alongside Melee and Ranged. The built-in Fists attack uses the configured
+  Fists skill; if none is configured it falls back to the built-in
+  Hand-to-Hand skill. Only one default skill may own each slot.
 - **LINK-001:** Converting an item to a resource offers **Linked** in addition to
   the existing delete/keep choices. Linked conversion creates or updates an
   ordinary resource with `linkedItemId` set to the equipment item id and does not
@@ -1479,6 +1517,13 @@ change the existing advancement, roll, or settings contracts except where stated
   skill row. The skill dialog omits the redundant professional-skill hint.
 - **SHEET-019:** Skill names use the same font family and weight as feature
   names, at `12px`, with a compact line height.
+- **SHEET-020:** Skills, features, custom resources, custom attacks, and
+  equipped items expose a dedicated drag handle. Dropping one row onto another
+  swaps their stored order without changing their data. Skills and features
+  reorder within their own lists; custom attacks and equipped items share one
+  combined order and can be rearranged across types. Custom resources reorder
+  within the natural or ordinary group, while Fate stays fixed first. Rows are
+  not draggable from their normal content controls.
 
 ## 27. Critical attacks, creation limits, and Dice So Nice
 

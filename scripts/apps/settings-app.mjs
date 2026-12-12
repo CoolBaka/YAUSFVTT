@@ -95,6 +95,11 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
           id: "melee",
           label: game.i18n.localize("YAUS.Settings.DefaultSkills.Melee"),
           selected: skill.weaponDefault === "melee"
+        },
+        {
+          id: "fists",
+          label: game.i18n.localize("YAUS.Settings.DefaultSkills.Fists"),
+          selected: skill.weaponDefault === "fists"
         }
       ]
     }));

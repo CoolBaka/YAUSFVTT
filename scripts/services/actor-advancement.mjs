@@ -1,6 +1,7 @@
 import { MAX_SKILL_LEVEL } from "../config.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
 import { collectSkillEffectTotals, normalizeEffects } from "../rules/effects.mjs";
+import { swapEntriesById } from "../helpers/sortable.mjs";
 import {
   parameterStepCost,
   parameterStepRefund,
@@ -163,6 +164,16 @@ export async function decreaseSkill(actor, skillId) {
     "system.skills": skills,
     ...paymentUpdate(target.path, availablePayment(actor, target.path) + refund)
   });
+}
+
+/** Swap two skill positions without changing levels, costs, or effects. */
+export async function reorderSkill(actor, skillId, targetId) {
+  assertCanEdit(actor);
+  const skills = plainSkills(actor);
+  const next = swapEntriesById(skills, skillId, targetId);
+  if (!next) return false;
+  await actor.update({ "system.skills": next });
+  return true;
 }
 
 /**

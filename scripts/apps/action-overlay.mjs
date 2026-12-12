@@ -1,5 +1,6 @@
 import { SYSTEM_ID } from "../config.mjs";
 import { resourceMaxValue, sortedResourceEntries } from "../helpers/resources.mjs";
+import { equippedAttackRows } from "../helpers/equipment-order.mjs";
 import {
   customAttackData,
   fistsAttackData,
@@ -374,16 +375,12 @@ class ActionOverlay {
         ?? actor.system.resources.initiative.total
         ?? 0
       ),
-      naturalAttacks: Array.from(actor.system.attacks ?? []).slice(0, 3).map(attack => ({
-        id: attack.id,
-        name: attack.name
-      })),
-      weaponAttacks: Array.from(actor.system.equipment ?? [])
-        .filter(item => item.equipped && item.type === "weapon")
-        .map(item => ({
-          id: item.id,
-          name: item.name
-        })),
+      attackButtons: equippedAttackRows(
+        actor.system.attacks ?? [],
+        actor.system.equipment ?? [],
+        actor.system.equippedOrder ?? [],
+        { maxAttacks: 3 }
+      ),
       labels
     };
   }
@@ -426,6 +423,9 @@ class ActionOverlay {
         break;
       case "rollWeapon":
         this.openWeaponRoll(target.dataset.itemId);
+        break;
+      case "rollEquippedAttack":
+        this.openEquippedAttack(target.dataset.kind, target.dataset.id);
         break;
       default:
         break;
@@ -607,6 +607,14 @@ class ActionOverlay {
       attack: true,
       attackName: game.i18n.localize("YAUS.Equipped.Fists")
     }).render({ force: true });
+  }
+
+  openEquippedAttack(kind, id) {
+    if (kind === "weapon") {
+      this.openWeaponRoll(id);
+      return;
+    }
+    this.openAttackRoll(id);
   }
 
   openAttackRoll(attackId) {

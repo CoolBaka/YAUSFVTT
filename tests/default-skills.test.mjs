@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { missingDefaultSkills } from "../scripts/rules/default-skills.mjs";
+import {
+  defaultSkillDefinitions,
+  missingDefaultSkills,
+  normalizeDefaultSkills
+} from "../scripts/rules/default-skills.mjs";
 
 const defaults = [
   { id: "default-acrobatics", name: "Acrobatics" },
@@ -33,4 +37,23 @@ test("all present defaults produce no additions", () => {
     ], defaults),
     []
   );
+});
+
+test("hand-to-hand is the default fists skill", () => {
+  const definitions = defaultSkillDefinitions();
+  assert.equal(
+    definitions.find(skill => skill.id === "default-hand-to-hand")?.weaponDefault,
+    "fists"
+  );
+});
+
+test("only one skill can own each weapon default", () => {
+  const normalized = normalizeDefaultSkills([
+    { id: "a", name: "A", weaponDefault: "fists" },
+    { id: "b", name: "B", weaponDefault: "fists" },
+    { id: "c", name: "C", weaponDefault: "melee" }
+  ]);
+  assert.equal(normalized.filter(skill => skill.weaponDefault === "fists").length, 1);
+  assert.equal(normalized.find(skill => skill.id === "a").weaponDefault, "fists");
+  assert.equal(normalized.find(skill => skill.id === "b").weaponDefault, "");
 });

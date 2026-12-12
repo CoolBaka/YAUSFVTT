@@ -194,6 +194,9 @@
                         <strong>{{feature.name}}</strong>
                       </span>
                       <div class="content-actions feature-actions">
+                        {{#if @root.isEditable}}
+                          <i class="fa-solid fa-grip-vertical sort-drag-handle" draggable="true" data-sort-drag="feature" data-sort-id="{{feature.id}}" title="{{localize 'YAUS.Features.Drag'}}"></i>
+                        {{/if}}
                         {{#if feature.showTemporaryIcon}}
                           <span class="feature-expiry-icon" style="--yaus-feature-icon:url('{{feature.iconUrl}}')" aria-hidden="true"></span>
                         {{/if}}
@@ -232,7 +235,7 @@
           </div>
           {{#unless equippedCollapsed}}
             <div class="content-list equipped-list">
-            <article class="content-row equipped-row equipped-fists">
+            <article class="content-row equipped-row equipped-fists" style="order: -1">
               <i class="fa-solid fa-hand-fist equipped-type-icon" aria-hidden="true"></i>
               <div class="content-main">
                 <strong>{{localize "YAUS.Equipped.Fists"}}</strong>
@@ -243,7 +246,10 @@
             </article>
 
             {{#each customAttacks as |attack|}}
-              <article class="content-row equipped-row custom-attack">
+              <article class="content-row equipped-row custom-attack" data-attack-id="{{attack.id}}" data-sort-key="attack:{{attack.id}}" style="order: {{attack.sortOrder}}">
+                {{#if @root.isEditable}}
+                  <i class="fa-solid fa-grip-vertical sort-drag-handle" draggable="true" data-sort-drag="attack" data-sort-id="{{attack.id}}" title="{{localize 'YAUS.Equipped.Drag'}}"></i>
+                {{/if}}
                 <i class="{{attack.typeIcon}} equipped-type-icon" title="{{attack.typeLabel}}" aria-hidden="true"></i>
                 <div class="content-main">
                   <button type="button" class="inventory-name-button" data-action="editAttack" data-attack-id="{{attack.id}}">
@@ -266,7 +272,10 @@
             {{/each}}
 
             {{#each equippedItems as |item|}}
-              <article class="content-row equipped-row {{#if item.overLimit}}over-limit{{/if}}">
+              <article class="content-row equipped-row {{#if item.overLimit}}over-limit{{/if}}" data-item-id="{{item.id}}" data-sort-key="item:{{item.id}}" style="order: {{item.sortOrder}}">
+                {{#if @root.isEditable}}
+                  <i class="fa-solid fa-grip-vertical sort-drag-handle" draggable="true" data-sort-drag="item" data-sort-id="{{item.id}}" title="{{localize 'YAUS.Equipped.Drag'}}"></i>
+                {{/if}}
                 {{#if item.overLimit}}
                   <span class="equipped-warning" title="{{item.overLimitHint}}">!</span>
                 {{/if}}
@@ -345,12 +354,15 @@
             {{/if}}
             <div class="skills-list">
               {{#each skills as |skill|}}
-                <article class="skill-row {{#if skill.hasEffects}}has-effects{{/if}}">
+                <article class="skill-row {{#if skill.hasEffects}}has-effects{{/if}}" data-skill-id="{{skill.id}}">
                   {{#if skill.hasEffects}}
                     <i class="effect-indicator fa-solid fa-gear" title="{{localize 'YAUS.Effects.Indicator'}}: {{skill.effectSummary}}"></i>
                   {{/if}}
                   <div class="skill-main">
                     <div class="skill-title-row">
+                      {{#if @root.isEditable}}
+                        <i class="fa-solid fa-grip-vertical sort-drag-handle" draggable="true" data-sort-drag="skill" data-sort-id="{{skill.id}}" title="{{localize 'YAUS.Skills.Drag'}}"></i>
+                      {{/if}}
                       <button type="button" class="skill-name" data-action="rollSkill" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Roll.RollSkill'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
                         <span>{{skill.name}}</span>
                       </button>
@@ -529,8 +541,11 @@
             <h4 class="resource-group-title">{{localize "YAUS.ResourceType.natural"}}</h4>
             <div class="resource-list">
               {{#each naturalResources as |resource|}}
-                <article class="content-row resource-row">
+                <article class="content-row resource-row" data-resource-row-id="{{resource.id}}">
                   <div class="resource-main">
+                    {{#if @root.isEditable}}
+                      <i class="fa-solid fa-grip-vertical sort-drag-handle" draggable="true" data-sort-drag="resource" data-sort-id="{{resource.id}}" title="{{localize 'YAUS.Resources.Drag'}}"></i>
+                    {{/if}}
                     <strong>{{resource.name}}</strong>
                     <span class="resource-type-badge {{resource.type}}">{{resource.typeLabel}}</span>
                     {{#if resource.linkedItemName}}
@@ -569,8 +584,11 @@
             <h4 class="resource-group-title">{{localize "YAUS.ResourceType.ordinary"}}</h4>
             <div class="resource-list">
               {{#each ordinaryResources as |resource|}}
-                <article class="content-row resource-row">
+                <article class="content-row resource-row" data-resource-row-id="{{resource.id}}">
                   <div class="resource-main">
+                    {{#if @root.isEditable}}
+                      <i class="fa-solid fa-grip-vertical sort-drag-handle" draggable="true" data-sort-drag="resource" data-sort-id="{{resource.id}}" title="{{localize 'YAUS.Resources.Drag'}}"></i>
+                    {{/if}}
                     <strong>{{resource.name}}</strong>
                     <span class="resource-type-badge {{resource.type}}">{{resource.typeLabel}}</span>
                     {{#if resource.linkedItemName}}

@@ -244,6 +244,10 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
       features: new fields.ArrayField(featureSchema(), { required: true, initial: [] }),
       equipment: new fields.ArrayField(equipmentSchema(), { required: true, initial: [] }),
       attacks: new fields.ArrayField(customAttackSchema(), { required: true, initial: [] }),
+      equippedOrder: new fields.ArrayField(
+        new fields.StringField({ required: true, blank: false }),
+        { required: true, initial: [] }
+      ),
       theme: new fields.SchemaField({
         customized: new fields.BooleanField({ required: true, initial: false }),
         preset: new fields.StringField({ required: true, blank: false, initial: "custom" }),

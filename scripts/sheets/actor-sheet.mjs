@@ -56,11 +56,8 @@ import {
   collectSkillEffectTotals,
   effectiveSkillLevel
 } from "../rules/effects.mjs";
-import {
-  resourceMaxMode,
-  resourceMaxSource,
-  sortedResourceEntries
-} from "../helpers/resources.mjs";
+import { sortedResourceEntries, resourceMaxMode, resourceMaxSource } from "../helpers/resources.mjs";
+import { normalizeEquippedOrder } from "../helpers/equipment-order.mjs";
 import {
   COLOR_THEME_PRESETS,
   colorThemePresetOptions
@@ -80,6 +77,7 @@ import {
   deleteSkill,
   increaseParameter,
   increaseSkill,
+  reorderSkill,
   updateSkill,
   addSkill
 } from "../services/actor-advancement.mjs";
@@ -92,7 +90,10 @@ import {
   deleteFeature,
   deleteItem,
   deleteResource,
+  reorderEquippedRow,
+  reorderFeature,
   reorderInventoryItem,
+  reorderResource,
   sortInventory,
   toggleItemEquipped,
   updateAttack,
@@ -568,6 +569,15 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       attack: weaponAttackData(item, actor)
     }));
 
+    const equippedOrder = normalizeEquippedOrder(
+      system.equippedOrder,
+      system.attacks,
+      system.equipment
+    );
+    const equippedOrderIndex = new Map(
+      equippedOrder.map((token, index) => [token, index])
+    );
+
     const maxEquippedArmor = getMaxEquippedArmor();
     let armorCount = 0;
     const equippedItems = items
@@ -587,6 +597,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
           isWeapon: item.type === "weapon",
           armorBonus,
           overLimit,
+          sortOrder: equippedOrderIndex.get(`item:${item.id}`) ?? 0,
           overLimitHint: overLimit
             ? game.i18n.format("YAUS.Equipped.ArmorLimit", { count: maxEquippedArmor })
             : ""
@@ -596,6 +607,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       ...attack,
       typeIcon: itemTypeIcon("weapon", itemIcons),
       typeLabel: game.i18n.localize("YAUS.WeaponType.special"),
+      sortOrder: equippedOrderIndex.get(`attack:${attack.id}`) ?? 0,
       attack: customAttackData(attack, actor)
     }));
     const fists = fistsAttackData(actor);
@@ -792,6 +804,25 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         }));
       });
     }
+    for (const handle of this.element?.querySelectorAll("[data-sort-drag]") ?? []) {
+      handle.addEventListener("click", event => {
+        event.stopPropagation();
+      });
+      handle.addEventListener("dragstart", event => {
+        if (!this.isEditable || !event.dataTransfer) {
+          event.preventDefault();
+          return;
+        }
+        event.stopPropagation();
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", JSON.stringify({
+          type: "YausSort",
+          actorUuid: this.actor.uuid,
+          sortType: handle.dataset.sortDrag,
+          id: handle.dataset.sortId
+        }));
+      });
+    }
     for (const row of this.element?.querySelectorAll(".feature-row") ?? []) {
       row.addEventListener("keydown", event => {
         if (event.target !== row) return;
@@ -833,6 +864,67 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       }
       return handleInventoryTransferData(inventoryData, this.actor);
     }
+
+    let sortData = null;
+    try {
+      sortData = JSON.parse(event.dataTransfer?.getData("text/plain") ?? "null");
+    } catch {
+      sortData = null;
+    }
+    if (sortData?.type === "YausSort" && sortData.actorUuid === this.actor.uuid) {
+      if (["attack", "item"].includes(sortData.sortType)) {
+        const target = event.target?.closest?.("[data-sort-key]");
+        const sourceKey = `${sortData.sortType}:${sortData.id}`;
+        const targetKey = target?.dataset?.sortKey ?? "";
+        if (targetKey && targetKey !== sourceKey) {
+          try {
+            await reorderEquippedRow(this.actor, sourceKey, targetKey);
+          } catch (error) {
+            notifyError(error);
+          }
+        }
+        return true;
+      }
+
+      if (sortData.sortType === "resource") {
+        const targetRow = event.target?.closest?.("[data-resource-row-id]");
+        const targetId = targetRow?.dataset?.resourceRowId ?? "";
+        if (targetId && targetId !== sortData.id) {
+          try {
+            await reorderResource(this.actor, sortData.id, targetId);
+          } catch (error) {
+            notifyError(error);
+          }
+        }
+        return true;
+      }
+
+      const targetSpec = {
+        skill: {
+          selector: ".skill-row[data-skill-id]",
+          field: "skillId",
+          reorder: reorderSkill
+        },
+        feature: {
+          selector: ".feature-row[data-feature-id]",
+          field: "featureId",
+          reorder: reorderFeature
+        }
+      }[sortData.sortType];
+      const target = targetSpec
+        ? event.target?.closest?.(targetSpec.selector)
+        : null;
+      const targetId = target?.dataset?.[targetSpec?.field ?? ""];
+      if (targetSpec && targetId && targetId !== sortData.id) {
+        try {
+          await targetSpec.reorder(this.actor, sortData.id, targetId);
+        } catch (error) {
+          notifyError(error);
+        }
+      }
+      return true;
+    }
+
     return super._onDrop(event);
   }
 

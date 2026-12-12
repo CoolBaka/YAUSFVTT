@@ -16,6 +16,8 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Four stable base parameters plus GM-defined additional parameters.
 - Character creation points, confirmation, EXP advancement, and refunds.
 - Free-form ordinary/professional skills, features, and equipment.
+- Configurable default skills for Melee, Ranged, and Fists attacks.
+- Drag-handle ordering for skills, features, resources, equipped items, and custom attacks.
 - Bulk-add missing default skills to all player characters or NPCs without duplicates.
 - Custom 2d6 rolls with face mapping, critical results, modifiers, and optional difficulty.
 - Per-level skill mechanical changes and linked item/resource quantities.

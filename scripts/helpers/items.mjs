@@ -116,11 +116,14 @@ export function fistsAttackData(actor) {
   const definitions = getParameterDefinitions();
   const definition = definitions.find(entry => entry.id === "agi") ?? definitions[0];
   if (!definition) return null;
-  const skill = findDefaultSkill(
-    actor,
-    ["default-hand-to-hand"],
-    ["Hand-to-Hand", "Hand to Hand"]
-  );
+  const defaultFists = getDefaultSkills().find(skill => skill.weaponDefault === "fists") ?? null;
+  const skill = defaultFists
+    ? findDefaultSkill(actor, [defaultFists.id], [defaultFists.name])
+    : findDefaultSkill(
+      actor,
+      ["default-hand-to-hand"],
+      ["Hand-to-Hand", "Hand to Hand"]
+    );
   const attackParameters = ["agi", "str"]
     .map(id => definitions.find(entry => entry.id === id))
     .filter(Boolean);

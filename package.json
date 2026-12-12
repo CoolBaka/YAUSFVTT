@@ -1,6 +1,6 @@
 {
   "name": "yaus",
-  "version": "0.11.11",
+  "version": "0.12.0",
   "private": true,
   "type": "module",
   "description": "Yet Another Universal System for Foundry VTT",

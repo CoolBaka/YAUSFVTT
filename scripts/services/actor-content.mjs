@@ -8,6 +8,11 @@ import {
 import { YausRuleError } from "../rules/errors.mjs";
 import { normalizeEffects } from "../rules/effects.mjs";
 import {
+  normalizeEquippedOrder,
+  swapEquippedOrder
+} from "../helpers/equipment-order.mjs";
+import { swapEntriesById } from "../helpers/sortable.mjs";
+import {
   assertCanEdit,
   ensureSkillName,
   newId
@@ -67,6 +72,16 @@ export async function deleteFeature(actor, featureId) {
   });
 }
 
+/** Swap two feature positions without changing their data. */
+export async function reorderFeature(actor, featureId, targetId) {
+  assertCanEdit(actor);
+  const features = actor.system.toObject().features ?? [];
+  const next = swapEntriesById(features, featureId, targetId);
+  if (!next) return false;
+  await actor.update({ "system.features": next });
+  return true;
+}
+
 function normalizeResourceData(data, current = {}) {
   const pick = key => data[key] === undefined ? current[key] : data[key];
   const rawMax = pick("max");
@@ -110,6 +125,20 @@ export async function updateResource(actor, resourceId, patch = {}) {
   if (index < 0) throw new YausRuleError("unknownResource");
   resources[index] = normalizeResourceData(patch, resources[index]);
   await actor.update({ "system.customResources": resources });
+}
+
+/** Swap two same-type custom resources without changing their data. */
+export async function reorderResource(actor, resourceId, targetId) {
+  assertCanEdit(actor);
+  const resources = actor.system.toObject().customResources ?? [];
+  const source = resources.find(entry => entry.id === resourceId);
+  const target = resources.find(entry => entry.id === targetId);
+  const kind = resource => (resource?.type === "natural" ? "natural" : "ordinary");
+  if (!source || !target || kind(source) !== kind(target)) return false;
+  const next = swapEntriesById(resources, resourceId, targetId);
+  if (!next) return false;
+  await actor.update({ "system.customResources": next });
+  return true;
 }
 
 export async function deleteResource(actor, resourceId) {
@@ -239,6 +268,27 @@ export async function updateItem(actor, itemId, patch = {}) {
   await actor.update({ "system.equipment": equipment });
 }
 
+/** Swap two equipped-item positions without changing their data. */
+export async function reorderEquippedItem(actor, itemId, targetId) {
+  assertCanEdit(actor);
+  return reorderEquippedRow(actor, `item:${itemId}`, `item:${targetId}`);
+}
+
+/** Swap any two rows in the combined equipped items/attacks order. */
+export async function reorderEquippedRow(actor, sourceKey, targetKey) {
+  assertCanEdit(actor);
+  const system = actor.system.toObject();
+  const order = normalizeEquippedOrder(
+    system.equippedOrder,
+    system.attacks ?? [],
+    system.equipment ?? []
+  );
+  const next = swapEquippedOrder(order, sourceKey, targetKey);
+  if (!next) return false;
+  await actor.update({ "system.equippedOrder": next });
+  return true;
+}
+
 export async function deleteItem(actor, itemId) {
   assertCanEdit(actor);
   const equipment = actor.system.toObject().equipment ?? [];
@@ -322,4 +372,10 @@ export async function deleteAttack(actor, attackId) {
   await actor.update({
     "system.attacks": attacks.filter(entry => entry.id !== attackId)
   });
+}
+
+/** Swap two custom attack positions without changing their data. */
+export async function reorderAttack(actor, attackId, targetId) {
+  assertCanEdit(actor);
+  return reorderEquippedRow(actor, `attack:${attackId}`, `attack:${targetId}`);
 }
