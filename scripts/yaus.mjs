@@ -29,7 +29,10 @@ import {
 } from "./rules/parameters.mjs";
 import { computeDerived } from "./rules/derived.mjs";
 import { collectEffectTotals } from "./rules/effects.mjs";
-import { actorSkillsFromDefaults } from "./rules/default-skills.mjs";
+import {
+  actorSkillsFromDefaults,
+  applyAcrobaticsDodgeDefault
+} from "./rules/default-skills.mjs";
 import { applyGlobalAppearance } from "./helpers/theme.mjs";
 import { COLOR_THEME_PRESETS } from "./helpers/color-presets.mjs";
 import { resourceMaxValue } from "./helpers/resources.mjs";
@@ -57,6 +60,7 @@ import {
 import {
   handleAwaitTimeReplenishmentQuery,
   handleRevertTimeReplenishmentQuery,
+  handleTimeReplenishmentSequenceQuery,
   initializePhaseClockIntegration
 } from "./services/phase-clock.mjs";
 
@@ -183,6 +187,19 @@ async function migrateEndurancePerLevel() {
   await game.settings.set(SYSTEM_ID, SETTING_KEYS.DEFAULT_SKILLS_PER_LEVEL_MIGRATED, true);
 }
 
+/** Make Acrobatics the Dodge default for worlds saved before this pairing. */
+async function migrateAcrobaticsDodge() {
+  if (!game.user.isGM) return;
+  if (game.settings.get(SYSTEM_ID, SETTING_KEYS.ACROBATICS_DODGE_MIGRATED)) return;
+
+  const defaults = getDefaultSkills();
+  const nextDefaults = applyAcrobaticsDodgeDefault(defaults);
+  if (nextDefaults !== defaults) {
+    await game.settings.set(SYSTEM_ID, SETTING_KEYS.DEFAULT_SKILLS, nextDefaults);
+  }
+  await game.settings.set(SYSTEM_ID, SETTING_KEYS.ACROBATICS_DODGE_MIGRATED, true);
+}
+
 Hooks.on("renderActorDirectory", (app, element) => {
   installActorDirectoryDropTarget(app, element);
 });
@@ -224,6 +241,7 @@ Hooks.once("init", () => {
   CONFIG.queries["yaus.battlefieldMove"] = handleBattlefieldMoveQuery;
   CONFIG.queries["yaus.revertTimeReplenishment"] = handleRevertTimeReplenishmentQuery;
   CONFIG.queries["yaus.awaitTimeReplenishment"] = handleAwaitTimeReplenishmentQuery;
+  CONFIG.queries["yaus.timeReplenishmentSequence"] = handleTimeReplenishmentSequenceQuery;
 
   Hooks.on("preCreateToken", (token, data) => {
     if (!isYausActorType(token.actor?.type)) return;
@@ -487,6 +505,11 @@ Hooks.once("ready", async () => {
     await migrateEndurancePerLevel();
   } catch (error) {
     console.error("YAUS | Failed to migrate Endurance per-level effect", error);
+  }
+  try {
+    await migrateAcrobaticsDodge();
+  } catch (error) {
+    console.error("YAUS | Failed to migrate the Acrobatics Dodge default", error);
   }
   if (game.modules.get("barbrawl")?.active) {
     game.settings.registerMenu(SYSTEM_ID, BAR_BRAWL_MENU_ID, {

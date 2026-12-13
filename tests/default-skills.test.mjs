@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyAcrobaticsDodgeDefault,
   defaultSkillDefinitions,
   missingDefaultSkills,
   normalizeDefaultSkills
@@ -45,6 +46,43 @@ test("hand-to-hand is the default fists skill", () => {
     definitions.find(skill => skill.id === "default-hand-to-hand")?.weaponDefault,
     "fists"
   );
+});
+
+test("acrobatics is the default dodge skill", () => {
+  const definitions = defaultSkillDefinitions();
+  assert.equal(
+    definitions.find(skill => skill.id === "default-acrobatics")?.weaponDefault,
+    "dodge"
+  );
+  assert.equal(
+    normalizeDefaultSkills([
+      { id: "default-acrobatics", name: "Acrobatics" }
+    ])[0].weaponDefault,
+    "dodge"
+  );
+});
+
+test("legacy default lists gain the Acrobatics dodge pairing once", () => {
+  const legacy = [
+    { id: "default-acrobatics", name: "Acrobatics", weaponDefault: "" },
+    { id: "default-melee", name: "Melee", weaponDefault: "melee" }
+  ];
+  const migrated = applyAcrobaticsDodgeDefault(legacy);
+  assert.notEqual(migrated, legacy);
+  assert.equal(
+    migrated.find(skill => skill.id === "default-acrobatics").weaponDefault,
+    "dodge"
+  );
+  assert.equal(
+    migrated.find(skill => skill.id === "default-melee").weaponDefault,
+    "melee"
+  );
+
+  const custom = [
+    { id: "default-dodge", name: "Dodge", weaponDefault: "dodge" },
+    { id: "default-acrobatics", name: "Acrobatics", weaponDefault: "" }
+  ];
+  assert.equal(applyAcrobaticsDodgeDefault(custom), custom);
 });
 
 test("only one skill can own each weapon default", () => {

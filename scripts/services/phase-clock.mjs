@@ -1,4 +1,8 @@
-import { ACTOR_TYPES, SYSTEM_ID } from "../config.mjs";
+import {
+  ACTOR_TYPES,
+  SYSTEM_ID,
+  isNpcActorType
+} from "../config.mjs";
 import {
   currentPhaseClockPoint,
   isPhaseClockActive,
@@ -35,6 +39,7 @@ const replenishHistory = new Map();
 const replenishWaiters = new Map();
 const REPLENISH_HISTORY_LIMIT = 20;
 const REPLENISH_WAIT_TIMEOUT = 5000;
+let replenishSequence = 0;
 
 function replenishKey(current, previous = null) {
   const to = normalizeTimePoint(current);
@@ -45,50 +50,64 @@ function replenishKey(current, previous = null) {
     : `->${to.day}:${to.phase}`;
 }
 
-function resolveReplenishWaiters(key) {
+function resolveReplenishWaiters(key, result) {
   const waiters = replenishWaiters.get(key);
   if (!waiters) return;
-  replenishWaiters.delete(key);
-  for (const finish of waiters) finish(true);
+  for (const waiter of [...waiters]) {
+    if (result.sequence <= waiter.sinceSequence) continue;
+    waiters.delete(waiter);
+    waiter.finish(result.ok);
+  }
+  if (!waiters.size) replenishWaiters.delete(key);
 }
 
 function trackReplenish(current, previous, operation) {
   const key = replenishKey(current, previous);
   if (!key) return operation;
-  const settled = Promise.resolve(operation).then(() => true, () => true);
-  replenishHistory.set(key, settled);
-  settled.then(() => resolveReplenishWaiters(key));
+  const sequence = ++replenishSequence;
+  const promise = Promise.resolve(operation).then(
+    () => ({ ok: true, sequence }),
+    error => ({ ok: false, sequence, error })
+  );
+  replenishHistory.set(key, { sequence, promise });
+  promise.then(result => resolveReplenishWaiters(key, result));
   while (replenishHistory.size > REPLENISH_HISTORY_LIMIT) {
     replenishHistory.delete(replenishHistory.keys().next().value);
   }
   return operation;
 }
 
-async function waitForTrackedReplenishment(current, previous = null, timeout = REPLENISH_WAIT_TIMEOUT) {
+async function waitForTrackedReplenishment(current, previous = null, {
+  sinceSequence = 0,
+  timeout = REPLENISH_WAIT_TIMEOUT
+} = {}) {
   const key = replenishKey(current, previous);
   if (!key) return false;
   const existing = replenishHistory.get(key);
-  if (existing) {
-    await existing;
-    return true;
+  if (existing && existing.sequence > sinceSequence) {
+    const result = await existing.promise;
+    return result.ok;
   }
   return new Promise(resolve => {
     let done = false;
     let timer = null;
-    const finish = settled => {
-      if (done) return;
-      done = true;
-      if (timer !== null) clearTimeout(timer);
-      const waiters = replenishWaiters.get(key);
-      if (waiters) {
-        waiters.delete(finish);
-        if (!waiters.size) replenishWaiters.delete(key);
+    const waiter = {
+      sinceSequence,
+      finish: settled => {
+        if (done) return;
+        done = true;
+        if (timer !== null) clearTimeout(timer);
+        const waiters = replenishWaiters.get(key);
+        if (waiters) {
+          waiters.delete(waiter);
+          if (!waiters.size) replenishWaiters.delete(key);
+        }
+        resolve(settled);
       }
-      resolve(settled);
     };
-    timer = setTimeout(() => finish(false), timeout);
+    timer = setTimeout(() => waiter.finish(false), timeout);
     if (!replenishWaiters.has(key)) replenishWaiters.set(key, new Set());
-    replenishWaiters.get(key).add(finish);
+    replenishWaiters.get(key).add(waiter);
   });
 }
 
@@ -139,11 +158,16 @@ function writeCustomResourcesUpdate(changes, resources) {
   changes["system.customResources"] = resources;
 }
 
+/** Time-based recovery applies to characters, never to NPC actor types. */
+function isReplenishableActor(actor) {
+  return ACTOR_TYPES.includes(actor?.type) && !isNpcActorType(actor?.type);
+}
+
 /** Mark the current phase as the recovery anchor whenever a natural resource drops. */
 function onPreUpdateActor(actor, changes, options) {
   if (options?.yausSkipTimeReplenishReset) return;
   if (!isPhaseClockActive()) return;
-  if (!ACTOR_TYPES.includes(actor?.type)) return;
+  if (!isReplenishableActor(actor)) return;
   const currentResources = actor.system.toObject().customResources ?? [];
   const hasRecoveringResource = currentResources.some(resource =>
     resource.type === "natural" && resource.timeReplenish?.enabled);
@@ -176,7 +200,7 @@ async function primeReplenishClocks() {
   if (!now) return;
   const updates = [];
   for (const actor of globalThis.game?.actors ?? []) {
-    if (!ACTOR_TYPES.includes(actor?.type)) continue;
+    if (!isReplenishableActor(actor)) continue;
     const resources = actor.system.toObject().customResources ?? [];
     let changed = false;
     for (const resource of resources) {
@@ -205,7 +229,7 @@ async function applyReplenishment(current, previous = null) {
   };
   const updates = [];
   for (const actor of globalThis.game?.actors ?? []) {
-    if (!ACTOR_TYPES.includes(actor?.type)) continue;
+    if (!isReplenishableActor(actor)) continue;
     const resources = actor.system.toObject().customResources ?? [];
     let changed = false;
     for (const resource of resources) {
@@ -387,14 +411,22 @@ export function handlePhaseClockStateChanged({ current, previous } = {}) {
 /** Wait until the regeneration caused by a time change has finished. */
 export async function awaitTimeReplenishment(point, {
   previous = null,
-  timeout = REPLENISH_WAIT_TIMEOUT
+  timeout = REPLENISH_WAIT_TIMEOUT,
+  sinceSequence = null
 } = {}) {
   const target = normalizeTimePoint(point);
   if (!target) return false;
+  const baseline = sinceSequence === null || sinceSequence === undefined
+    ? await currentTimeReplenishmentSequence()
+    : Math.max(0, Math.trunc(Number(sinceSequence) || 0));
+  if (baseline === null) return false;
   if (globalThis.game?.user?.isGM && isPrimaryActiveGM()) {
-    const settled = await waitForTrackedReplenishment(target, previous, timeout);
+    const settled = await waitForTrackedReplenishment(target, previous, {
+      sinceSequence: baseline,
+      timeout
+    });
     if (!settled) {
-      console.warn("YAUS | Timed out waiting for time regeneration", target);
+      console.warn("YAUS | Time regeneration did not complete", target);
     }
     return settled;
   }
@@ -404,7 +436,9 @@ export async function awaitTimeReplenishment(point, {
   try {
     return await gm.query("yaus.awaitTimeReplenishment", {
       point: target,
-      previous: normalizeTimePoint(previous)
+      previous: normalizeTimePoint(previous),
+      sinceSequence: baseline,
+      timeout
     }, { timeout: timeout + 1000 });
   } catch (error) {
     console.warn("YAUS | Failed to wait for time regeneration", error);
@@ -412,12 +446,43 @@ export async function awaitTimeReplenishment(point, {
   }
 }
 
+/** Current GM-side regeneration sequence used to reject stale completions. */
+export async function currentTimeReplenishmentSequence() {
+  if (globalThis.game?.user?.isGM && isPrimaryActiveGM()) return replenishSequence;
+  const gm = globalThis.game?.users?.activeGM;
+  if (!gm?.active) return null;
+  try {
+    const sequence = await gm.query("yaus.timeReplenishmentSequence", {}, {
+      timeout: 5000
+    });
+    const number = Number(sequence);
+    return Number.isFinite(number) ? Math.max(0, Math.trunc(number)) : null;
+  } catch (error) {
+    console.warn("YAUS | Failed to read time regeneration sequence", error);
+    return null;
+  }
+}
+
 /** GM query handler that waits for a specific time change's regeneration. */
 export async function handleAwaitTimeReplenishmentQuery(data = {}, { user } = {}) {
-  if (!user?.isGM) throw new YausRuleError("noPermission");
+  if (!user) throw new YausRuleError("noPermission");
   const target = normalizeTimePoint(data.point);
   if (!target) return false;
-  return waitForTrackedReplenishment(target, normalizeTimePoint(data.previous));
+  const sinceSequence = Math.max(0, Math.trunc(Number(data.sinceSequence) || 0));
+  const timeout = Math.min(
+    REPLENISH_WAIT_TIMEOUT,
+    Math.max(1, Math.trunc(Number(data.timeout) || REPLENISH_WAIT_TIMEOUT))
+  );
+  return waitForTrackedReplenishment(target, normalizeTimePoint(data.previous), {
+    sinceSequence,
+    timeout
+  });
+}
+
+/** GM query handler returning the current regeneration acknowledgement sequence. */
+export function handleTimeReplenishmentSequenceQuery(data = {}, { user } = {}) {
+  if (!user) throw new YausRuleError("noPermission");
+  return replenishSequence;
 }
 
 /** Register YAUS's color presets in Phase Clock's theme dropdown. */
@@ -446,20 +511,32 @@ export async function applyRollTimeChange(rawChange) {
   if (!api) {
     throw new Error(globalThis.game.i18n.localize("YAUS.Errors.phaseClockUnavailable"));
   }
+  const startSequence = await currentTimeReplenishmentSequence();
+  if (startSequence === null) {
+    throw new YausRuleError("timeReplenishWaitFailed");
+  }
   const previousPoint = currentPhaseClockPoint();
   const result = change.direction === "revert"
     ? await api.reduceTime(change.phases)
     : await api.advanceTime(change.phases);
   const appliedPoint = normalizeTimePoint(result);
+  let replenished = true;
   if (appliedPoint
     && previousPoint
     && compareTimePoints(appliedPoint, previousPoint) !== 0) {
-    await awaitTimeReplenishment(appliedPoint, { previous: previousPoint });
+    replenished = await awaitTimeReplenishment(appliedPoint, {
+      previous: previousPoint,
+      sinceSequence: startSequence
+    });
+    if (!replenished) {
+      console.warn("YAUS | Time regeneration did not complete", appliedPoint);
+    }
   }
   return {
     ...change,
     previousPoint,
-    appliedPoint
+    appliedPoint,
+    replenished
   };
 }
 

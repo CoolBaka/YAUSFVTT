@@ -58,7 +58,8 @@ export const SETTING_KEYS = Object.freeze({
   DIALOG_THEME: "dialogTheme",
   COLOR_THEME_PRESET: "colorThemePreset",
   BAR_BRAWL_DEFAULTS: "barBrawlDefaults",
-  DEFAULT_SKILLS_PER_LEVEL_MIGRATED: "defaultSkillsPerLevelMigrated"
+  DEFAULT_SKILLS_PER_LEVEL_MIGRATED: "defaultSkillsPerLevelMigrated",
+  ACROBATICS_DODGE_MIGRATED: "acrobaticsDodgeMigrated"
 });
 
 export const DEFAULT_FISTS_DAMAGE_FORMULA = "{parameter} + {skill}";
@@ -374,6 +375,14 @@ export function registerSettings() {
 
   game.settings.register(SYSTEM_ID, SETTING_KEYS.DEFAULT_SKILLS_PER_LEVEL_MIGRATED, {
     name: "Default skills per-level migration",
+    scope: "world",
+    config: false,
+    type: Boolean,
+    default: false
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.ACROBATICS_DODGE_MIGRATED, {
+    name: "Acrobatics Dodge default migration",
     scope: "world",
     config: false,
     type: Boolean,

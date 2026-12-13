@@ -10,6 +10,7 @@ import {
 import { computeDerived } from "../rules/derived.mjs";
 import {
   collectEffectTotals,
+  collectSkillEffectTotals,
   combineStatModifiers,
   EFFECT_ATTACK_TYPES,
   EFFECT_CATEGORIES,
@@ -417,6 +418,11 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
       features: this.features ?? [],
       equipment: this.equipment ?? []
     });
+    const skillEffectTotals = collectSkillEffectTotals({
+      skills: this.skills ?? [],
+      features: this.features ?? [],
+      equipment: this.equipment ?? []
+    });
     const values = {};
     for (const definition of definitions) {
       const raw = Number(this.parameters?.[definition.id]);
@@ -443,7 +449,12 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
     derived.healthMax = Math.max(0, derived.healthMax);
     derived.stressMax = Math.max(0, derived.stressMax);
     derived.defense = Math.max(0, derived.defense);
-    derived.defense += dodgingDefenseBonus(this.dodging, this.skills, getDefaultSkills());
+    derived.defense += dodgingDefenseBonus(
+      this.dodging,
+      this.skills,
+      getDefaultSkills(),
+      skillEffectTotals
+    );
     derived.defense = Math.max(0, derived.defense);
     derived.fateMax = Math.max(
       0,

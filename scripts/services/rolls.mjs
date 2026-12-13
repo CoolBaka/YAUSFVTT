@@ -71,6 +71,13 @@ function signed(value) {
   return "+0";
 }
 
+function warnTimeReplenishmentFailure(change) {
+  if (change?.replenished !== false) return;
+  ui.notifications?.warn(
+    game.i18n.localize("YAUS.Errors.timeReplenishWaitFailed")
+  );
+}
+
 const activeMessageOperations = new Set();
 
 function beginMessageOperation(message) {
@@ -775,6 +782,7 @@ async function revertAppliedTimeChange(change, message = null) {
     direction: normalized.direction === "revert" ? "advance" : "revert",
     phases: normalized.phases
   });
+  warnTimeReplenishmentFailure(reversal);
   // Undo gains created by the original advance, or by the compensating advance
   // when the original roll reverted time. A compensating rewind creates none.
   const operation = normalized.direction === "advance"
@@ -818,7 +826,7 @@ export async function rollAttackDamage(baseFormula, additionalFormula, critConfi
   return {
     damage: {
       formula: [combined, extraFormula].filter(Boolean).join(" + "),
-      total: baseTotal * multiplier + extraTotal,
+      total: normalizedDamageTotal(baseTotal, extraTotal, multiplier),
       baseFormula: base || null,
       additionalFormula: additional || null,
       damageFormula: combined || null,
@@ -833,6 +841,32 @@ export async function rollAttackDamage(baseFormula, additionalFormula, critConfi
     },
     rolls
   };
+}
+
+function normalizedDamageTotal(baseTotal, extraTotal, multiplier) {
+  return (Number(baseTotal) || 0) * (Number(multiplier) || 1)
+    + (Number(extraTotal) || 0);
+}
+
+function damageFormulaFrom(damage) {
+  const combined = String(damage?.damageFormula ?? "").trim();
+  if (combined) return combined;
+  return [damage?.baseFormula, damage?.additionalFormula]
+    .map(value => String(value ?? "").trim())
+    .filter(Boolean)
+    .join(" + ");
+}
+
+function stripDamageTerm(formula, term) {
+  const text = String(formula ?? "").trim();
+  const value = String(term ?? "").trim();
+  if (!text || !value) return text;
+  if (text === value) return "";
+  const suffix = ` + ${value}`;
+  const prefix = `${value} + `;
+  if (text.endsWith(suffix)) return text.slice(0, -suffix.length).trim();
+  if (text.startsWith(prefix)) return text.slice(prefix.length).trim();
+  return text;
 }
 
 export async function rerollAttackDamage(previousDamage, critConfig, critical, {
@@ -850,14 +884,17 @@ export async function rerollAttackDamage(previousDamage, critConfig, critical, {
   const damage = { ...previousDamage };
   const crit = normalizeCriticalConfig(critConfig);
   const wasCritical = Boolean(damage.critical);
-  const damageFormula = String(
-    damage.damageFormula
-    ?? [damage.baseFormula, damage.additionalFormula].filter(Boolean).join(" + ")
-    ?? ""
-  ).trim() || null;
-  const baseTotal = Number.isFinite(Number(damage.baseTotal))
+  const damageFormula = damageFormulaFrom(damage);
+  const previousMultiplier = Number(damage.critMultiplier) || 1;
+  const hasBaseTotal = damage.baseTotal !== null
+    && damage.baseTotal !== undefined
+    && Number.isFinite(Number(damage.baseTotal));
+  let baseTotal = hasBaseTotal
     ? Number(damage.baseTotal)
-    : Number(damage.total) || 0;
+    : (Number(damage.total) || 0) - (Number(damage.critExtraTotal) || 0);
+  if (!hasBaseTotal && previousMultiplier > 1) {
+    baseTotal /= previousMultiplier;
+  }
   let extraFormula = String(damage.critExtraFormula ?? "").trim() || null;
   let extraTotal = Math.max(0, Number(damage.critExtraTotal) || 0);
   const rolls = [];
@@ -874,6 +911,7 @@ export async function rerollAttackDamage(previousDamage, critConfig, critical, {
         extraTotal = 0;
       }
     } else if (!critical) {
+      extraFormula = null;
       extraTotal = 0;
     }
   } else {
@@ -882,12 +920,23 @@ export async function rerollAttackDamage(previousDamage, critConfig, critical, {
   }
 
   const multiplier = criticalDamageMultiplier(crit, critical);
-  damage.formula = [damageFormula, extraFormula].filter(Boolean).join(" + ")
-    || damage.formula
-    || "";
+  let formula = [damageFormula, extraFormula].filter(Boolean).join(" + ");
+  if (!formula && damage.formula) {
+    formula = stripDamageTerm(
+      damage.formula,
+      damage.critExtraFormula || (wasCritical ? crit.damage : "")
+    );
+  }
+  const total = normalizedDamageTotal(baseTotal, extraTotal, multiplier);
+
+  if (!formula && total === 0) {
+    return { damage: null, rolls };
+  }
+
+  damage.formula = formula;
   damage.baseFormula = damage.baseFormula ?? null;
   damage.additionalFormula = damage.additionalFormula ?? null;
-  damage.damageFormula = damageFormula;
+  damage.damageFormula = damageFormula || null;
   damage.baseTotal = baseTotal;
   damage.critExtraFormula = extraFormula;
   damage.critExtraTotal = extraTotal;
@@ -896,7 +945,7 @@ export async function rerollAttackDamage(previousDamage, critConfig, critical, {
   damage.criticalText = multiplier > 1 ? "×2" : "";
   damage.critMode = crit.mode;
   damage.critEnabled = crit.enabled;
-  damage.total = baseTotal * multiplier + extraTotal;
+  damage.total = total;
   return { damage, rolls };
 }
 
@@ -1190,10 +1239,14 @@ export async function executeRoll(actor, {
   if (requestedTimeChange && shouldApplyTimeChange(requestedTimeChange, resolved.outcome)) {
     try {
       appliedTimeChange = await applyRollTimeChange(requestedTimeChange);
+      warnTimeReplenishmentFailure(appliedTimeChange);
     } catch (error) {
       console.error("YAUS | Failed to change Phase Clock time", error);
+      const detail = error instanceof YausRuleError
+        ? game.i18n.format(`YAUS.Errors.${error.code}`, error.data)
+        : error?.message ?? String(error);
       ui.notifications?.warn(game.i18n.format("YAUS.Errors.phaseClockTimeFailed", {
-        error: error?.message ?? String(error)
+        error: detail
       }));
     }
   }
@@ -1612,6 +1665,7 @@ async function rerollRollMessageInternal(message, actor, {
     if (timeChange) {
       if (shouldApplyTimeChange(timeChange, resolved.outcome)) {
         const applied = await applyRollTimeChange(timeChange);
+        warnTimeReplenishmentFailure(applied);
         timeChange = { ...applied, applied: true };
       } else {
         timeChange = { ...timeChange, applied: false, appliedPoint: null };

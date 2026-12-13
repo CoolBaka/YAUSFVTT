@@ -1,3 +1,5 @@
+import { MAX_SKILL_LEVEL } from "../config.mjs";
+
 /** Categories used by mechanical changes on skills, features, and items. */
 export const EFFECT_CATEGORIES = Object.freeze([
   "parameter",
@@ -174,6 +176,15 @@ export function collectSkillEffectTotals({ skills = [], features = [], equipment
 export function effectiveSkillLevel(skill, skillEffects) {
   const base = Math.max(0, Math.trunc(Number(skill?.level) || 0));
   return Math.max(0, base + Number(skillEffects?.changes?.[skill?.id] ?? 0));
+}
+
+/** Effective skill level after modifiers and effective per-skill limits. */
+export function effectiveSkillLevelWithLimits(skill, skillEffects) {
+  if (!skill) return 0;
+  const level = effectiveSkillLevel(skill, skillEffects);
+  const limit = skillEffects?.limits?.[skill.id];
+  const max = Math.min(MAX_SKILL_LEVEL, limit ?? MAX_SKILL_LEVEL);
+  return Math.max(0, Math.min(level, max));
 }
 
 /**

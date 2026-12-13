@@ -829,6 +829,7 @@
   "YAUS.Errors.originalResourceRestoreFailed": "Could not reapply the original roll resource cost for {resource}.",
   "YAUS.Errors.rerollRollbackFailed": "Could not revert the previous roll result for {actor}.",
   "YAUS.Errors.timeReplenishRevertFailed": "Could not revert time-based natural resource recovery.",
+  "YAUS.Errors.timeReplenishWaitFailed": "Time-based resource regeneration did not complete. Resources may not reflect the time change.",
   "YAUS.Errors.invalidBattlefieldField": "The selected battlefield field is invalid.",
   "YAUS.BarBrawl.Menu.Name": "Bar Brawl Integration",
   "YAUS.BarBrawl.Menu.Label": "Configure token resources",

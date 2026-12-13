@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.14.0 beta |
+| Current release | 0.14.1 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -503,6 +503,35 @@ Added and fixed in 0.14.0:
 - **NPC conversion base attack.** Converting an actor to NPC or Unnamed NPC adds
   the configured base attack without duplicating an existing matching attack.
 - **Verification.** 268 tests pass.
+
+## 0.14.1 Release
+
+Fixed in 0.14.1:
+
+- **Phase Clock regeneration acknowledgement.** Players can query the active GM
+  for regeneration completion. Waits are tied to a per-change sequence so stale
+  completions cannot satisfy repeated time transitions, and failed regeneration
+  is reported instead of being treated as success. Roll-driven time changes that
+  cannot confirm regeneration warn and retain the applied change for rollback;
+  changes are aborted before applying when the sequence baseline is unavailable.
+- **Critical damage re-rolls.** When a re-roll turns a critical result into a
+  non-critical one, the crit-only formula is removed from the displayed damage,
+  not just its numerical contribution. Crit-only damage with no base formula no
+  longer displays stale damage, and original and re-rolled totals share one
+  normalization path.
+- **Effective Dodge Defense.** Dodge Defense now uses the effective skill level
+  after skill modifiers and effective-level caps. Per-level mechanical scaling
+  continues to use stored levels to avoid circular dependencies.
+- **NPC regeneration exclusion.** Time-based natural resource regeneration,
+  recovery-clock priming, and recovery-clock anchoring now apply only to player
+  characters. NPC and Unnamed NPC actors are excluded, while gains recorded
+  before the change remain reversible through rollback.
+- **Acrobatics default Dodge skill.** Acrobatics now ships as the default Dodge
+  skill. Existing worlds without an assigned Dodge default receive a one-time
+  migration, and older definitions named Acrobatics infer the Dodge category.
+- **Regression coverage.** Added player-query/GM-handler integration tests,
+  stale-completion tests, critical formula normalization tests, effective Dodge
+  Defense tests, and NPC regeneration tests. 279 tests pass.
 
 ## 1.0 Remaining Work
 

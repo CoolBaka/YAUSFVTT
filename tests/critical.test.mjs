@@ -178,6 +178,8 @@ test("rerolled damage follows a changed critical outcome without a damage roll",
   );
   assert.equal(critical.damage.total, 8);
   assert.equal(critical.damage.critical, true);
+  assert.equal(critical.damage.formula, "1d6+1");
+  assert.equal(critical.damage.criticalText, "×2");
   assert.equal(critical.rolls.length, 0);
 
   const backToNormal = await rerollAttackDamage(
@@ -188,6 +190,8 @@ test("rerolled damage follows a changed critical outcome without a damage roll",
   );
   assert.equal(backToNormal.damage.total, 4);
   assert.equal(backToNormal.damage.critical, false);
+  assert.equal(backToNormal.damage.formula, "1d6+1");
+  assert.equal(backToNormal.damage.criticalText, "");
 });
 
 test("a newly critical add-damage reroll gains the critical formula", async () => {
@@ -200,6 +204,7 @@ test("a newly critical add-damage reroll gains the critical formula", async () =
   );
   assert.equal(critical.damage.total, 7);
   assert.equal(critical.damage.critExtraTotal, 3);
+  assert.equal(critical.damage.formula, "1d6+1 + 1d6");
   assert.equal(critical.rolls.length, 1);
 
   const backToNormal = await rerollAttackDamage(
@@ -210,6 +215,41 @@ test("a newly critical add-damage reroll gains the critical formula", async () =
   );
   assert.equal(backToNormal.damage.total, 4);
   assert.equal(backToNormal.damage.critExtraTotal, 0);
+  assert.equal(backToNormal.damage.formula, "1d6+1");
+  assert.equal(backToNormal.damage.formula.includes("1d6 + 1d6"), false);
+});
+
+test("a critical-only formula is removed when the result becomes non-critical", async () => {
+  const critical = await rollAttackDamage("", "", addDamage(), true);
+  assert.equal(critical.damage.formula, "1d6");
+  assert.equal(critical.damage.total, 3);
+
+  const normal = await rerollAttackDamage(
+    critical.damage,
+    addDamage(),
+    false,
+    { rerollDamage: false }
+  );
+  assert.equal(normal.damage, null);
+});
+
+test("damage formulas and totals return to their non-critical values", async () => {
+  const original = await rollAttackDamage("1d6+1", "", addDamage(), false);
+  const critical = await rerollAttackDamage(
+    original.damage,
+    addDamage(),
+    true,
+    { rerollDamage: false }
+  );
+  const back = await rerollAttackDamage(
+    critical.damage,
+    addDamage(),
+    false,
+    { rerollDamage: false }
+  );
+  assert.equal(back.damage.formula, original.damage.formula);
+  assert.equal(back.damage.total, original.damage.total);
+  assert.equal(back.damage.baseTotal, original.damage.baseTotal);
 });
 
 test("rerolling damage rolls the formula again with the current critical state", async () => {

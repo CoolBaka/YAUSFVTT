@@ -829,6 +829,7 @@
   "YAUS.Errors.originalResourceRestoreFailed": "Не удалось повторно списать исходную стоимость ресурса для {resource}.",
   "YAUS.Errors.rerollRollbackFailed": "Не удалось отменить предыдущий результат броска для {actor}.",
   "YAUS.Errors.timeReplenishRevertFailed": "Не удалось отменить восстановление природных ресурсов, вызванное изменением времени.",
+  "YAUS.Errors.timeReplenishWaitFailed": "Восстановление ресурсов по времени не завершилось. Ресурсы могут не учитывать изменение времени.",
   "YAUS.Errors.invalidBattlefieldField": "Выбрана недопустимая ячейка поля боя.",
   "YAUS.BarBrawl.Menu.Name": "Интеграция с Bar Brawl",
   "YAUS.BarBrawl.Menu.Label": "Настроить ресурсы токенов",

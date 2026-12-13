@@ -15,9 +15,11 @@ globalThis.CONST = {
 
 const {
   dodgingDefenseBonus,
+  defaultSkillDefinitions,
   normalizeDefaultSkills,
   weaponDefaultSkill
 } = await import("../scripts/rules/default-skills.mjs");
+const { collectSkillEffectTotals } = await import("../scripts/rules/effects.mjs");
 const { desiredTokenIcons } = await import("../scripts/services/token-icons.mjs");
 
 const defaults = [{
@@ -57,6 +59,51 @@ test("the Dodge status adds the designated skill level to Defense", () => {
   assert.equal(dodgingDefenseBonus(true, skills, defaults), 3);
   assert.equal(dodgingDefenseBonus(false, skills, defaults), 0);
   assert.equal(dodgingDefenseBonus(true, [], defaults), 0);
+});
+
+test("Acrobatics is the default skill for Dodge Defense", () => {
+  const skills = [{ id: "default-acrobatics", name: "Acrobatics", level: 3 }];
+  assert.equal(
+    dodgingDefenseBonus(true, skills, defaultSkillDefinitions()),
+    3
+  );
+});
+
+test("Dodge Defense uses effective levels, stored-level scaling, and limits", () => {
+  const skills = [{
+    id: "default-dodge",
+    name: "Dodge",
+    level: 2,
+    effects: [{
+      category: "skill",
+      target: "skill.default-dodge",
+      value: 1,
+      perLevel: true
+    }]
+  }];
+  const features = [{
+    effects: [
+      { category: "skill", target: "skill.default-dodge", value: 1 },
+      {
+        category: "skill",
+        target: "skill.default-dodge",
+        value: 4,
+        mode: "limitMax"
+      }
+    ]
+  }];
+  const skillEffects = collectSkillEffectTotals({ skills, features });
+  assert.equal(dodgingDefenseBonus(true, skills, defaults, skillEffects), 4);
+  assert.equal(dodgingDefenseBonus(false, skills, defaults, skillEffects), 0);
+});
+
+test("Dodge Defense caps an unbounded effective level", () => {
+  const skills = [{ id: "default-dodge", name: "Dodge", level: 2 }];
+  const features = [{
+    effects: [{ category: "skill", target: "skill.default-dodge", value: 10 }]
+  }];
+  const skillEffects = collectSkillEffectTotals({ skills, features });
+  assert.equal(dodgingDefenseBonus(true, skills, defaults, skillEffects), 6);
 });
 
 test("dodging adds a shield status icon to the token", () => {

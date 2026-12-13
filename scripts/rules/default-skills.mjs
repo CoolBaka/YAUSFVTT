@@ -1,4 +1,4 @@
-import { normalizeEffects } from "./effects.mjs";
+import { effectiveSkillLevelWithLimits, normalizeEffects } from "./effects.mjs";
 
 /**
  * Built-in default skills. `nameKey` is only used when the setting is first
@@ -10,7 +10,7 @@ const DEFAULT_DEFINITIONS = Object.freeze([
     name: "Acrobatics",
     nameKey: "YAUS.DefaultSkills.acrobatics",
     professional: false,
-    weaponDefault: "",
+    weaponDefault: "dodge",
     description: "",
     effects: []
   },
@@ -109,6 +109,9 @@ function inferWeaponDefault(raw, id, name) {
     || ["hand-to-hand", "hand to hand"].includes(name.toLowerCase())) {
     return "fists";
   }
+  if (id === "default-acrobatics" || name.toLowerCase() === "acrobatics") {
+    return "dodge";
+  }
   if (id === "default-dodge" || name.toLowerCase() === "dodge") return "dodge";
   return "";
 }
@@ -142,6 +145,19 @@ export function normalizeDefaultSkills(source) {
   return skills;
 }
 
+/** Give Acrobatics the Dodge default in worlds saved before it was built in. */
+export function applyAcrobaticsDodgeDefault(definitions) {
+  const skills = Array.isArray(definitions) ? definitions : [];
+  if (skills.some(skill => skill.weaponDefault === "dodge")) return skills;
+  const acrobatics = skills.find(skill =>
+    skill.id === "default-acrobatics" && !skill.weaponDefault
+  );
+  if (!acrobatics) return skills;
+  return skills.map(skill =>
+    skill === acrobatics ? { ...skill, weaponDefault: "dodge" } : skill
+  );
+}
+
 /** Materialize the default list as actor skill entries. */
 export function actorSkillsFromDefaults(definitions) {
   return (definitions ?? []).map(definition => ({
@@ -168,10 +184,11 @@ export function weaponDefaultSkill(skills, defaults, category) {
 }
 
 /** The Defense bonus granted by the Dodge status and designated Dodge skill. */
-export function dodgingDefenseBonus(dodging, skills, defaults) {
+export function dodgingDefenseBonus(dodging, skills, defaults, skillEffects = null) {
   if (!dodging) return 0;
   const skill = weaponDefaultSkill(skills, defaults, "dodge");
-  return Math.max(0, Math.trunc(Number(skill?.level) || 0));
+  if (!skill) return 0;
+  return effectiveSkillLevelWithLimits(skill, skillEffects);
 }
 
 /** Default skills that are absent from an actor, matching by ID or name. */
