@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  clearTimeReplenishClock,
+  clearTimeReplenishLastGain,
   compareTimePoints,
   defaultTimeReplenish,
   normalizeTimeReplenish,
@@ -8,7 +10,8 @@ import {
   replenishedValue,
   startTimeReplenishClock,
   timeReplenishConfigChanged,
-  timeReplenishDueTicks
+  timeReplenishDueTicks,
+  timeReplenishLastGain
 } from "../scripts/helpers/time-replenish.mjs";
 
 const counts = { "-1": 5, 0: 5, 1: 5, 2: 3, 3: 4, 4: 5, 5: 5, 6: 5, 7: 5, 8: 5 };
@@ -50,6 +53,33 @@ test("disabling time replenish clears the recovery clock", () => {
   const next = normalizeTimeReplenish({ enabled: false }, current);
   assert.equal(next.anchorDay, null);
   assert.equal(next.processedDay, null);
+});
+
+test("the latest actual recovery gain is stored and can be cleared", () => {
+  const config = normalizeTimeReplenish({
+    ...defaultTimeReplenish(),
+    enabled: true,
+    lastGainDay: 3,
+    lastGainPhase: 2,
+    lastGainBefore: 2,
+    lastGainAfter: 4
+  });
+  assert.deepEqual(timeReplenishLastGain(config), {
+    day: 3,
+    phase: 2,
+    before: 2,
+    after: 4
+  });
+  assert.equal(timeReplenishLastGain(clearTimeReplenishLastGain(config)), null);
+  assert.equal(timeReplenishLastGain({ ...config, lastGainAfter: 2 }), null);
+  assert.equal(
+    timeReplenishLastGain(startTimeReplenishClock(config, { day: 5, phase: 1 })).day,
+    3
+  );
+  assert.equal(
+    timeReplenishLastGain(clearTimeReplenishClock(config)),
+    null
+  );
 });
 
 test("phase steps cross variable phase counts without using phase length", () => {

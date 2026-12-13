@@ -13,7 +13,11 @@ export function defaultTimeReplenish() {
     anchorDay: null,
     anchorPhase: null,
     processedDay: null,
-    processedPhase: null
+    processedPhase: null,
+    lastGainDay: null,
+    lastGainPhase: null,
+    lastGainBefore: null,
+    lastGainAfter: null
   };
 }
 
@@ -49,6 +53,10 @@ export function normalizeTimeReplenish(raw, current = null) {
   const anchorPhase = nullableInteger(source.anchorPhase, { min: 0 });
   const processedDay = nullableInteger(source.processedDay);
   const processedPhase = nullableInteger(source.processedPhase, { min: 0 });
+  const lastGainDay = nullableInteger(source.lastGainDay);
+  const lastGainPhase = nullableInteger(source.lastGainPhase, { min: 0 });
+  const lastGainBefore = nullableInteger(source.lastGainBefore, { min: 0 });
+  const lastGainAfter = nullableInteger(source.lastGainAfter, { min: 0 });
   return {
     enabled,
     mode,
@@ -57,7 +65,11 @@ export function normalizeTimeReplenish(raw, current = null) {
     anchorDay: enabled ? anchorDay : null,
     anchorPhase: enabled ? anchorPhase : null,
     processedDay: enabled ? processedDay : null,
-    processedPhase: enabled ? processedPhase : null
+    processedPhase: enabled ? processedPhase : null,
+    lastGainDay: enabled ? lastGainDay : null,
+    lastGainPhase: enabled ? lastGainPhase : null,
+    lastGainBefore: enabled ? lastGainBefore : null,
+    lastGainAfter: enabled ? lastGainAfter : null
   };
 }
 
@@ -102,7 +114,40 @@ export function clearTimeReplenishClock(config) {
     anchorDay: null,
     anchorPhase: null,
     processedDay: null,
-    processedPhase: null
+    processedPhase: null,
+    lastGainDay: null,
+    lastGainPhase: null,
+    lastGainBefore: null,
+    lastGainAfter: null
+  };
+}
+
+/** The most recent actual recovery gain, including the world time it belongs to. */
+export function timeReplenishLastGain(config) {
+  const normalized = normalizeTimeReplenish(config);
+  if (
+    normalized.lastGainDay === null
+    || normalized.lastGainPhase === null
+    || normalized.lastGainBefore === null
+    || normalized.lastGainAfter === null
+    || normalized.lastGainAfter <= normalized.lastGainBefore
+  ) return null;
+  return {
+    day: normalized.lastGainDay,
+    phase: normalized.lastGainPhase,
+    before: normalized.lastGainBefore,
+    after: normalized.lastGainAfter
+  };
+}
+
+export function clearTimeReplenishLastGain(config) {
+  const normalized = normalizeTimeReplenish(config);
+  return {
+    ...normalized,
+    lastGainDay: null,
+    lastGainPhase: null,
+    lastGainBefore: null,
+    lastGainAfter: null
   };
 }
 

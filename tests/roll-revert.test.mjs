@@ -83,3 +83,21 @@ test("custom resource rollback never exceeds the resource maximum", async () => 
   ]);
   assert.equal(state.customResources[0].value, 5);
 });
+
+test("failed actor rollback throws instead of silently continuing", async () => {
+  state.health = 5;
+  const originalUpdate = actor.update;
+  actor.update = async () => {
+    throw new Error("write failed");
+  };
+  try {
+    await assert.rejects(
+      () => revertApplicationChanges([
+        { uuid: actor.uuid, kind: "health", before: 5, after: 3 }
+      ]),
+      /rerollRollbackFailed/
+    );
+  } finally {
+    actor.update = originalUpdate;
+  }
+});

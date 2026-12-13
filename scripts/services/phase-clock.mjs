@@ -8,13 +8,17 @@ import {
 } from "../helpers/phase-clock.mjs";
 import { yausPhaseClockThemes } from "../helpers/phase-clock-themes.mjs";
 import { resourceMaxValue } from "../helpers/resources.mjs";
+import { revertedValue } from "../helpers/roll-application.mjs";
 import {
+  clearTimeReplenishLastGain,
+  compareTimePoints,
   normalizeTimePoint,
   normalizeTimeReplenish,
   replenishedValue,
   startTimeReplenishClock,
   timeReplenishAnchor,
-  timeReplenishDueTicks
+  timeReplenishDueTicks,
+  timeReplenishLastGain
 } from "../helpers/time-replenish.mjs";
 
 let initialized = false;
@@ -120,7 +124,7 @@ async function primeReplenishClocks() {
 }
 
 /** Recover natural resources for the new world time. */
-async function replenishNaturalResources(current) {
+export async function replenishNaturalResources(current) {
   if (!isPrimaryActiveGM()) return;
   const now = normalizeTimePoint(current);
   if (!now) return;
@@ -141,22 +145,71 @@ async function replenishNaturalResources(current) {
       const due = timeReplenishDueTicks(config, now, countForDay);
       if (due <= 0) continue;
       const max = resourceMaxValue(resource, actor);
+      const before = Math.max(0, Number(resource.value) || 0);
       const value = replenishedValue({
-        value: resource.value,
+        value: before,
         max,
         mode: config.mode
       }, due);
       resource.value = value;
-      resource.timeReplenish = {
+      const nextConfig = {
         ...config,
         processedDay: now.day,
         processedPhase: now.phase
       };
+      if (value > before) {
+        nextConfig.lastGainDay = now.day;
+        nextConfig.lastGainPhase = now.phase;
+        nextConfig.lastGainBefore = before;
+        nextConfig.lastGainAfter = value;
+      }
+      resource.timeReplenish = nextConfig;
       changed = true;
     }
     if (changed) updates.push({ _id: actor.id, "system.customResources": resources });
   }
   if (updates.length) await Actor.updateDocuments(updates);
+}
+
+/**
+ * Undo the actual natural-resource gains produced by one applied time change.
+ * Only gains explicitly recorded at that target point are reverted.
+ */
+export async function revertTimeReplenishment(appliedPoint) {
+  const point = normalizeTimePoint(appliedPoint);
+  if (!point) return 0;
+  const updates = [];
+  let reverted = 0;
+  for (const actor of globalThis.game?.actors ?? []) {
+    if (!ACTOR_TYPES.includes(actor?.type)) continue;
+    const resources = actor.system.toObject().customResources ?? [];
+    let changed = false;
+    for (const resource of resources) {
+      if (resource.type !== "natural") continue;
+      const config = normalizeTimeReplenish(resource.timeReplenish);
+      if (!config.enabled) continue;
+      const gain = timeReplenishLastGain(config);
+      if (!gain || compareTimePoints(gain, point) !== 0) continue;
+      const current = Math.max(0, Number(resource.value) || 0);
+      const max = resourceMaxValue(resource, actor);
+      const next = revertedValue(
+        { before: gain.before, after: gain.after },
+        current,
+        { max, clampMax: true }
+      );
+      resource.value = next;
+      resource.timeReplenish = clearTimeReplenishLastGain(config);
+      reverted += 1;
+      changed = true;
+    }
+    if (changed) updates.push({ _id: actor.id, "system.customResources": resources });
+  }
+  try {
+    if (updates.length) await Actor.updateDocuments(updates);
+  } catch {
+    throw new Error(globalThis.game.i18n.localize("YAUS.Errors.timeReplenishRevertFailed"));
+  }
+  return reverted;
 }
 
 function onPhaseClockStateChanged({ current } = {}) {
@@ -193,12 +246,13 @@ export async function applyRollTimeChange(rawChange) {
   if (!api) {
     throw new Error(globalThis.game.i18n.localize("YAUS.Errors.phaseClockUnavailable"));
   }
-  if (change.direction === "revert") {
-    await api.reduceTime(change.phases);
-  } else {
-    await api.advanceTime(change.phases);
-  }
-  return change;
+  const result = change.direction === "revert"
+    ? await api.reduceTime(change.phases)
+    : await api.advanceTime(change.phases);
+  return {
+    ...change,
+    appliedPoint: normalizeTimePoint(result)
+  };
 }
 
 export function timeChangeText(change) {

@@ -122,6 +122,33 @@ const timeReplenishSchema = () => new fields.SchemaField({
     integer: true,
     min: 0,
     initial: null
+  }),
+  lastGainDay: new fields.NumberField({
+    required: false,
+    nullable: true,
+    integer: true,
+    initial: null
+  }),
+  lastGainPhase: new fields.NumberField({
+    required: false,
+    nullable: true,
+    integer: true,
+    min: 0,
+    initial: null
+  }),
+  lastGainBefore: new fields.NumberField({
+    required: false,
+    nullable: true,
+    integer: true,
+    min: 0,
+    initial: null
+  }),
+  lastGainAfter: new fields.NumberField({
+    required: false,
+    nullable: true,
+    integer: true,
+    min: 0,
+    initial: null
   })
 });
 

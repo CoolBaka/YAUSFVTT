@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.12.1 beta |
+| Current release | 0.12.2 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -392,6 +392,26 @@ Implemented in 0.12.1:
 - **Documentation cleanup.** Corrected the No Difficulty default, base-parameter
   creation/advancement limits, feature/equipment mechanical changes, skill
   edit/delete rules, and duplicate requirement IDs.
+
+## 0.12.2 Release
+
+Fixed in 0.12.2:
+
+- **Time-regeneration rollback.** Natural-resource recovery caused by a time
+  change is now recorded as actual before/after gains and reverted when a
+  re-roll rolls that time change back. Compensating advances from rolls that
+  originally reverted time are handled as well.
+- **Reroll transaction safety.** A re-roll now marks its chat message as rolling
+  before mutating state. Any failed rollback or application marks the message
+  failed, posts a visible warning, and blocks further re-rolls to prevent
+  duplicate refunds. Rollback, time reversion, critical EXP refund, and original
+  resource-cost restoration failures no longer continue silently.
+- **Critical EXP cooldown removal.** Refunding a critical award now replaces the
+  stored cooldown object with Foundry v14's forced replacement operator, so the
+  deleted cooldown key is actually removed.
+- **Regression coverage.** Added tests for time-regeneration rollback, gain-point
+  matching, failed rollback propagation, blocked reroll states, and forced
+  cooldown replacement. 202 tests pass.
 
 ## 1.0 Remaining Work
 
@@ -1716,6 +1736,13 @@ change the existing advancement, roll, or settings contracts except where stated
   bars are remapped by stable resource ID whenever resources are added, deleted,
   or reordered. Bars for deleted resources are cleared rather than retargeted.
   Renaming a resource does not change indexes.
+- **ROLL-031:** A re-roll is a guarded transaction. Before mutating state it
+  marks the message's `rerollState` as rolling. A failed rollback or application
+  marks it failed, posts a visible warning, and blocks further re-runs to prevent
+  duplicate refunds. Time rollback also undoes the actual natural-resource
+  recovery gains recorded for the reverted time change. Critical EXP cooldown
+  removal uses Foundry v14's forced replacement operator so the stored key is
+  actually deleted.
 - **EFFECT-007:** Per-level mechanical changes for skills always use the stored
   skill level. Effective levels, which include skill-level effects, only apply
   to rolls and skill checks; they never feed back into effect multipliers.

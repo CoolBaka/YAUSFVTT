@@ -50,6 +50,7 @@ import {
 } from "../helpers/phase-clock.mjs";
 import {
   applyRollTimeChange,
+  revertTimeReplenishment,
   timeChangeText
 } from "./phase-clock.mjs";
 
@@ -320,6 +321,13 @@ export function clearCritExpCooldown(flags, award) {
   return next;
 }
 
+/** Replace the stored crit-EXP flag object so a deleted cooldown key is actually removed. */
+export function critExpReplacement(flags, award) {
+  const next = clearCritExpCooldown(flags, award);
+  const replace = globalThis.foundry?.utils?._replace;
+  return typeof replace === "function" ? replace(next) : next;
+}
+
 async function awardCritExp(actor, resolved) {
   const type = critType(resolved.outcome);
   if (!type) return null;
@@ -344,25 +352,15 @@ async function refundCritExp(actor, award) {
   if (!amount) return;
   const current = Math.max(0, Number(actor.system.experience ?? 0));
   if (current < amount) {
-    await ChatMessage.create({
-      speaker: ChatMessage.getSpeaker({ actor }),
-      content: `
-        <div class="yaus chat-card system-warning">
-          <header class="system-warning-header">${game.i18n.localize("YAUS.Chat.System")}</header>
-          <p>${game.i18n.format("YAUS.Chat.CritExpRefundFailed", {
-            amount,
-            actor: escape(actor.name)
-          })}</p>
-        </div>
-      `,
-      style: CONST.CHAT_MESSAGE_STYLES.IC
+    throw new YausRuleError("critExpRefundFailed", {
+      amount,
+      actor: actor.name
     });
-    return;
   }
   const flags = actor.flags?.[SYSTEM_ID]?.critExp ?? {};
   await actor.update({
     "system.experience": current - amount,
-    [`flags.${SYSTEM_ID}.critExp`]: clearCritExpCooldown(flags, award)
+    [`flags.${SYSTEM_ID}.critExp`]: critExpReplacement(flags, award)
   });
 }
 
@@ -562,8 +560,10 @@ export async function revertApplicationChanges(changes = []) {
     if (!Object.keys(update).length) continue;
     try {
       await actor.update(update);
-    } catch (error) {
-      console.warn("YAUS | Failed to revert a roll consequence", error);
+    } catch {
+      throw new YausRuleError("rerollRollbackFailed", {
+        actor: actor.name
+      });
     }
   }
 }
@@ -571,20 +571,18 @@ export async function revertApplicationChanges(changes = []) {
 async function revertAppliedTimeChange(change) {
   const normalized = normalizeTimeChange(change);
   if (!normalized || change?.applied !== true) return false;
-  try {
-    await applyRollTimeChange({
-      trigger: normalized.trigger,
-      direction: normalized.direction === "revert" ? "advance" : "revert",
-      phases: normalized.phases
-    });
-    return true;
-  } catch (error) {
-    console.error("YAUS | Failed to revert Phase Clock time", error);
-    ui.notifications?.warn(game.i18n.format("YAUS.Errors.phaseClockTimeFailed", {
-      error: error?.message ?? String(error)
-    }));
-    return false;
-  }
+  const reversal = await applyRollTimeChange({
+    trigger: normalized.trigger,
+    direction: normalized.direction === "revert" ? "advance" : "revert",
+    phases: normalized.phases
+  });
+  // Undo gains created by the original advance, or by the compensating advance
+  // when the original roll reverted time. A compensating rewind creates none.
+  const gainPoint = normalized.direction === "advance"
+    ? change.appliedPoint
+    : reversal?.appliedPoint;
+  if (gainPoint) await revertTimeReplenishment(gainPoint);
+  return true;
 }
 
 export async function buildAttackTargets(targets, damage, resolved, {
@@ -929,9 +927,11 @@ export async function executeRoll(actor, {
             changes: application.changes.map(change => ({ ...change })),
             resourceCost: application.resourceCost ? { ...application.resourceCost } : null
           },
-          timeChange: requestedTimeChange
-            ? { ...requestedTimeChange, applied: Boolean(appliedTimeChange) }
-            : null,
+          timeChange: appliedTimeChange
+            ? { ...appliedTimeChange, applied: true }
+            : requestedTimeChange
+              ? { ...requestedTimeChange, applied: false }
+              : null,
           rolledAt: Date.now()
         }
       }
@@ -954,6 +954,51 @@ function assertRerollResourceAvailable(actor, resourceId, amount) {
   }
 }
 
+async function setRerollState(message, state) {
+  await message.update({
+    flags: {
+      [SYSTEM_ID]: {
+        roll: {
+          rerollState: state
+        }
+      }
+    }
+  });
+}
+
+async function reportRerollFailure(message, error) {
+  const detail = error instanceof YausRuleError
+    ? game.i18n.format(`YAUS.Errors.${error.code}`, error.data)
+    : error?.message ?? String(error);
+  try {
+    await setRerollState(message, {
+      status: "failed",
+      at: Date.now(),
+      error: detail
+    });
+  } catch {
+    // The original flag state remains blocked if even the failure marker cannot be written.
+  }
+  try {
+    await ChatMessage.create({
+      speaker: message.speaker,
+      whisper: message.whisper,
+      blind: Boolean(message.blind),
+      content: `
+        <div class="yaus chat-card system-warning">
+          <header class="system-warning-header">${game.i18n.localize("YAUS.Chat.System")}</header>
+          <p>${game.i18n.format("YAUS.Chat.RerollIncomplete", { error: escape(detail) })}</p>
+        </div>
+      `,
+      style: CONST.CHAT_MESSAGE_STYLES.IC
+    });
+  } catch {
+    // Notifications below still make the failure visible.
+  }
+  ui.notifications?.error(game.i18n.localize("YAUS.Errors.rerollBlocked"));
+  return detail;
+}
+
 /**
  * Re-roll one or both dice of an existing roll card.
  */
@@ -968,6 +1013,9 @@ export async function rerollRollMessage(message, actor, {
   if (!actor || (!actor.isOwner && !game.user.isGM)) throw new YausRuleError("noPermission");
   const definition = getParameterDefinitions().find(entry => entry.id === flags.parameterId);
   if (!definition) throw new YausRuleError("unknownParameter");
+  if (flags.rerollState?.status === "rolling" || flags.rerollState?.status === "failed") {
+    throw new YausRuleError("rerollBlocked");
+  }
 
   const previousApplication = flags.application ?? null;
   const recordedCost = previousApplication?.resourceCost;
@@ -981,224 +1029,218 @@ export async function rerollRollMessage(message, actor, {
 
   // Check the new re-roll cost before reverting anything.
   assertRerollResourceAvailable(actor, resourceId, amount);
+  await setRerollState(message, { status: "rolling", at: Date.now() });
 
-  // Each reroll reverts the latest applied result, never the original result
-  // repeatedly. Reroll costs are stored separately and are never refunded.
-  if (previousApplication?.changes?.length) {
-    await revertApplicationChanges(previousApplication.changes);
-  }
+  try {
+    // Each reroll reverts the latest applied result, never the original result
+    // repeatedly. Reroll costs are stored separately and are never refunded.
+    if (previousApplication?.changes?.length) {
+      await revertApplicationChanges(previousApplication.changes);
+    }
 
-  let timeChange = normalizeTimeChange(flags.timeChange)
-    ? { ...flags.timeChange }
-    : null;
-  let timeRevertFailed = false;
-  if (timeChange?.applied) {
-    const reverted = await revertAppliedTimeChange(timeChange);
-    if (reverted) timeChange.applied = false;
-    else timeRevertFailed = true;
-  }
+    let timeChange = normalizeTimeChange(flags.timeChange)
+      ? { ...flags.timeChange }
+      : null;
+    if (timeChange?.applied) {
+      await revertAppliedTimeChange(timeChange);
+      timeChange.applied = false;
+    }
 
-  if (flags.critExp?.amount) await refundCritExp(actor, flags.critExp);
+    if (flags.critExp?.amount) await refundCritExp(actor, flags.critExp);
 
-  // The original roll's resource cost is restored so the new result can record
-  // and apply it again.
-  if (nextApplication.resourceCost) {
-    let restored = false;
-    try {
-      const result = await spendCustomResourceForRoll(
+    // The original roll's resource cost is restored so the new result can record
+    // and apply it again.
+    if (nextApplication.resourceCost) {
+      const restored = await spendCustomResourceForRoll(
         actor,
         nextApplication.resourceCost.id,
         nextApplication.resourceCost.cost,
         nextApplication.changes,
         { strict: false }
       );
-      restored = Boolean(result);
       if (!restored) {
-        console.warn("YAUS | Could not restore the original roll resource cost");
+        throw new YausRuleError("originalResourceRestoreFailed", {
+          resource: nextApplication.resourceCost.name
+        });
       }
-    } catch (error) {
-      console.warn("YAUS | Failed to restore the original roll resource cost", error);
     }
-    if (!restored) nextApplication.resourceCost = null;
-  }
 
-  // Penalties use the reverted state, but not the re-roll cost itself.
-  const penalties = rollPenalties(actor);
-  const spent = await spendActorResource(actor, resourceId, amount);
+    // Penalties use the reverted state, but not the re-roll cost itself.
+    const penalties = rollPenalties(actor);
+    const spent = await spendActorResource(actor, resourceId, amount);
 
-  const { roll: rerolledRoll, rawDice: rolledDice } = await rollDice();
-  const previous = Array.isArray(flags.rawDice) ? flags.rawDice : [1, 1];
-  const rawDice = dice === "first"
-    ? [rolledDice[0], previous[1]]
-    : dice === "second"
-      ? [previous[0], rolledDice[1]]
-      : rolledDice;
+    const { roll: rerolledRoll, rawDice: rolledDice } = await rollDice();
+    const previous = Array.isArray(flags.rawDice) ? flags.rawDice : [1, 1];
+    const rawDice = dice === "first"
+      ? [rolledDice[0], previous[1]]
+      : dice === "second"
+        ? [previous[0], rolledDice[1]]
+        : rolledDice;
 
-  const modifier = Number(flags.modifier ?? 0);
-  const rangeModifier = Number(flags.range?.modifier ?? 0);
-  const totalModifier = modifier
-    + penalties.fatePenalty
-    - penalties.stressPenalty
-    + penalties.effectModifier;
-  const resolved = resolveRoll({
-    rawDice,
-    parameterValue: Number(flags.parameterValue ?? 0),
-    skillLevel: Number(flags.skill?.level ?? 0),
-    modifier: totalModifier,
-    rangeModifier,
-    difficulty: flags.difficulty ?? null
-  });
+    const modifier = Number(flags.modifier ?? 0);
+    const rangeModifier = Number(flags.range?.modifier ?? 0);
+    const totalModifier = modifier
+      + penalties.fatePenalty
+      - penalties.stressPenalty
+      + penalties.effectModifier;
+    const resolved = resolveRoll({
+      rawDice,
+      parameterValue: Number(flags.parameterValue ?? 0),
+      skillLevel: Number(flags.skill?.level ?? 0),
+      modifier: totalModifier,
+      rangeModifier,
+      difficulty: flags.difficulty ?? null
+    });
 
-  let damage = flags.damage ? { ...flags.damage } : null;
-  let damageRoll = null;
-  if (rerollDamage && damage?.formula && Roll.validate(damage.formula)) {
-    damageRoll = new Roll(damage.formula);
-    await damageRoll.evaluate();
-    damage = { formula: damage.formula, total: damageRoll.total };
-  }
+    let damage = flags.damage ? { ...flags.damage } : null;
+    let damageRoll = null;
+    if (rerollDamage && damage?.formula && Roll.validate(damage.formula)) {
+      damageRoll = new Roll(damage.formula);
+      await damageRoll.evaluate();
+      damage = { formula: damage.formula, total: damageRoll.total };
+    }
 
-  // A re-roll does not add a roll to the message, so Dice So Nice cannot
-  // intercept it. Animate the new dice explicitly and only update the card
-  // once they have landed.
-  hideUnusedRerollDice(rerolledRoll, dice);
-  await animateDiceSoNiceRolls([rerolledRoll, damageRoll], {
-    user: message.author ?? game.user,
-    whisper: message.whisper,
-    blind: Boolean(message.blind),
-    messageId: message.id,
-    speaker: message.speaker ?? null
-  });
+    // A re-roll does not add a roll to the message, so Dice So Nice cannot
+    // intercept it. Animate the new dice explicitly and only update the card
+    // once they have landed.
+    hideUnusedRerollDice(rerolledRoll, dice);
+    await animateDiceSoNiceRolls([rerolledRoll, damageRoll], {
+      user: message.author ?? game.user,
+      whisper: message.whisper,
+      blind: Boolean(message.blind),
+      messageId: message.id,
+      speaker: message.speaker ?? null
+    });
 
-  const attackTargets = flags.isAttack
-    ? await buildAttackTargets(
-      foundry.utils.deepClone(flags.targets ?? []),
-      damage,
-      resolved,
+    const attackTargets = flags.isAttack
+      ? await buildAttackTargets(
+        foundry.utils.deepClone(flags.targets ?? []),
+        damage,
+        resolved,
+        {
+          attacker: actor,
+          attackKind: flags.melee ? "melee" : "ranged",
+          range: null,
+          fallbackRangeModifier: rangeModifier,
+          fallbackRangeId: flags.range?.id ?? null,
+          changes: nextApplication.changes
+        }
+      )
+      : [];
+    const targetSummary = flags.isAttack
+      ? buildTargetSummary(attackTargets)
+      : (flags.targetSummary ?? []);
+    const rangeDisabledWarning = flags.isAttack
+      ? attackTargets.some(target => target.rangeDisabled)
+      : Boolean(flags.rangeDisabled);
+    const critExp = await awardCritExp(actor, resolved);
+
+    if (timeChange) {
+      if (shouldApplyTimeChange(timeChange, resolved.outcome)) {
+        const applied = await applyRollTimeChange(timeChange);
+        timeChange = { ...applied, applied: true };
+      } else {
+        timeChange = { ...timeChange, applied: false, appliedPoint: null };
+      }
+    }
+
+    const newDice = dice === "first"
+      ? [rawDice[0]]
+      : dice === "second"
+        ? [rawDice[1]]
+        : [rawDice[0], rawDice[1]];
+    const rerolls = [
+      ...(flags.rerolls ?? []),
       {
-        attacker: actor,
-        attackKind: flags.melee ? "melee" : "ranged",
-        range: null,
-        fallbackRangeModifier: rangeModifier,
-        fallbackRangeId: flags.range?.id ?? null,
-        changes: nextApplication.changes
+        resourceId: spent.id,
+        resourceName: spent.name,
+        amount: spent.amount,
+        dice,
+        newDice,
+        at: Date.now()
       }
-    )
-    : [];
-  const targetSummary = flags.isAttack
-    ? buildTargetSummary(attackTargets)
-    : (flags.targetSummary ?? []);
-  const rangeDisabledWarning = flags.isAttack
-    ? attackTargets.some(target => target.rangeDisabled)
-    : Boolean(flags.rangeDisabled);
-  const critExp = await awardCritExp(actor, resolved);
-
-  if (timeChange && !timeRevertFailed) {
-    if (shouldApplyTimeChange(timeChange, resolved.outcome)) {
-      try {
-        await applyRollTimeChange(timeChange);
-        timeChange.applied = true;
-      } catch (error) {
-        console.error("YAUS | Failed to change Phase Clock time", error);
-        ui.notifications?.warn(game.i18n.format("YAUS.Errors.phaseClockTimeFailed", {
-          error: error?.message ?? String(error)
-        }));
-        timeChange.applied = false;
+    ];
+    const resourceDisplay = flags.resource ? { ...flags.resource } : null;
+    if (resourceDisplay?.id) {
+      const current = (actor.system.customResources ?? [])
+        .find(resource => resource.id === resourceDisplay.id);
+      if (current) {
+        resourceDisplay.remaining = Math.max(0, Number(current.value) || 0);
       }
-    } else {
-      timeChange.applied = false;
     }
+    const tokenImages = await getWildcardTokenImages(actor);
+
+    const context = buildCardContext({
+      actor,
+      definition,
+      skill: flags.skill,
+      resolved,
+      modifier,
+      fatePenalty: penalties.fatePenalty,
+      stressPenalty: penalties.stressPenalty,
+      effectModifier: penalties.effectModifier,
+      range: null,
+      distanceBand: flags.range?.id ?? null,
+      rangeModifier,
+      damage,
+      attackTargets,
+      targetSummary,
+      resource: resourceDisplay,
+      isAttack: Boolean(flags.isAttack),
+      attackName: flags.attackName ?? "",
+      meleeWarning: Boolean(flags.meleeWarning),
+      rangeDisabledWarning,
+      critExp,
+      rerolls,
+      timeChange: timeChange?.applied
+        ? { ...timeChange, text: timeChangeText(timeChange) }
+        : null,
+      tokenImages
+    });
+    const content = await renderRollCard(context);
+
+    const nextFlags = {
+      ...flags,
+      rawDice: resolved.rawDice,
+      mappedDice: resolved.mappedDice,
+      diceTotal: resolved.diceTotal,
+      total: resolved.total,
+      criticalSuccess: resolved.criticalSuccess,
+      criticalFailure: resolved.criticalFailure,
+      outcome: resolved.outcome,
+      fatePenalty: penalties.fatePenalty,
+      stressPenalty: penalties.stressPenalty,
+      effectModifier: penalties.effectModifier,
+      damage: damage ? { ...damage } : null,
+      targets: attackTargets,
+      targetSummary,
+      rangeDisabled: rangeDisabledWarning,
+      critExp: critExp ? { ...critExp } : null,
+      rerolls,
+      application: {
+        changes: nextApplication.changes.map(change => ({ ...change })),
+        resourceCost: nextApplication.resourceCost ? { ...nextApplication.resourceCost } : null
+      },
+      resource: resourceDisplay,
+      timeChange,
+      melee: Boolean(flags.melee),
+      rerollState: null,
+      rerolledAt: Date.now()
+    };
+
+    await message.update({
+      content,
+      flags: {
+        [SYSTEM_ID]: {
+          roll: nextFlags
+        }
+      }
+    });
+    return { resolved, spent };
+  } catch (error) {
+    const detail = await reportRerollFailure(message, error);
+    throw new YausRuleError("rerollIncomplete", {
+      error: detail
+    });
   }
-
-  const newDice = dice === "first"
-    ? [rawDice[0]]
-    : dice === "second"
-      ? [rawDice[1]]
-      : [rawDice[0], rawDice[1]];
-  const rerolls = [
-    ...(flags.rerolls ?? []),
-    {
-      resourceId: spent.id,
-      resourceName: spent.name,
-      amount: spent.amount,
-      dice,
-      newDice,
-      at: Date.now()
-    }
-  ];
-  const resourceDisplay = flags.resource ? { ...flags.resource } : null;
-  if (resourceDisplay?.id) {
-    const current = (actor.system.customResources ?? [])
-      .find(resource => resource.id === resourceDisplay.id);
-    if (current) {
-      resourceDisplay.remaining = Math.max(0, Number(current.value) || 0);
-    }
-  }
-  const tokenImages = await getWildcardTokenImages(actor);
-
-  const context = buildCardContext({
-    actor,
-    definition,
-    skill: flags.skill,
-    resolved,
-    modifier,
-    fatePenalty: penalties.fatePenalty,
-    stressPenalty: penalties.stressPenalty,
-    effectModifier: penalties.effectModifier,
-    range: null,
-    distanceBand: flags.range?.id ?? null,
-    rangeModifier,
-    damage,
-    attackTargets,
-    targetSummary,
-    resource: resourceDisplay,
-    isAttack: Boolean(flags.isAttack),
-    attackName: flags.attackName ?? "",
-    meleeWarning: Boolean(flags.meleeWarning),
-    rangeDisabledWarning,
-    critExp,
-    rerolls,
-    timeChange: timeChange?.applied
-      ? { ...timeChange, text: timeChangeText(timeChange) }
-      : null,
-    tokenImages
-  });
-  const content = await renderRollCard(context);
-
-  const nextFlags = {
-    ...flags,
-    rawDice: resolved.rawDice,
-    mappedDice: resolved.mappedDice,
-    diceTotal: resolved.diceTotal,
-    total: resolved.total,
-    criticalSuccess: resolved.criticalSuccess,
-    criticalFailure: resolved.criticalFailure,
-    outcome: resolved.outcome,
-    fatePenalty: penalties.fatePenalty,
-    stressPenalty: penalties.stressPenalty,
-    effectModifier: penalties.effectModifier,
-    damage: damage ? { ...damage } : null,
-    targets: attackTargets,
-    targetSummary,
-    rangeDisabled: rangeDisabledWarning,
-    critExp: critExp ? { ...critExp } : null,
-    rerolls,
-    application: {
-      changes: nextApplication.changes.map(change => ({ ...change })),
-      resourceCost: nextApplication.resourceCost ? { ...nextApplication.resourceCost } : null
-    },
-    resource: resourceDisplay,
-    timeChange,
-    melee: Boolean(flags.melee),
-    rerolledAt: Date.now()
-  };
-
-  await message.update({
-    content,
-    flags: {
-      [SYSTEM_ID]: {
-        roll: nextFlags
-      }
-    }
-  });
-  return { resolved, spent };
 }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   clearCritExpCooldown,
   critExpCooldownActive,
+  critExpReplacement,
   critType
 } from "../scripts/services/rolls.mjs";
 
@@ -34,4 +35,24 @@ test("refunding a rerolled crit clears only that crit cooldown", () => {
 
   const legacy = clearCritExpCooldown(flags, { type: "crit" });
   assert.deepEqual(legacy, { critFail: 2000 });
+});
+
+test("crit cooldown refunds use Foundry's forced replacement operator", () => {
+  const original = globalThis.foundry;
+  globalThis.foundry = {
+    utils: {
+      _replace: value => ({ replaced: value })
+    }
+  };
+  try {
+    const replacement = critExpReplacement(
+      { crit: 1000, critFail: 2000 },
+      { type: "crit", at: 1000 }
+    );
+    assert.deepEqual(replacement, {
+      replaced: { critFail: 2000 }
+    });
+  } finally {
+    globalThis.foundry = original;
+  }
 });
