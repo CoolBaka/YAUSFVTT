@@ -16,6 +16,7 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Four stable base parameters plus GM-defined additional parameters.
 - Character creation points, confirmation, EXP advancement, and refunds.
 - Free-form ordinary/professional skills, features, and equipment.
+- NPC and Unnamed NPC parameter and skill changes are free and do not consume EXP.
 - Configurable default skills for Melee, Ranged, Fists, and Dodge attacks.
 - Natural base attack for NPCs and Unnamed NPCs, configurable globally and bulk-applied to existing actors.
 - Drag-handle ordering for skills, features, resources, equipped items, and custom attacks.

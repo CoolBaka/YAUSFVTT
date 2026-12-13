@@ -2345,6 +2345,21 @@
   color: var(--yaus-dialog-text, #191813);
 }
 
+.yaus-input-dialog .yaus-dialog-body .crit-config {
+  border-color: color-mix(in srgb, var(--yaus-dialog-text, #191813) 25%, transparent);
+  background: var(--yaus-dialog-field-bg, #fffdf7);
+  color: var(--yaus-dialog-text, #191813);
+}
+
+.yaus-input-dialog .yaus-dialog-body .crit-config legend {
+  background: var(--yaus-dialog-bg, #f5efe0);
+  color: var(--yaus-dialog-text, #191813);
+}
+
+.yaus-input-dialog .yaus-dialog-body .crit-config .checkbox-field {
+  color: var(--yaus-dialog-text, #191813);
+}
+
 /* Theme and biography ----------------------------------------------------- */
 
 .theme-grid {
@@ -2826,7 +2841,16 @@
 
 .yaus-dialog-body input[type="checkbox"],
 .yaus.roll-dialog input[type="checkbox"] {
-  accent-color: var(--yaus-accent);
+  --checkbox-background-color: color-mix(
+    in srgb,
+    var(--yaus-dialog-text, #191813) 35%,
+    var(--yaus-dialog-field-bg, #fffdf7)
+  );
+  --checkbox-checked-color: var(--yaus-dialog-positive, #2f6a45);
+  --checkbox-checkmark-color: var(--yaus-dialog-field-bg, #fffdf7);
+  --checkbox-font-weight: bold;
+  --input-focus-outline-color: var(--yaus-dialog-positive, #2f6a45);
+  accent-color: var(--yaus-dialog-positive, #2f6a45);
 }
 
 .yaus.roll-dialog .dialog-footer .primary-button,

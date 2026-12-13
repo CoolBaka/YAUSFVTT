@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.14.2 beta |
+| Current release | 0.14.3 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -554,6 +554,22 @@ Added and fixed in 0.14.2:
   migrated once while custom icons are preserved.
 - **Regression coverage.** Added per-sheet rename, bulk rename, default
   formula/icon, and legacy migration tests. 290 tests pass.
+
+## 0.14.3 Release
+
+Fixed in 0.14.3:
+
+- **Free NPC advancement.** NPC and Unnamed NPC parameter and skill changes no
+  longer require or spend EXP or creation points. The sheet's plus/minus
+  controls, skill edits, and skill deletion now match the existing free NPC
+  display; normal minima, maxima, and skill limits still apply. Player characters
+  continue to use EXP normally.
+- **On crit dialog styling.** The critical-result section in item and attack
+  dialogs now uses the active dialog theme instead of Foundry's dark fallback
+  panel. The legend, text, and checkboxes are readable and themed, including the
+  checked state and focus outline.
+- **Regression coverage.** Added NPC parameter/skill advancement tests,
+  including both NPC types and creation-phase behavior. 295 tests pass.
 
 ## 1.0 Remaining Work
 

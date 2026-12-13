@@ -58,17 +58,19 @@ export async function increaseParameter(actor, parameterId) {
   );
   if (value >= max) throw new YausRuleError("parameterAtMaximum");
 
-  const multiplier = currentMultiplier();
-  const cost = parameterStepCost(value + 1, { phase, multiplier });
-  const target = paymentTarget(phase, "parameter");
-  assertSufficientFunds(actor, target.path, cost);
-
   const parameters = plainParameters(actor);
   parameters[parameterId] = value + 1;
-  const update = {
-    "system.parameters": parameters,
-    ...paymentUpdate(target.path, availablePayment(actor, target.path) - cost)
-  };
+  const update = { "system.parameters": parameters };
+  if (!isNpcActorType(actor.type)) {
+    const multiplier = currentMultiplier();
+    const cost = parameterStepCost(value + 1, { phase, multiplier });
+    const target = paymentTarget(phase, "parameter");
+    assertSufficientFunds(actor, target.path, cost);
+    Object.assign(
+      update,
+      paymentUpdate(target.path, availablePayment(actor, target.path) - cost)
+    );
+  }
   await actor.update(update);
 }
 
@@ -84,17 +86,20 @@ export async function decreaseParameter(actor, parameterId) {
   const min = parameterMinimum(definition);
   if (value <= min) throw new YausRuleError("parameterAtMinimum");
 
-  const phase = currentPhase(actor);
-  const multiplier = currentMultiplier();
-  const refund = parameterStepRefund(value, { phase, multiplier });
-  const target = paymentTarget(phase, "parameter");
   const parameters = plainParameters(actor);
   parameters[parameterId] = value - 1;
-
-  await actor.update({
-    "system.parameters": parameters,
-    ...paymentUpdate(target.path, availablePayment(actor, target.path) + refund)
-  });
+  const update = { "system.parameters": parameters };
+  if (!isNpcActorType(actor.type)) {
+    const phase = currentPhase(actor);
+    const multiplier = currentMultiplier();
+    const refund = parameterStepRefund(value, { phase, multiplier });
+    const target = paymentTarget(phase, "parameter");
+    Object.assign(
+      update,
+      paymentUpdate(target.path, availablePayment(actor, target.path) + refund)
+    );
+  }
+  await actor.update(update);
 }
 
 /**
@@ -124,20 +129,23 @@ export async function increaseSkill(actor, skillId) {
     }
   }
 
-  const multiplier = currentMultiplier();
-  const cost = skillStepCost(skill.level + 1, {
-    phase,
-    professional: skill.professional,
-    multiplier
-  });
-  const target = paymentTarget(phase, "skill");
-  assertSufficientFunds(actor, target.path, cost);
-
   skills[index] = { ...skill, level: skill.level + 1 };
-  await actor.update({
-    "system.skills": skills,
-    ...paymentUpdate(target.path, availablePayment(actor, target.path) - cost)
-  });
+  const update = { "system.skills": skills };
+  if (!isNpcActorType(actor.type)) {
+    const multiplier = currentMultiplier();
+    const cost = skillStepCost(skill.level + 1, {
+      phase,
+      professional: skill.professional,
+      multiplier
+    });
+    const target = paymentTarget(phase, "skill");
+    assertSufficientFunds(actor, target.path, cost);
+    Object.assign(
+      update,
+      paymentUpdate(target.path, availablePayment(actor, target.path) - cost)
+    );
+  }
+  await actor.update(update);
 }
 
 /**
@@ -151,19 +159,22 @@ export async function decreaseSkill(actor, skillId) {
   const skill = skills[index];
   if (skill.level <= 0) throw new YausRuleError("skillAtMinimum");
 
-  const phase = currentPhase(actor);
-  const refund = skillStepRefund(skill.level, {
-    phase,
-    professional: skill.professional,
-    multiplier: currentMultiplier()
-  });
-  const target = paymentTarget(phase, "skill");
   skills[index] = { ...skill, level: skill.level - 1 };
-
-  await actor.update({
-    "system.skills": skills,
-    ...paymentUpdate(target.path, availablePayment(actor, target.path) + refund)
-  });
+  const update = { "system.skills": skills };
+  if (!isNpcActorType(actor.type)) {
+    const phase = currentPhase(actor);
+    const refund = skillStepRefund(skill.level, {
+      phase,
+      professional: skill.professional,
+      multiplier: currentMultiplier()
+    });
+    const target = paymentTarget(phase, "skill");
+    Object.assign(
+      update,
+      paymentUpdate(target.path, availablePayment(actor, target.path) + refund)
+    );
+  }
+  await actor.update(update);
 }
 
 /** Swap two skill positions without changing levels, costs, or effects. */
@@ -221,7 +232,6 @@ export async function updateSkill(actor, skillId, patch = {}) {
   };
 
   const phase = currentPhase(actor);
-  const multiplier = getAdvancementMultiplier();
   let balanceUpdate = {};
   if (next.professional !== skill.professional && skill.level > 0) {
     if (phase === PHASES.CREATION && next.professional) {
@@ -229,23 +239,26 @@ export async function updateSkill(actor, skillId, patch = {}) {
         throw new YausRuleError("professionalLimit");
       }
     }
-    const oldCost = skillTotalCost(skill.level, {
-      phase,
-      professional: skill.professional,
-      multiplier
-    });
-    const newCost = skillTotalCost(skill.level, {
-      phase,
-      professional: next.professional,
-      multiplier
-    });
-    const difference = newCost - oldCost;
-    const target = paymentTarget(phase, "skill");
-    if (difference > 0) assertSufficientFunds(actor, target.path, difference);
-    balanceUpdate = paymentUpdate(
-      target.path,
-      availablePayment(actor, target.path) - difference
-    );
+    if (!isNpcActorType(actor.type)) {
+      const multiplier = getAdvancementMultiplier();
+      const oldCost = skillTotalCost(skill.level, {
+        phase,
+        professional: skill.professional,
+        multiplier
+      });
+      const newCost = skillTotalCost(skill.level, {
+        phase,
+        professional: next.professional,
+        multiplier
+      });
+      const difference = newCost - oldCost;
+      const target = paymentTarget(phase, "skill");
+      if (difference > 0) assertSufficientFunds(actor, target.path, difference);
+      balanceUpdate = paymentUpdate(
+        target.path,
+        availablePayment(actor, target.path) - difference
+      );
+    }
   }
 
   skills[index] = next;
@@ -282,18 +295,22 @@ export async function deleteSkill(actor, skillId) {
   const skill = findSkill(actor, skillId);
   if (!skill) throw new YausRuleError("unknownSkill");
   if (skill.default) throw new YausRuleError("defaultSkillLocked");
-  const phase = currentPhase(actor);
-  const refund = skillRemovalRefund(skill.level, {
-    phase,
-    professional: skill.professional,
-    multiplier: currentMultiplier()
-  });
-  const target = paymentTarget(phase, "skill");
   const next = skills.filter(entry => entry.id !== skillId);
-  await actor.update({
-    "system.skills": next,
-    ...paymentUpdate(target.path, availablePayment(actor, target.path) + refund)
-  });
+  const update = { "system.skills": next };
+  if (!isNpcActorType(actor.type)) {
+    const phase = currentPhase(actor);
+    const refund = skillRemovalRefund(skill.level, {
+      phase,
+      professional: skill.professional,
+      multiplier: currentMultiplier()
+    });
+    const target = paymentTarget(phase, "skill");
+    Object.assign(
+      update,
+      paymentUpdate(target.path, availablePayment(actor, target.path) + refund)
+    );
+  }
+  await actor.update(update);
 }
 
 /**
