@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+globalThis.game = {
+  settings: {
+    get: () => false
+  },
+  i18n: {
+    localize: key => key
+  }
+};
+globalThis.CONST = {
+  ACTIVE_EFFECT_SHOW_ICON: { ALWAYS: 2 }
+};
+
+const {
+  dodgingDefenseBonus,
+  normalizeDefaultSkills,
+  weaponDefaultSkill
+} = await import("../scripts/rules/default-skills.mjs");
+const { desiredTokenIcons } = await import("../scripts/services/token-icons.mjs");
+
+const defaults = [{
+  id: "default-dodge",
+  name: "Dodge",
+  weaponDefault: "dodge"
+}];
+
+test("the Dodge weapon-default option is preserved and inferred", () => {
+  const kept = normalizeDefaultSkills([{
+    id: "default-dodge",
+    name: "Dodge",
+    weaponDefault: "dodge"
+  }]);
+  assert.equal(kept[0].weaponDefault, "dodge");
+
+  const inferred = normalizeDefaultSkills([{
+    id: "custom-dodge",
+    name: "Dodge"
+  }]);
+  assert.equal(inferred[0].weaponDefault, "dodge");
+});
+
+test("the designated Dodge skill is resolved by id or name", () => {
+  assert.equal(weaponDefaultSkill([
+    { id: "default-dodge", name: "Renamed", level: 3 }
+  ], defaults, "dodge").level, 3);
+  assert.equal(weaponDefaultSkill([
+    { id: "other", name: "Dodge", level: 4 }
+  ], defaults, "dodge").level, 4);
+  assert.equal(weaponDefaultSkill([], defaults, "dodge"), null);
+  assert.equal(weaponDefaultSkill([], [{ id: "x", name: "X" }], "dodge"), null);
+});
+
+test("the Dodge status adds the designated skill level to Defense", () => {
+  const skills = [{ id: "default-dodge", name: "Renamed", level: 3 }];
+  assert.equal(dodgingDefenseBonus(true, skills, defaults), 3);
+  assert.equal(dodgingDefenseBonus(false, skills, defaults), 0);
+  assert.equal(dodgingDefenseBonus(true, [], defaults), 0);
+});
+
+test("dodging adds a shield status icon to the token", () => {
+  const actor = {
+    system: {
+      features: [],
+      dodging: true
+    }
+  };
+  const desired = desiredTokenIcons(actor);
+  assert.ok(desired.has("dodging"));
+  assert.equal(desired.get("dodging").name, "YAUS.Status.Dodging");
+  assert.equal(desired.get("dodging").img, "icons/svg/shield.svg");
+  assert.equal(desired.get("dodging").flags.yaus.tokenIconKey, "dodging");
+
+  const idle = desiredTokenIcons({
+    system: {
+      features: [],
+      dodging: false
+    }
+  });
+  assert.equal(idle.has("dodging"), false);
+});

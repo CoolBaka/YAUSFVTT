@@ -8,7 +8,6 @@ import {
 } from "../helpers/phase-clock.mjs";
 import { yausPhaseClockThemes } from "../helpers/phase-clock-themes.mjs";
 import { resourceMaxValue } from "../helpers/resources.mjs";
-import { revertedValue } from "../helpers/roll-application.mjs";
 import {
   clearTimeReplenishLastGain,
   compareTimePoints,
@@ -16,12 +15,10 @@ import {
   normalizeTimeReplenish,
   replenishedValue,
   restoreTimeReplenishOperation,
+  revertedReplenishment,
   startTimeReplenishClock,
   timeReplenishAnchor,
-  timeReplenishDueTicks,
-  timeReplenishLastGain,
-  timeReplenishLastOperation,
-  timeReplenishOperationMatches
+  timeReplenishDueTicks
 } from "../helpers/time-replenish.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
 
@@ -32,6 +29,67 @@ function enqueueReplenish(operation) {
   const run = replenishQueue.then(operation, operation);
   replenishQueue = run.then(() => undefined, () => undefined);
   return run;
+}
+
+const replenishHistory = new Map();
+const replenishWaiters = new Map();
+const REPLENISH_HISTORY_LIMIT = 20;
+const REPLENISH_WAIT_TIMEOUT = 5000;
+
+function replenishKey(current, previous = null) {
+  const to = normalizeTimePoint(current);
+  if (!to) return "";
+  const from = normalizeTimePoint(previous);
+  return from
+    ? `${from.day}:${from.phase}->${to.day}:${to.phase}`
+    : `->${to.day}:${to.phase}`;
+}
+
+function resolveReplenishWaiters(key) {
+  const waiters = replenishWaiters.get(key);
+  if (!waiters) return;
+  replenishWaiters.delete(key);
+  for (const finish of waiters) finish(true);
+}
+
+function trackReplenish(current, previous, operation) {
+  const key = replenishKey(current, previous);
+  if (!key) return operation;
+  const settled = Promise.resolve(operation).then(() => true, () => true);
+  replenishHistory.set(key, settled);
+  settled.then(() => resolveReplenishWaiters(key));
+  while (replenishHistory.size > REPLENISH_HISTORY_LIMIT) {
+    replenishHistory.delete(replenishHistory.keys().next().value);
+  }
+  return operation;
+}
+
+async function waitForTrackedReplenishment(current, previous = null, timeout = REPLENISH_WAIT_TIMEOUT) {
+  const key = replenishKey(current, previous);
+  if (!key) return false;
+  const existing = replenishHistory.get(key);
+  if (existing) {
+    await existing;
+    return true;
+  }
+  return new Promise(resolve => {
+    let done = false;
+    let timer = null;
+    const finish = settled => {
+      if (done) return;
+      done = true;
+      if (timer !== null) clearTimeout(timer);
+      const waiters = replenishWaiters.get(key);
+      if (waiters) {
+        waiters.delete(finish);
+        if (!waiters.size) replenishWaiters.delete(key);
+      }
+      resolve(settled);
+    };
+    timer = setTimeout(() => finish(false), timeout);
+    if (!replenishWaiters.has(key)) replenishWaiters.set(key, new Set());
+    replenishWaiters.get(key).add(finish);
+  });
 }
 
 /** Use one GM client for world-time side effects when possible. */
@@ -231,30 +289,15 @@ async function applyReversion(target) {
       if (!config.enabled) continue;
       const current = Math.max(0, Number(resource.value) || 0);
       const max = resourceMaxValue(resource, actor);
-      const operation = timeReplenishLastOperation(config);
-      if (operation) {
-        if (!timeReplenishOperationMatches(operation, target)) continue;
-        resource.value = revertedValue(
-          { before: operation.before, after: operation.after },
-          current,
-          { max, clampMax: true }
-        );
-        resource.timeReplenish = restoreTimeReplenishOperation(config, operation);
-        reverted += 1;
-        changed = true;
-        continue;
-      }
-
-      // Compatibility with resources saved before replenishment operations
-      // were recorded. These have no previous timestamp snapshot.
-      const gain = timeReplenishLastGain(config);
-      if (!gain || compareTimePoints(gain, target.to) !== 0) continue;
-      resource.value = revertedValue(
-        { before: gain.before, after: gain.after },
-        current,
-        { max, clampMax: true }
-      );
-      resource.timeReplenish = clearTimeReplenishLastGain(config);
+      const revert = revertedReplenishment(config, current, {
+        ...target,
+        max
+      });
+      if (!revert.matched) continue;
+      resource.value = revert.value;
+      resource.timeReplenish = revert.operation
+        ? restoreTimeReplenishOperation(config, revert.operation)
+        : clearTimeReplenishLastGain(config);
       reverted += 1;
       changed = true;
     }
@@ -331,12 +374,50 @@ export async function handleRevertTimeReplenishmentQuery(data = {}, { user } = {
   return enqueueReplenish(() => applyReversion(target));
 }
 
-function onPhaseClockStateChanged({ current, previous } = {}) {
+export function handlePhaseClockStateChanged({ current, previous } = {}) {
   if (!isPrimaryActiveGM()) return;
   if (!normalizeTimePoint(current)) return;
-  void replenishNaturalResources(current, { previous }).catch(error => {
+  const operation = replenishNaturalResources(current, { previous });
+  trackReplenish(current, previous, operation);
+  void operation.catch(error => {
     console.error("YAUS | Failed to replenish natural resources", error);
   });
+}
+
+/** Wait until the regeneration caused by a time change has finished. */
+export async function awaitTimeReplenishment(point, {
+  previous = null,
+  timeout = REPLENISH_WAIT_TIMEOUT
+} = {}) {
+  const target = normalizeTimePoint(point);
+  if (!target) return false;
+  if (globalThis.game?.user?.isGM && isPrimaryActiveGM()) {
+    const settled = await waitForTrackedReplenishment(target, previous, timeout);
+    if (!settled) {
+      console.warn("YAUS | Timed out waiting for time regeneration", target);
+    }
+    return settled;
+  }
+
+  const gm = globalThis.game?.users?.activeGM;
+  if (!gm?.active) return false;
+  try {
+    return await gm.query("yaus.awaitTimeReplenishment", {
+      point: target,
+      previous: normalizeTimePoint(previous)
+    }, { timeout: timeout + 1000 });
+  } catch (error) {
+    console.warn("YAUS | Failed to wait for time regeneration", error);
+    return false;
+  }
+}
+
+/** GM query handler that waits for a specific time change's regeneration. */
+export async function handleAwaitTimeReplenishmentQuery(data = {}, { user } = {}) {
+  if (!user?.isGM) throw new YausRuleError("noPermission");
+  const target = normalizeTimePoint(data.point);
+  if (!target) return false;
+  return waitForTrackedReplenishment(target, normalizeTimePoint(data.previous));
 }
 
 /** Register YAUS's color presets in Phase Clock's theme dropdown. */
@@ -369,10 +450,16 @@ export async function applyRollTimeChange(rawChange) {
   const result = change.direction === "revert"
     ? await api.reduceTime(change.phases)
     : await api.advanceTime(change.phases);
+  const appliedPoint = normalizeTimePoint(result);
+  if (appliedPoint
+    && previousPoint
+    && compareTimePoints(appliedPoint, previousPoint) !== 0) {
+    await awaitTimeReplenishment(appliedPoint, { previous: previousPoint });
+  }
   return {
     ...change,
     previousPoint,
-    appliedPoint: normalizeTimePoint(result)
+    appliedPoint
   };
 }
 
@@ -395,7 +482,7 @@ export function initializePhaseClockIntegration() {
   initialized = true;
   registerYausPhaseClockThemes(api);
   Hooks.on("preUpdateActor", onPreUpdateActor);
-  Hooks.on("phaseClockStateChanged", onPhaseClockStateChanged);
+  Hooks.on("phaseClockStateChanged", handlePhaseClockStateChanged);
   void primeReplenishClocks().catch(error => {
     console.error("YAUS | Failed to prime natural resource recovery clocks", error);
   });

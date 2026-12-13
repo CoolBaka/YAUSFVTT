@@ -1,4 +1,5 @@
 import {
+  CRIT_MODES,
   ITEM_TYPES,
   MAX_BORDER_WIDTH,
   RANGE_BANDS,
@@ -19,7 +20,8 @@ import {
   TIME_REPLENISH_MODES,
   TIME_REPLENISH_UNITS
 } from "../helpers/time-replenish.mjs";
-import { ACTOR_SKILLS_DISPLAY_MODES, getDefenseBase, getParameterDefinitions } from "../settings.mjs";
+import { ACTOR_SKILLS_DISPLAY_MODES, getDefaultSkills, getDefenseBase, getParameterDefinitions } from "../settings.mjs";
+import { dodgingDefenseBonus } from "../rules/default-skills.mjs";
 
 const fields = foundry.data.fields;
 
@@ -237,6 +239,15 @@ const equipmentSchema = () => new fields.SchemaField({
   defaultRange: rangeDefaultSchema(),
   rangeModifiers: rangeModifiersSchema(),
   rangeDisabled: rangeDisabledSchema(),
+  critEnabled: new fields.BooleanField({ required: true, initial: false }),
+  critMode: new fields.StringField({
+    required: true,
+    blank: false,
+    choices: CRIT_MODES,
+    initial: "doubleDamage"
+  }),
+  critEffects: new fields.ArrayField(effectSchema(), { required: true, initial: [] }),
+  critDamage: new fields.StringField({ required: true, blank: true, initial: "" }),
   effects: new fields.ArrayField(effectSchema(), { required: true, initial: [] })
 });
 
@@ -254,6 +265,15 @@ const customAttackSchema = () => new fields.SchemaField({
   defaultRange: rangeDefaultSchema(),
   rangeModifiers: rangeModifiersSchema(),
   rangeDisabled: rangeDisabledSchema(),
+  critEnabled: new fields.BooleanField({ required: true, initial: false }),
+  critMode: new fields.StringField({
+    required: true,
+    blank: false,
+    choices: CRIT_MODES,
+    initial: "doubleDamage"
+  }),
+  critEffects: new fields.ArrayField(effectSchema(), { required: true, initial: [] }),
+  critDamage: new fields.StringField({ required: true, blank: true, initial: "" }),
   baseAttack: new fields.BooleanField({ required: true, initial: false })
 });
 
@@ -278,6 +298,7 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
         choices: ACTOR_SKILLS_DISPLAY_MODES,
         initial: "global"
       }),
+      dodging: new fields.BooleanField({ required: true, initial: false }),
       skills: new fields.ArrayField(skillSchema(), { required: true, initial: [] }),
       customResources: new fields.ArrayField(resourceSchema(), { required: true, initial: [] }),
       resources: new fields.SchemaField({
@@ -421,6 +442,8 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
 
     derived.healthMax = Math.max(0, derived.healthMax);
     derived.stressMax = Math.max(0, derived.stressMax);
+    derived.defense = Math.max(0, derived.defense);
+    derived.defense += dodgingDefenseBonus(this.dodging, this.skills, getDefaultSkills());
     derived.defense = Math.max(0, derived.defense);
     derived.fateMax = Math.max(
       0,

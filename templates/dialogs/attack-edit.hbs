@@ -86,6 +86,73 @@
     <small>{{labels.rangeModifiersHint}}</small>
   </fieldset>
 
+  <fieldset class="crit-config" data-crit-section>
+    <legend>{{labels.critical}}</legend>
+    <label class="checkbox-field crit-toggle-row">
+      <input type="checkbox" name="critEnabled" data-crit-enabled {{#if critEnabled}}checked{{/if}} />
+      <span>{{labels.criticalEnabled}}</span>
+    </label>
+    <div data-crit-fields {{#unless critEnabled}}hidden{{/unless}}>
+      <label class="form-field">
+        <span>{{labels.criticalMode}}</span>
+        <select name="critMode" data-crit-mode>
+          {{#each critModeOptions as |option|}}
+            <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <div data-crit-damage-field {{#unless (eq critMode "addDamage")}}hidden{{/unless}}>
+        <label class="form-field">
+          <span>{{labels.criticalDamage}}</span>
+          <input type="text" name="critDamage" value="{{critDamage}}" placeholder="1d6" />
+        </label>
+      </div>
+      <div data-crit-effects-field {{#unless (eq critMode "effect")}}hidden{{/unless}}>
+        <div class="effects-list" data-crit-effects-list>
+          {{#each critEffects as |effect|}}
+            <div class="effect-row" data-crit-effect-row>
+              <select data-effect-attack-type aria-label="{{../labels.criticalEffects}}">
+                {{#each ../critEffectAttackTypes as |type|}}
+                  <option value="{{type.id}}" {{#if (eq type.id effect.attackType)}}selected{{/if}}>{{type.label}}</option>
+                {{/each}}
+              </select>
+              <select data-effect-target aria-label="{{../labels.criticalEffects}}">
+                {{#each ../critEffectTargets as |target|}}
+                  <option value="{{target.value}}" {{#if (eq target.value effect.target)}}selected{{/if}}>{{target.label}}</option>
+                {{/each}}
+              </select>
+              <input type="number" data-effect-value value="{{effect.value}}" step="1" aria-label="{{../labels.criticalEffects}}" />
+              <button type="button" class="icon-button danger" data-remove-crit-effect title="{{../labels.removeCriticalEffect}}">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          {{/each}}
+        </div>
+        <button type="button" class="secondary-button" data-add-crit-effect>
+          <i class="fa-solid fa-plus"></i> {{labels.addCriticalEffect}}
+        </button>
+        <template data-crit-effect-template>
+          <div class="effect-row" data-crit-effect-row>
+            <select data-effect-attack-type>
+              {{#each critEffectAttackTypes as |type|}}
+                <option value="{{type.id}}">{{type.label}}</option>
+              {{/each}}
+            </select>
+            <select data-effect-target>
+              {{#each critEffectTargets as |target|}}
+                <option value="{{target.value}}" {{#if target.defaultSelected}}selected{{/if}}>{{target.label}}</option>
+              {{/each}}
+            </select>
+            <input type="number" data-effect-value value="0" step="1" />
+            <button type="button" class="icon-button danger" data-remove-crit-effect>
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        </template>
+      </div>
+    </div>
+  </fieldset>
+
   <label class="form-field">
     <span>{{labels.description}}</span>
     <textarea name="description" rows="4">{{description}}</textarea>

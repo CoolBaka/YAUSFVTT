@@ -1,4 +1,5 @@
 import {
+  CRIT_MODES,
   ITEM_TYPES,
   RANGE_BANDS,
   RESOURCE_MAX_MODES,
@@ -257,6 +258,10 @@ function normalizeItemData(data, current = {}) {
       band.id,
       Boolean(pick("rangeDisabled")?.[band.id])
     ])),
+    critEnabled: Boolean(pick("critEnabled")),
+    critMode: CRIT_MODES.includes(pick("critMode")) ? pick("critMode") : "doubleDamage",
+    critEffects: normalizeEffects(pick("critEffects") ?? []),
+    critDamage: normalizeDamageFormula(pick("critDamage")),
     effects: normalizeEffects(pick("effects") ?? [])
   };
 }
@@ -388,6 +393,10 @@ function normalizeAttackData(data, current = {}) {
       band.id,
       Boolean(pick("rangeDisabled")?.[band.id])
     ])),
+    critEnabled: Boolean(pick("critEnabled")),
+    critMode: CRIT_MODES.includes(pick("critMode")) ? pick("critMode") : "doubleDamage",
+    critEffects: normalizeEffects(pick("critEffects") ?? []),
+    critDamage: normalizeDamageFormula(pick("critDamage")),
     baseAttack: Boolean(pick("baseAttack"))
   };
 }

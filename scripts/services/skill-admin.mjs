@@ -46,7 +46,7 @@ export async function updateDefaultSkill(skillId, patch = {}) {
     professional: patch.professional === undefined ? current.professional : Boolean(patch.professional),
     weaponDefault: patch.weaponDefault === undefined
       ? current.weaponDefault ?? ""
-      : ["melee", "ranged", "fists"].includes(patch.weaponDefault) ? patch.weaponDefault : "",
+      : ["melee", "ranged", "fists", "dodge"].includes(patch.weaponDefault) ? patch.weaponDefault : "",
     description: patch.description === undefined ? current.description : String(patch.description ?? ""),
     effects: patch.effects === undefined ? current.effects : normalizeEffects(patch.effects)
   };
@@ -59,7 +59,7 @@ export async function updateDefaultSkillWeaponDefault(skillId, value) {
   const skills = getDefaultSkills();
   const index = skills.findIndex(skill => skill.id === skillId);
   if (index < 0) return false;
-  const next = ["melee", "ranged", "fists"].includes(value) ? value : "";
+  const next = ["melee", "ranged", "fists", "dodge"].includes(value) ? value : "";
   for (const skill of skills) {
     if (skill.id === skillId) continue;
     if (next && skill.weaponDefault === next) skill.weaponDefault = "";

@@ -62,6 +62,8 @@ export const WEAPON_TYPES = Object.freeze([
   "special"
 ]);
 
+export const CRIT_MODES = Object.freeze(["effect", "doubleDamage", "addDamage"]);
+
 export const ITEM_ICON_OPTIONS = Object.freeze({
   weapon: Object.freeze([
     { id: "sword", class: "fa-solid fa-sword", labelKey: "YAUS.ItemIcons.sword" },

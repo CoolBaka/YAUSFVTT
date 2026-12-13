@@ -275,7 +275,9 @@ class ActionOverlay {
       nextTokenImage: game.i18n.localize("YAUS.Header.NextTokenImage"),
       applyTokenImage: game.i18n.localize("YAUS.ActionOverlay.ApplyTokenImage"),
       increaseResource: game.i18n.localize("YAUS.ActionOverlay.IncreaseResource"),
-      decreaseResource: game.i18n.localize("YAUS.ActionOverlay.DecreaseResource")
+      decreaseResource: game.i18n.localize("YAUS.ActionOverlay.DecreaseResource"),
+      startDodge: game.i18n.localize("YAUS.ActionOverlay.StartDodge"),
+      stopDodge: game.i18n.localize("YAUS.ActionOverlay.StopDodge")
     };
     if (!actor) {
       return {
@@ -372,6 +374,7 @@ class ActionOverlay {
       topResources,
       middleResources,
       hasFourthCustomResource,
+      dodging: Boolean(actor.system.dodging),
       defense: Number(actor.system.derived?.defense ?? actor.system.resources.defense.total ?? 0),
       initiative: Number(
         actor.system.derived?.initiative
@@ -435,6 +438,9 @@ class ActionOverlay {
         break;
       case "rollEquippedAttack":
         this.openEquippedAttack(target.dataset.kind, target.dataset.id);
+        break;
+      case "toggleDodge":
+        await this.toggleDodge();
         break;
       default:
         break;
@@ -601,6 +607,22 @@ class ActionOverlay {
     new YausRollDialog({ actor: this.actor }).render({ force: true });
   }
 
+  async toggleDodge() {
+    if (!this.actor) return;
+    if (!game.user.isGM && !this.actor.isOwner) return;
+    this.localUpdate = true;
+    try {
+      await this.actor.update({
+        "system.dodging": !Boolean(this.actor.system.dodging)
+      });
+    } catch (error) {
+      notifyError(error);
+    } finally {
+      this.localUpdate = false;
+      await this.render();
+    }
+  }
+
   async openClearRoll() {
     if (!this.actor) return;
     try {
@@ -662,7 +684,8 @@ class ActionOverlay {
       range: data.range,
       melee: data.melee,
       attack: true,
-      attackName: attack.name
+      attackName: attack.name,
+      crit: data.crit
     }).render({ force: true });
   }
 
@@ -684,7 +707,8 @@ class ActionOverlay {
       range: data.range,
       melee: data.melee,
       attack: true,
-      attackName: item.name
+      attackName: item.name,
+      crit: data.crit
     }).render({ force: true });
   }
 }

@@ -215,7 +215,8 @@ export async function openItemViewer(actor, itemId) {
             range: data.range,
             melee: data.melee,
             attack: true,
-            attackName: current.name
+            attackName: current.name,
+            crit: data.crit
           }).render({ force: true });
         } catch (error) {
           notifyError(error);

@@ -97,7 +97,7 @@ export function defaultSkillDefinitions() {
 
 function inferWeaponDefault(raw, id, name) {
   if (raw.weaponDefault !== undefined) {
-    return ["melee", "ranged", "fists"].includes(raw.weaponDefault)
+    return ["melee", "ranged", "fists", "dodge"].includes(raw.weaponDefault)
       ? raw.weaponDefault
       : "";
   }
@@ -109,6 +109,7 @@ function inferWeaponDefault(raw, id, name) {
     || ["hand-to-hand", "hand to hand"].includes(name.toLowerCase())) {
     return "fists";
   }
+  if (id === "default-dodge" || name.toLowerCase() === "dodge") return "dodge";
   return "";
 }
 
@@ -152,6 +153,25 @@ export function actorSkillsFromDefaults(definitions) {
     effects: normalizeEffects(definition.effects),
     default: true
   }));
+}
+
+/** Find the actor skill designated for a weapon-default category. */
+export function weaponDefaultSkill(skills, defaults, category) {
+  const definition = (defaults ?? []).find(skill => skill.weaponDefault === category);
+  if (!definition) return null;
+  const list = skills ?? [];
+  return list.find(skill => skill.id === definition.id)
+    ?? list.find(skill => {
+      return String(skill.name ?? "").toLowerCase() === definition.name.toLowerCase();
+    })
+    ?? null;
+}
+
+/** The Defense bonus granted by the Dodge status and designated Dodge skill. */
+export function dodgingDefenseBonus(dodging, skills, defaults) {
+  if (!dodging) return 0;
+  const skill = weaponDefaultSkill(skills, defaults, "dodge");
+  return Math.max(0, Math.trunc(Number(skill?.level) || 0));
 }
 
 /** Default skills that are absent from an actor, matching by ID or name. */

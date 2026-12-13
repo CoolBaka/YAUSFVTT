@@ -1,7 +1,6 @@
 import { isNpcActorType, isYausActorType, SYSTEM_ID } from "../config.mjs";
 import { actorTypeChangeUpdate } from "../helpers/actor-type.mjs";
-import { getBaseNpcAttack } from "../settings.mjs";
-import { updatedBaseNpcAttacks } from "../services/npc-attacks.mjs";
+import { applyBaseNpcAttackToTypeChange } from "../services/npc-attacks.mjs";
 
 const { DocumentSheetConfig } = foundry.applications.apps;
 
@@ -55,13 +54,7 @@ export class YausActorSheetConfig extends DocumentSheetConfig {
     }
     const update = actorTypeChangeUpdate(this.document, nextType);
     if (!update) return;
-    if (isNpcActorType(nextType)) {
-      const attacks = updatedBaseNpcAttacks(
-        update.system.attacks ?? [],
-        getBaseNpcAttack()
-      );
-      if (attacks) update.system.attacks = attacks;
-    }
+    if (isNpcActorType(nextType)) applyBaseNpcAttackToTypeChange(update);
     const replace = globalThis.foundry?.utils?._replace ?? globalThis._replace;
     if (typeof replace !== "function") {
       ui.notifications.error(game.i18n.localize("YAUS.SheetConfig.ActorType.Failed"));

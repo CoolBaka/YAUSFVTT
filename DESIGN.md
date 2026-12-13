@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.13.1 beta |
+| Current release | 0.14.0 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -473,6 +473,36 @@ Added and fixed in 0.13.1:
   mutations are serialized. Moving tokens between distance fields no longer
   performs unnecessary Foundry Combat synchronization.
 - **Verification.** 242 tests pass.
+
+## 0.14.0 Release
+
+Added and fixed in 0.14.0:
+
+- **Critical result options.** Weapons and natural attacks can enable an **On
+  crit** result: add on-hit effects, double the rolled damage, or add a
+  crit-only damage formula. The item and attack editors expose the matching
+  effect or formula controls, and the chat card marks double damage with `×2`.
+- **Critical re-roll support.** Critical configuration and damage metadata are
+  stored on the roll. Re-rolls recalculate critical damage and effects when the
+  critical outcome changes, roll a newly critical add-damage formula, and
+  revert/apply crit consequences through the normal rollback path.
+- **Dodge skill option.** Base skill weapon-defaults now include **Dodge**.
+  The designated Dodge skill is used by the new defense bonus and is inferred
+  for existing skills named Dodge.
+- **Dodge action toggle.** The action overlay shield is a toggle. It adds a
+  **Dodging** shield status icon to the token, adds the designated Dodge skill
+  level to Defense, and removes both when pressed again. Attack roll dialogs
+  show **“You are dodging! You can not attack.”** without blocking the roll.
+- **Rollback ordering and affordability.** Re-roll rollback now reverses time
+  regeneration, critical EXP, consequences, and original resource costs in the
+  opposite order of application. Reroll affordability is projected from the
+  post-rollback state before any actor or clock data changes.
+- **Regeneration completion.** Roll-driven time changes wait for their
+  regeneration to finish through the active GM before a later rollback can
+  reverse them.
+- **NPC conversion base attack.** Converting an actor to NPC or Unnamed NPC adds
+  the configured base attack without duplicating an existing matching attack.
+- **Verification.** 268 tests pass.
 
 ## 1.0 Remaining Work
 

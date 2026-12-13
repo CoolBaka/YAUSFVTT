@@ -34,6 +34,7 @@ import {
   isPhaseClockActive,
   normalizeTimeChange
 } from "../helpers/phase-clock.mjs";
+import { normalizeCriticalConfig } from "../helpers/critical.mjs";
 import { executeRoll } from "../services/rolls.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 
@@ -59,7 +60,8 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     distance = "",
     melee = false,
     attack = false,
-    attackName = ""
+    attackName = "",
+    crit = null
   } = {}) {
     super();
     this.actor = actor;
@@ -77,6 +79,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.isMelee = Boolean(melee);
     this.isAttack = Boolean(attack);
     this.attackName = String(attackName ?? "").trim();
+    this.crit = normalizeCriticalConfig(crit);
   }
 
   static DEFAULT_OPTIONS = {
@@ -249,6 +252,9 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       rangeDisabled,
       rangeDisabledWarning,
       meleeWarning,
+      dodgingWarning: this.isAttack && Boolean(this.actor.system?.dodging)
+        ? game.i18n.localize("YAUS.Roll.DodgingWarning")
+        : "",
       labels: {
         title: game.i18n.localize("YAUS.Roll.Title"),
         parameter: game.i18n.localize("YAUS.Roll.Parameter"),
@@ -508,6 +514,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         melee: this.isMelee,
         isAttack: this.isAttack,
         attackName: this.attackName,
+        crit: this.crit,
         targets
       });
       await this.close();

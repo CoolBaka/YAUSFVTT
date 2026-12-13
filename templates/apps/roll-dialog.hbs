@@ -1,4 +1,7 @@
 <div class="yaus-dialog-body roll-dialog-body">
+  {{#if dodgingWarning}}
+    <p class="range-warning dodge-warning"><i class="fa-solid fa-shield-halved"></i> {{dodgingWarning}}</p>
+  {{/if}}
   <label class="form-field">
     <span>{{labels.parameter}}</span>
     <select name="parameterId">

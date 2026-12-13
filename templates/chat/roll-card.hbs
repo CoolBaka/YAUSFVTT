@@ -139,7 +139,7 @@
 
   {{#if hasDamage}}
     <dl class="roll-damage">
-      <div><dt>{{labels.damage}}</dt><dd>{{damage.formula}} = {{damage.total}}</dd></div>
+      <div><dt>{{labels.damage}}</dt><dd>{{damage.formula}} = {{damage.total}}{{#if damage.criticalText}} <span class="damage-crit-note">{{damage.criticalText}}</span>{{/if}}</dd></div>
     </dl>
   {{/if}}
 

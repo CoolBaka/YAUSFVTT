@@ -24,6 +24,10 @@ export function baseNpcAttackData(settings = getBaseNpcAttack()) {
     defaultRange: "normal",
     rangeModifiers,
     rangeDisabled,
+    critEnabled: false,
+    critMode: "doubleDamage",
+    critEffects: [],
+    critDamage: "",
     baseAttack: true
   };
 }
@@ -34,7 +38,15 @@ export function baseNpcAttackData(settings = getBaseNpcAttack()) {
  */
 export function updatedBaseNpcAttacks(attacks, settings = getBaseNpcAttack()) {
   const list = Array.isArray(attacks) ? attacks.map(attack => ({ ...attack })) : [];
-  const index = list.findIndex(attack => attack?.baseAttack === true);
+  const index = list.findIndex(attack => {
+    if (attack?.baseAttack === true) return true;
+    // Older characters may already carry the configured natural attack without
+    // the marker. Treat an exact stat match as the same attack, not a duplicate.
+    return String(attack?.name ?? "").trim() === settings.name
+      && String(attack?.damage ?? "").trim() === settings.damage
+      && String(attack?.specialParameter ?? "") === settings.parameterId
+      && String(attack?.specialSkill ?? "") === settings.skillId;
+  });
   if (index < 0) {
     list.push(baseNpcAttackData(settings));
     return list;
@@ -42,12 +54,14 @@ export function updatedBaseNpcAttacks(attacks, settings = getBaseNpcAttack()) {
   const current = list[index];
   const next = {
     ...current,
+    baseAttack: true,
     name: settings.name,
     damage: settings.damage,
     specialParameter: settings.parameterId,
     specialSkill: settings.skillId
   };
-  if (next.name === current.name
+  if (next.baseAttack === current.baseAttack
+    && next.name === current.name
     && next.damage === current.damage
     && next.specialParameter === current.specialParameter
     && next.specialSkill === current.specialSkill) {
@@ -55,6 +69,14 @@ export function updatedBaseNpcAttacks(attacks, settings = getBaseNpcAttack()) {
   }
   list[index] = next;
   return list;
+}
+
+/** Add or update the base attack in a prepared actor type-change update. */
+export function applyBaseNpcAttackToTypeChange(update, settings = getBaseNpcAttack()) {
+  if (!update || !NPC_ACTOR_TYPES.includes(update.type)) return update;
+  const attacks = updatedBaseNpcAttacks(update.system?.attacks ?? [], settings);
+  if (attacks) update.system.attacks = attacks;
+  return update;
 }
 
 /** Add or update the base attack on every NPC and Unnamed NPC. */

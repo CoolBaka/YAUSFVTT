@@ -2407,6 +2407,37 @@
   padding: 8px 10px;
 }
 
+.crit-config {
+  margin: 8px 0;
+  padding: 9px;
+  border: 1px solid var(--yaus-border, var(--color-border-light-tertiary, #bbb));
+  border-radius: 6px;
+  background: var(--yaus-panel-alt, var(--color-cool-5, rgba(0, 0, 0, 0.04)));
+}
+
+.crit-config legend {
+  padding: 0 3px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.crit-config [data-crit-fields] {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 6px;
+}
+
+.crit-config [data-crit-fields][hidden],
+.crit-config [data-crit-damage-field][hidden],
+.crit-config [data-crit-effects-field][hidden] {
+  display: none !important;
+}
+
+.crit-config .crit-toggle-row {
+  margin-bottom: 2px;
+}
+
 .effects-editor summary {
   cursor: pointer;
   font-size: 12px;
@@ -2919,6 +2950,10 @@
   font-weight: 600;
 }
 
+.dodge-warning {
+  font-weight: 600;
+}
+
 .melee-warning i {
   margin-right: 4px;
 }
@@ -3396,6 +3431,11 @@
 
 .roll-warning i {
   margin-right: 4px;
+}
+
+.damage-crit-note {
+  color: var(--yaus-chat-accent, #b38b2d);
+  font-weight: 700;
 }
 
 .roll-damage,
@@ -4580,6 +4620,17 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   color: var(--yaus-action-icon-text, #f5efe0);
   font-size: 12px;
   text-shadow: 0 1px 2px #000, 0 0 4px #000;
+}
+
+.action-defense {
+  padding: 0;
+  cursor: pointer;
+}
+
+.action-defense.active {
+  border-color: color-mix(in srgb, var(--yaus-action-icon-color, #e7c873) 75%, #fff 10%);
+  background: color-mix(in srgb, var(--yaus-action-icon-color, #e7c873) 24%, var(--yaus-action-field-bg, #2a231b));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--yaus-action-icon-color, #e7c873) 50%, transparent);
 }
 
 .action-attacks {

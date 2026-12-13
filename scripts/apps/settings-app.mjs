@@ -103,6 +103,11 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
           id: "fists",
           label: game.i18n.localize("YAUS.Settings.DefaultSkills.Fists"),
           selected: skill.weaponDefault === "fists"
+        },
+        {
+          id: "dodge",
+          label: game.i18n.localize("YAUS.Settings.DefaultSkills.Dodge"),
+          selected: skill.weaponDefault === "dodge"
         }
       ]
     }));

@@ -50,6 +50,14 @@ export function desiredTokenIcons(actor) {
       }));
     }
   }
+
+  if (actor.system?.dodging) {
+    desired.set("dodging", activeEffectData({
+      key: "dodging",
+      name: game.i18n.localize("YAUS.Status.Dodging"),
+      img: "icons/svg/shield.svg"
+    }));
+  }
   return desired;
 }
 

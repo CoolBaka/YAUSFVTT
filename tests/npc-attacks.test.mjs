@@ -75,9 +75,11 @@ globalThis.Actor = {
 
 const {
   applyBaseNpcAttackToAll,
+  applyBaseNpcAttackToTypeChange,
   baseNpcAttackData,
   updatedBaseNpcAttacks
 } = await import("../scripts/services/npc-attacks.mjs");
+const { actorTypeChangeUpdate } = await import("../scripts/helpers/actor-type.mjs");
 const {
   getActorSkillsDisplay,
   getBaseNpcAttack,
@@ -290,4 +292,68 @@ test("editing an attack keeps its base attack marker", async () => {
   assert.equal(updated["system.attacks"][0].name, "Claw");
   assert.equal(updated["system.attacks"][0].damage, "1d6");
   assert.equal(updated["system.attacks"][0].baseAttack, true);
+});
+
+test("converting to an NPC adds the base attack without duplicating other attacks", () => {
+  const settings = {
+    name: "Custom",
+    parameterId: "str",
+    skillId: "default-melee",
+    damage: "0"
+  };
+  const bite = {
+    id: "attack_bite",
+    name: "Bite",
+    damage: "1d4",
+    specialParameter: "agi",
+    specialSkill: "",
+    baseAttack: false
+  };
+  const update = actorTypeChangeUpdate({
+    type: "character",
+    system: { toObject: () => ({ attacks: [bite] }) }
+  }, "npc");
+  applyBaseNpcAttackToTypeChange(update, settings);
+  assert.equal(update.system.attacks.length, 2);
+  assert.equal(update.system.attacks[0].name, "Bite");
+  assert.equal(update.system.attacks[1].name, "Custom");
+  assert.equal(update.system.attacks[1].baseAttack, true);
+});
+
+test("conversion reuses an existing matching attack instead of duplicating it", () => {
+  const settings = {
+    name: "Custom",
+    parameterId: "str",
+    skillId: "default-melee",
+    damage: "0"
+  };
+  const legacy = {
+    id: "attack_legacy",
+    name: "Custom",
+    damage: "0",
+    specialParameter: "str",
+    specialSkill: "default-melee"
+  };
+  const update = actorTypeChangeUpdate({
+    type: "character",
+    system: { toObject: () => ({ attacks: [legacy] }) }
+  }, "unnamedNpc");
+  applyBaseNpcAttackToTypeChange(update, settings);
+  assert.equal(update.system.attacks.length, 1);
+  assert.equal(update.system.attacks[0].id, "attack_legacy");
+  assert.equal(update.system.attacks[0].baseAttack, true);
+});
+
+test("conversion to a character does not add a base attack", () => {
+  const update = actorTypeChangeUpdate({
+    type: "npc",
+    system: { toObject: () => ({ attacks: [] }) }
+  }, "character");
+  applyBaseNpcAttackToTypeChange(update, {
+    name: "Custom",
+    parameterId: "str",
+    skillId: "default-melee",
+    damage: "0"
+  });
+  assert.deepEqual(update.system.attacks, []);
 });

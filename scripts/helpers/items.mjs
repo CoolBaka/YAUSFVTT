@@ -7,6 +7,7 @@ import {
 import { parameterAbbreviation, parameterLabel } from "./parameters.mjs";
 import { findResource, resourceUseText } from "./resources.mjs";
 import { itemRangeConfig } from "./range.mjs";
+import { normalizeCriticalConfig } from "./critical.mjs";
 
 export function itemTypeIcon(type, icons = getItemTypeIcons()) {
   return icons[type] ?? icons.misc;
@@ -104,6 +105,12 @@ export function weaponAttackData(item, actor) {
     weaponType: item.weaponType,
     melee: item.weaponType === "meleeAgi" || item.weaponType === "meleeStr",
     range: itemRangeConfig(item),
+    crit: normalizeCriticalConfig({
+      critEnabled: item.critEnabled,
+      critMode: item.critMode,
+      critEffects: item.critEffects,
+      critDamage: item.critDamage
+    }),
     summary: parts.join(" + ")
   };
 }

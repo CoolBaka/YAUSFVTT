@@ -42,6 +42,12 @@ import {
   revertedValue,
   targetAttackTotal
 } from "../helpers/roll-application.mjs";
+import {
+  criticalAttackEffects,
+  criticalDamageMultiplier,
+  criticalExtraFormula,
+  normalizeCriticalConfig
+} from "../helpers/critical.mjs";
 import { assertCanEdit } from "./actor-state.mjs";
 import { animateDiceSoNiceRolls, orderDiceSoNiceRolls } from "./dice-so-nice.mjs";
 import { actorResourceOptions, spendActorResource } from "./resources.mjs";
@@ -49,6 +55,10 @@ import {
   normalizeTimeChange,
   shouldApplyTimeChange
 } from "../helpers/phase-clock.mjs";
+import {
+  normalizeTimePoint,
+  revertedReplenishment
+} from "../helpers/time-replenish.mjs";
 import {
   applyRollTimeChange,
   revertTimeReplenishment,
@@ -701,7 +711,9 @@ function targetRangeModifier(target, range, fallbackRangeModifier, fallbackRange
 /** Restore only the resource/HP changes actually written by a previous result. */
 export async function revertApplicationChanges(changes = []) {
   const byActor = new Map();
-  for (const change of changes ?? []) {
+  // Consequences are reverted in the opposite order of their application so
+  // clamped maximums unwind exactly as they were built.
+  for (const change of [...(changes ?? [])].reverse()) {
     if (!change?.uuid) continue;
     if (!byActor.has(change.uuid)) byActor.set(change.uuid, []);
     byActor.get(change.uuid).push(change);
@@ -777,16 +789,131 @@ async function revertAppliedTimeChange(change, message = null) {
   return true;
 }
 
+export async function rollAttackDamage(baseFormula, additionalFormula, critConfig, critical) {
+  const base = String(baseFormula ?? "").trim();
+  const additional = String(additionalFormula ?? "").trim();
+  const combined = [base, additional].filter(Boolean).join(" + ");
+  const crit = normalizeCriticalConfig(critConfig);
+  const extraFormula = criticalExtraFormula(crit, critical);
+  const combinedValid = Boolean(combined && Roll.validate(combined));
+  const extraValid = Boolean(extraFormula && Roll.validate(extraFormula));
+  if (!combinedValid && !extraValid) return null;
+
+  const rolls = [];
+  let baseTotal = 0;
+  let extraTotal = 0;
+  if (combinedValid) {
+    const roll = new Roll(combined);
+    await roll.evaluate();
+    rolls.push(roll);
+    baseTotal = roll.total;
+  }
+  if (extraValid) {
+    const roll = new Roll(extraFormula);
+    await roll.evaluate();
+    rolls.push(roll);
+    extraTotal = roll.total;
+  }
+  const multiplier = criticalDamageMultiplier(crit, critical);
+  return {
+    damage: {
+      formula: [combined, extraFormula].filter(Boolean).join(" + "),
+      total: baseTotal * multiplier + extraTotal,
+      baseFormula: base || null,
+      additionalFormula: additional || null,
+      damageFormula: combined || null,
+      baseTotal,
+      critExtraFormula: extraFormula || null,
+      critExtraTotal: extraTotal,
+      critMultiplier: multiplier,
+      critical: Boolean(critical),
+      criticalText: multiplier > 1 ? "×2" : "",
+      critMode: crit.mode,
+      critEnabled: crit.enabled
+    },
+    rolls
+  };
+}
+
+export async function rerollAttackDamage(previousDamage, critConfig, critical, {
+  rerollDamage = false,
+  baseFormula = "",
+  additionalFormula = ""
+} = {}) {
+  if (rerollDamage) {
+    return rollAttackDamage(baseFormula, additionalFormula, critConfig, critical);
+  }
+  if (!previousDamage) {
+    return rollAttackDamage("", "", critConfig, critical);
+  }
+
+  const damage = { ...previousDamage };
+  const crit = normalizeCriticalConfig(critConfig);
+  const wasCritical = Boolean(damage.critical);
+  const damageFormula = String(
+    damage.damageFormula
+    ?? [damage.baseFormula, damage.additionalFormula].filter(Boolean).join(" + ")
+    ?? ""
+  ).trim() || null;
+  const baseTotal = Number.isFinite(Number(damage.baseTotal))
+    ? Number(damage.baseTotal)
+    : Number(damage.total) || 0;
+  let extraFormula = String(damage.critExtraFormula ?? "").trim() || null;
+  let extraTotal = Math.max(0, Number(damage.critExtraTotal) || 0);
+  const rolls = [];
+
+  if (crit.enabled && crit.mode === "addDamage") {
+    if (critical && !wasCritical) {
+      extraFormula = crit.damage || null;
+      if (extraFormula && Roll.validate(extraFormula)) {
+        const roll = new Roll(extraFormula);
+        await roll.evaluate();
+        rolls.push(roll);
+        extraTotal = roll.total;
+      } else {
+        extraTotal = 0;
+      }
+    } else if (!critical) {
+      extraTotal = 0;
+    }
+  } else {
+    extraFormula = null;
+    extraTotal = 0;
+  }
+
+  const multiplier = criticalDamageMultiplier(crit, critical);
+  damage.formula = [damageFormula, extraFormula].filter(Boolean).join(" + ")
+    || damage.formula
+    || "";
+  damage.baseFormula = damage.baseFormula ?? null;
+  damage.additionalFormula = damage.additionalFormula ?? null;
+  damage.damageFormula = damageFormula;
+  damage.baseTotal = baseTotal;
+  damage.critExtraFormula = extraFormula;
+  damage.critExtraTotal = extraTotal;
+  damage.critMultiplier = multiplier;
+  damage.critical = Boolean(critical);
+  damage.criticalText = multiplier > 1 ? "×2" : "";
+  damage.critMode = crit.mode;
+  damage.critEnabled = crit.enabled;
+  damage.total = baseTotal * multiplier + extraTotal;
+  return { damage, rolls };
+}
+
 export async function buildAttackTargets(targets, damage, resolved, {
   attacker = null,
   attackKind = "ranged",
   range = null,
   fallbackRangeModifier = 0,
   fallbackRangeId = null,
-  changes = null
+  changes = null,
+  extraAttackerEffects = []
 } = {}) {
   const attackTargets = [];
-  const attackerEffects = attackEffectsFor(attacker, "onHit", attackKind);
+  const attackerEffects = [
+    ...attackEffectsFor(attacker, "onHit", attackKind),
+    ...(extraAttackerEffects ?? [])
+  ];
   for (const target of await hydrateTargetActors(targets)) {
     const defense = Number(target.defense);
     if (!Number.isFinite(defense)) continue;
@@ -909,10 +1036,12 @@ export async function executeRoll(actor, {
   range = null,
   meleeWarning = false,
   melee = false,
-  attackName = ""
+  attackName = "",
+  crit = null
 } = {}) {
   assertCanEdit(actor);
   const additionalDamageFormula = normalizeAdditionalDamageFormula(additionalDamage);
+  const criticalConfig = normalizeCriticalConfig(isAttack ? crit : null);
 
   const definitions = getParameterDefinitions();
   const definition = definitions.find(entry => entry.id === parameterId);
@@ -1007,7 +1136,7 @@ export async function executeRoll(actor, {
   }
 
   let damage = null;
-  let damageRoll = null;
+  let damageRolls = [];
   const baseDamageFormula = damageMode === "fists"
     ? resolveFistsDamageFormula(
       getFistsDamageFormula(),
@@ -1018,24 +1147,24 @@ export async function executeRoll(actor, {
   const validBaseFormula = baseDamageFormula && Roll.validate(baseDamageFormula)
     ? baseDamageFormula
     : "";
-  const combinedDamageFormula = [validBaseFormula, additionalDamageFormula]
-    .filter(Boolean)
-    .join(" + ");
-  if (combinedDamageFormula && Roll.validate(combinedDamageFormula)) {
-    damageRoll = new Roll(combinedDamageFormula);
-    await damageRoll.evaluate();
-    damage = {
-      formula: combinedDamageFormula,
-      total: damageRoll.total,
-      baseFormula: validBaseFormula || null,
-      additionalFormula: additionalDamageFormula || null
-    };
-  }
+  const damageResult = await rollAttackDamage(
+    validBaseFormula,
+    additionalDamageFormula,
+    criticalConfig,
+    resolved.criticalSuccess
+  );
+  damage = damageResult?.damage ?? null;
+  damageRolls = damageResult?.rolls ?? [];
 
   // Dice So Nice intercepts messages with rolls and keeps the card hidden
   // until every ordered group has landed. Roll the check/attack dice first,
   // then the damage dice.
-  orderDiceSoNiceRolls([roll, damageRoll]);
+  orderDiceSoNiceRolls([roll, ...damageRolls]);
+  const critEffects = criticalAttackEffects(
+    criticalConfig,
+    resolved.criticalSuccess,
+    melee ? "melee" : "ranged"
+  );
 
   const attackTargets = isAttack
     ? await buildAttackTargets(targets, damage, resolved, {
@@ -1044,7 +1173,8 @@ export async function executeRoll(actor, {
       range,
       fallbackRangeModifier: rangeModifier,
       fallbackRangeId: distanceBand,
-      changes: application.changes
+      changes: application.changes,
+      extraAttackerEffects: critEffects
     })
     : [];
   const pendingDamage = collectPendingDamage(attackTargets);
@@ -1104,7 +1234,7 @@ export async function executeRoll(actor, {
     speaker: ChatMessage.getSpeaker({ actor }),
     content,
     style: CONST.CHAT_MESSAGE_STYLES.IC,
-    rolls: damageRoll ? [roll, damageRoll] : [roll],
+    rolls: damageRolls.length ? [roll, ...damageRolls] : [roll],
     flags: {
       [SYSTEM_ID]: {
         roll: {
@@ -1142,6 +1272,7 @@ export async function executeRoll(actor, {
           meleeWarning: Boolean(meleeWarning),
           rangeDisabled: rangeDisabledWarning,
           damage: damage ? { ...damage } : null,
+          crit: criticalConfig,
           isAttack: Boolean(isAttack),
           melee: Boolean(melee),
           attackName: isAttack ? String(attackName ?? "").trim() : "",
@@ -1168,16 +1299,101 @@ export async function executeRoll(actor, {
   return { resolved, message, roll };
 }
 
-function assertRerollResourceAvailable(actor, resourceId, amount) {
+function rerollTimeChangeTarget(change) {
+  if (change?.applied !== true) return null;
+  const normalized = normalizeTimeChange(change);
+  if (!normalized || normalized.direction === "revert") return null;
+  const to = normalizeTimePoint(change.appliedPoint);
+  if (!to) return null;
+  return {
+    from: normalizeTimePoint(change.previousPoint),
+    to
+  };
+}
+
+/**
+ * Project the reroll resource after reversing the previous result in the same
+ * order the real rollback will use. Does not modify any actor or clock data.
+ */
+export function projectedRerollResourceValue(actor, {
+  resourceId,
+  changes = [],
+  timeChange = null,
+  originalResourceCost = null
+} = {}) {
+  if (!actor?.system) return null;
+  if (resourceId === "fate") {
+    return Math.max(0, Number(actor.system.resources?.fate?.value ?? 0) || 0);
+  }
+
+  const resources = actor.system.toObject().customResources ?? [];
+  const resource = resources.find(entry => entry.id === resourceId);
+  if (!resource) return null;
+  let value = Math.max(0, Number(resource.value) || 0);
+  const max = resourceMaxValue(resource, actor);
+
+  // Regeneration is reversed before consequences/costs so maximum-value
+  // clamping does not silently discard the refunded resource.
+  const target = rerollTimeChangeTarget(timeChange);
+  if (target && resource.type === "natural") {
+    value = revertedReplenishment(resource.timeReplenish, value, {
+      ...target,
+      max
+    }).value;
+  }
+
+  const list = Array.isArray(changes) ? changes : [];
+  for (let index = list.length - 1; index >= 0; index -= 1) {
+    const change = list[index];
+    if (change?.uuid !== actor.uuid
+      || change.kind !== "custom"
+      || change.resourceId !== resourceId) continue;
+    value = revertedValue(change, value, { max, clampMax: true });
+  }
+
+  if (originalResourceCost?.id === resourceId) {
+    const cost = Math.max(0, Math.trunc(Number(originalResourceCost.cost) || 0));
+    value = Math.max(0, value - cost);
+  }
+  return value;
+}
+
+function assertRerollResourceAvailable(actor, resourceId, amount, {
+  changes = [],
+  timeChange = null,
+  originalResourceCost = null
+} = {}) {
   const cost = Math.max(1, Math.trunc(Number(amount) || 1));
   const resource = actorResourceOptions(actor).find(entry => entry.id === resourceId);
   if (!resource) throw new YausRuleError("invalidResource");
-  if (resource.value < cost) {
+  const projected = projectedRerollResourceValue(actor, {
+    resourceId,
+    changes,
+    timeChange,
+    originalResourceCost
+  });
+  if (projected === null || projected < cost) {
     throw new YausRuleError("insufficientResource", {
       resource: resource.name,
       cost,
-      available: resource.value
+      available: Math.max(0, projected ?? resource.value)
     });
+  }
+
+  if (originalResourceCost?.id && originalResourceCost.id !== resourceId) {
+    const original = projectedRerollResourceValue(actor, {
+      resourceId: originalResourceCost.id,
+      changes,
+      timeChange
+    });
+    const originalCost = Math.max(0, Math.trunc(Number(originalResourceCost.cost) || 0));
+    if (original === null || original < originalCost) {
+      throw new YausRuleError("insufficientResource", {
+        resource: originalResourceCost.name,
+        cost: originalCost,
+        available: Math.max(0, original ?? 0)
+      });
+    }
   }
 }
 
@@ -1261,18 +1477,21 @@ async function rerollRollMessageInternal(message, actor, {
     resourceCost: costWasRecorded ? { ...recordedCost } : null
   };
 
-  // Check the new re-roll cost before reverting anything.
-  assertRerollResourceAvailable(actor, resourceId, amount);
+  // Check the new re-roll cost against the projected post-rollback state before
+  // touching any actor or clock data.
+  assertRerollResourceAvailable(actor, resourceId, amount, {
+    changes: previousApplication?.changes ?? [],
+    timeChange: flags.timeChange,
+    originalResourceCost: nextApplication.resourceCost
+  });
   await assertCanRevertApplicationChanges(previousApplication?.changes);
   await setRerollState(message, { status: "rolling", at: Date.now() });
 
   try {
     // Each reroll reverts the latest applied result, never the original result
     // repeatedly. Reroll costs are stored separately and are never refunded.
-    if (previousApplication?.changes?.length) {
-      await revertApplicationChanges(previousApplication.changes);
-    }
-
+    // Reverse in the opposite order of application: time regeneration, critical
+    // EXP, consequences, then the original resource cost.
     let timeChange = normalizeTimeChange(flags.timeChange)
       ? { ...flags.timeChange }
       : null;
@@ -1282,6 +1501,10 @@ async function rerollRollMessageInternal(message, actor, {
     }
 
     if (flags.critExp?.amount) await refundCritExp(actor, flags.critExp);
+
+    if (previousApplication?.changes?.length) {
+      await revertApplicationChanges(previousApplication.changes);
+    }
 
     // The original roll's resource cost is restored so the new result can record
     // and apply it again.
@@ -1327,19 +1550,33 @@ async function rerollRollMessageInternal(message, actor, {
       difficulty: flags.difficulty ?? null
     });
 
-    let damage = flags.damage ? { ...flags.damage } : null;
-    let damageRoll = null;
-    if (rerollDamage && damage?.formula && Roll.validate(damage.formula)) {
-      damageRoll = new Roll(damage.formula);
-      await damageRoll.evaluate();
-      damage = { formula: damage.formula, total: damageRoll.total };
-    }
+    const criticalConfig = normalizeCriticalConfig(flags.crit);
+    const previousDamage = flags.damage ?? null;
+    const baseFormula = String(previousDamage?.baseFormula ?? "").trim();
+    const additionalFormula = String(previousDamage?.additionalFormula ?? "").trim();
+    const damageResult = await rerollAttackDamage(
+      previousDamage,
+      criticalConfig,
+      resolved.criticalSuccess,
+      {
+        rerollDamage,
+        baseFormula,
+        additionalFormula
+      }
+    );
+    const damage = damageResult?.damage ?? null;
+    const damageRolls = damageResult?.rolls ?? [];
+    const critEffects = criticalAttackEffects(
+      criticalConfig,
+      resolved.criticalSuccess,
+      flags.melee ? "melee" : "ranged"
+    );
 
     // A re-roll does not add a roll to the message, so Dice So Nice cannot
     // intercept it. Animate the new dice explicitly and only update the card
     // once they have landed.
     hideUnusedRerollDice(rerolledRoll, dice);
-    await animateDiceSoNiceRolls([rerolledRoll, damageRoll], {
+    await animateDiceSoNiceRolls([rerolledRoll, ...damageRolls], {
       user: message.author ?? game.user,
       whisper: message.whisper,
       blind: Boolean(message.blind),
@@ -1358,7 +1595,8 @@ async function rerollRollMessageInternal(message, actor, {
           range: null,
           fallbackRangeModifier: rangeModifier,
           fallbackRangeId: flags.range?.id ?? null,
-          changes: nextApplication.changes
+          changes: nextApplication.changes,
+          extraAttackerEffects: critEffects
         }
       )
       : [];
@@ -1449,6 +1687,7 @@ async function rerollRollMessageInternal(message, actor, {
       stressPenalty: penalties.stressPenalty,
       effectModifier: penalties.effectModifier,
       damage: damage ? { ...damage } : null,
+      crit: criticalConfig,
       targets: attackTargets,
       targetSummary,
       pendingDamage: pendingDamage.map(entry => ({ ...entry })),

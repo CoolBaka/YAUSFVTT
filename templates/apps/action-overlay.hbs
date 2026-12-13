@@ -115,10 +115,10 @@
   </div>
 
   <div class="action-row action-row-bottom">
-    <span class="action-defense" title="{{labels.defense}}">
+    <button type="button" class="action-defense {{#if dodging}}active{{/if}}" data-action="toggleDodge" title="{{#if dodging}}{{labels.stopDodge}}{{else}}{{labels.startDodge}}{{/if}}" aria-label="{{#if dodging}}{{labels.stopDodge}}{{else}}{{labels.startDodge}}{{/if}}">
       <i class="fa-solid fa-shield-halved"></i>
       <strong>{{defense}}</strong>
-    </span>
+    </button>
     <span class="action-initiative" title="{{labels.initiative}}">
       <i class="fa-solid fa-person-running"></i>
       <strong>{{initiative}}</strong>

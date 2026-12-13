@@ -55,6 +55,7 @@ import {
   syncAllActorTokenIcons
 } from "./services/token-icons.mjs";
 import {
+  handleAwaitTimeReplenishmentQuery,
   handleRevertTimeReplenishmentQuery,
   initializePhaseClockIntegration
 } from "./services/phase-clock.mjs";
@@ -222,6 +223,7 @@ Hooks.once("init", () => {
   CONFIG.queries ??= {};
   CONFIG.queries["yaus.battlefieldMove"] = handleBattlefieldMoveQuery;
   CONFIG.queries["yaus.revertTimeReplenishment"] = handleRevertTimeReplenishmentQuery;
+  CONFIG.queries["yaus.awaitTimeReplenishment"] = handleAwaitTimeReplenishmentQuery;
 
   Hooks.on("preCreateToken", (token, data) => {
     if (!isYausActorType(token.actor?.type)) return;

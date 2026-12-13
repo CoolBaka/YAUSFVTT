@@ -16,12 +16,13 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Four stable base parameters plus GM-defined additional parameters.
 - Character creation points, confirmation, EXP advancement, and refunds.
 - Free-form ordinary/professional skills, features, and equipment.
-- Configurable default skills for Melee, Ranged, and Fists attacks.
+- Configurable default skills for Melee, Ranged, Fists, and Dodge attacks.
 - Natural base attack for NPCs and Unnamed NPCs, configurable globally and bulk-applied to existing actors.
 - Drag-handle ordering for skills, features, resources, equipped items, and custom attacks.
 - Skills can display as compact cards or a two-column inventory-style list, with per-actor overrides.
 - Bulk-add missing default skills to all player characters or NPCs without duplicates.
 - Custom 2d6 rolls with face mapping, critical results, modifiers, and optional difficulty.
+- Critical hits on weapons and natural attacks can add on-hit effects, double damage, or add a crit-only damage formula; re-rolls update critical damage and effects.
 - Attack rolls accept an optional additional damage formula such as `d12+2`, `1d6+2`, or `4+2d6`.
 - Re-rolls revert the actual applied damage, healing, resources, critical EXP, and time changes before applying the new result; re-roll costs are kept.
 - Multi-range battlefield attacks share one dice result but calculate each target's own range modifier, total, hit/miss, and on-hit effects.
@@ -35,6 +36,7 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Players can move their own battlefield tokens between fields with the left/right arrow keys.
 - Character action overlay with resource fill bars, quick resource controls, and script-hotbar switching.
 - Action overlay quick-roll icon buttons: a two-die mapped 2d6 roll and a single-die raw 1d6 roll beside **Default roll**.
+- Action overlay shield toggle applies the Dodge skill to Defense, adds a Dodging token status, and warns on attack rolls while active.
 - Temporary-feature icons, injury quick-create, and optional high-stress token markers.
 - Inventory transfer, world items, and item/resource conversion.
 - Unnamed NPC actor type with the same NPC features and unlinked tokens by default.

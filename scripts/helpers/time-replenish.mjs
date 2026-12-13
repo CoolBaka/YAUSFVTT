@@ -1,3 +1,5 @@
+import { revertedValue } from "./roll-application.mjs";
+
 export const TIME_REPLENISH_MODES = Object.freeze(["add", "max"]);
 export const TIME_REPLENISH_UNITS = Object.freeze(["days", "phases", "weeks"]);
 
@@ -209,6 +211,49 @@ export function restoreTimeReplenishOperation(config, operation) {
     lastGainBefore: operation.previousLastGainBefore,
     lastGainAfter: operation.previousLastGainAfter,
     lastReplenish: null
+  };
+}
+
+/**
+ * Compute the value after reversing the latest recorded replenishment for the
+ * time change from -> to. Returns matched=false when there is nothing to undo.
+ */
+export function revertedReplenishment(config, current, {
+  from = null,
+  to = null,
+  max = null
+} = {}) {
+  const normalized = normalizeTimeReplenish(config);
+  const operation = timeReplenishLastOperation(normalized);
+  if (operation) {
+    if (!timeReplenishOperationMatches(operation, { from, to })) {
+      return { matched: false, value: current, operation: null };
+    }
+    return {
+      matched: true,
+      value: revertedValue(
+        { before: operation.before, after: operation.after },
+        current,
+        { max, clampMax: true }
+      ),
+      operation
+    };
+  }
+
+  // Compatibility with resources saved before replenishment operations were
+  // recorded. These have no previous timestamp snapshot.
+  const gain = timeReplenishLastGain(normalized);
+  if (!gain || !to || compareTimePoints(gain, to) !== 0) {
+    return { matched: false, value: current, operation: null };
+  }
+  return {
+    matched: true,
+    value: revertedValue(
+      { before: gain.before, after: gain.after },
+      current,
+      { max, clampMax: true }
+    ),
+    operation: null
   };
 }
 

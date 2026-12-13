@@ -1,4 +1,4 @@
-import { WEAPON_TYPES } from "../config.mjs";
+import { CRIT_MODES, WEAPON_TYPES } from "../config.mjs";
 import {
   effectSchema,
   rangeDefaultSchema,
@@ -34,6 +34,15 @@ export class ItemDataModel extends foundry.abstract.TypeDataModel {
       defaultRange: rangeDefaultSchema(),
       rangeModifiers: rangeModifiersSchema(),
       rangeDisabled: rangeDisabledSchema(),
+      critEnabled: new fields.BooleanField({ required: true, initial: false }),
+      critMode: new fields.StringField({
+        required: true,
+        blank: false,
+        choices: CRIT_MODES,
+        initial: "doubleDamage"
+      }),
+      critEffects: new fields.ArrayField(effectSchema(), { required: true, initial: [] }),
+      critDamage: new fields.StringField({ required: true, blank: true, initial: "" }),
       effects: new fields.ArrayField(effectSchema(), { required: true, initial: [] })
     };
   }

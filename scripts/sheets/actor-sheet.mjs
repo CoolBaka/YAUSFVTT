@@ -1343,7 +1343,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         range: attack.range,
         melee: attack.melee,
         attack: true,
-        attackName: item.name
+        attackName: item.name,
+        crit: attack.crit
       }).render({ force: true });
     } catch (error) {
       notifyError(error);
@@ -1369,7 +1370,8 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         range: data.range,
         melee: data.melee,
         attack: true,
-        attackName: attack.name
+        attackName: attack.name,
+        crit: data.crit
       }).render({ force: true });
     } catch (error) {
       notifyError(error);

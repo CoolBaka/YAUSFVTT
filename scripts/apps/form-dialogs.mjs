@@ -1,4 +1,5 @@
 import {
+  CRIT_MODES,
   ITEM_TYPES,
   RANGE_BANDS,
   RESOURCE_MAX_MODES,
@@ -93,6 +94,38 @@ function effectContext(effects, { skills = [] } = {}) {
   };
 }
 
+function criticalEffectContext(effects, mode = "doubleDamage") {
+  const selectedMode = CRIT_MODES.includes(mode) ? mode : "doubleDamage";
+  return {
+    critEffects: normalizeEffects(effects),
+    critMode: selectedMode,
+    critModeOptions: [
+      {
+        id: "effect",
+        label: game.i18n.localize("YAUS.Critical.AddEffect"),
+        selected: selectedMode === "effect"
+      },
+      {
+        id: "doubleDamage",
+        label: game.i18n.localize("YAUS.Critical.DoubleDamage"),
+        selected: selectedMode === "doubleDamage"
+      },
+      {
+        id: "addDamage",
+        label: game.i18n.localize("YAUS.Critical.AddDamage"),
+        selected: selectedMode === "addDamage"
+      }
+    ],
+    critEffectTargets: effectTargetOptions()
+      .filter(option => option.category === "event")
+      .map(option => ({
+        ...option,
+        defaultSelected: option.value === "event.targetStress"
+      })),
+    critEffectAttackTypes: effectAttackTypeOptions()
+  };
+}
+
 function effectLabels() {
   return {
     mechanicalChanges: game.i18n.localize("YAUS.Effects.MechanicalChanges"),
@@ -114,6 +147,15 @@ function collectEffects(form) {
     perLevel: Boolean(row.querySelector("[data-effect-per-level]")?.checked),
     attackType: row.querySelector("[data-effect-attack-type]")?.value ?? "any",
     mode: row.querySelector("[data-effect-skill-mode]")?.value ?? "changeLevel"
+  })).filter(effect => effect.target);
+}
+
+function collectCritEffects(form) {
+  return [...form.querySelectorAll("[data-crit-effect-row]")].map(row => ({
+    category: "onHit",
+    target: row.querySelector("[data-effect-target]")?.value ?? "",
+    value: Number(row.querySelector("[data-effect-value]")?.value ?? 0),
+    attackType: row.querySelector("[data-effect-attack-type]")?.value ?? "any"
   })).filter(effect => effect.target);
 }
 
@@ -166,6 +208,40 @@ function bindEffectsEditor(root) {
     list.append(clone);
     bindEffectRow(clone);
   });
+}
+
+function bindCritEffectsEditor(root) {
+  const list = root.querySelector("[data-crit-effects-list]");
+  const template = root.querySelector("[data-crit-effect-template]");
+  const addButton = root.querySelector("[data-add-crit-effect]");
+  if (!list || !template || !addButton) return;
+
+  const bindRow = row => {
+    row.querySelector("[data-remove-crit-effect]")?.addEventListener("click", () => row.remove());
+  };
+  list.querySelectorAll("[data-crit-effect-row]").forEach(bindRow);
+  addButton.addEventListener("click", () => {
+    const clone = template.content.firstElementChild.cloneNode(true);
+    list.append(clone);
+    bindRow(clone);
+  });
+}
+
+function bindCriticalEditor(root) {
+  const enabled = root.querySelector("[data-crit-enabled]");
+  const fields = root.querySelector("[data-crit-fields]");
+  const mode = root.querySelector("[data-crit-mode]");
+  const damageField = root.querySelector("[data-crit-damage-field]");
+  const effectsField = root.querySelector("[data-crit-effects-field]");
+  if (!enabled || !fields) return;
+  const update = () => {
+    fields.hidden = !enabled.checked;
+    if (damageField) damageField.hidden = mode?.value !== "addDamage";
+    if (effectsField) effectsField.hidden = mode?.value !== "effect";
+  };
+  enabled.addEventListener("change", update);
+  mode?.addEventListener("change", update);
+  update();
 }
 
 function bindFeatureEditor(root) {
@@ -565,6 +641,9 @@ export async function openItemDialog(item = null, {
       defaultRange: item?.defaultRange ?? "normal",
       defaultRangeOptions: defaultRangeOptions(item?.defaultRange),
       rangeBands: rangeBandsContext(item),
+      critEnabled: Boolean(item?.critEnabled),
+      critDamage: item?.critDamage ?? "",
+      ...criticalEffectContext(item?.critEffects, item?.critMode),
       typeOptions: ITEM_TYPES.map(type => ({
         id: type,
         label: game.i18n.localize(`YAUS.ItemType.${type}`),
@@ -614,18 +693,28 @@ export async function openItemDialog(item = null, {
         useRange: game.i18n.localize("YAUS.ItemDialog.UseRange"),
         disableRange: game.i18n.localize("YAUS.ItemDialog.DisableRange"),
         rangeModifier: game.i18n.localize("YAUS.ItemDialog.RangeModifier"),
+        critical: game.i18n.localize("YAUS.Critical.Label"),
+        criticalEnabled: game.i18n.localize("YAUS.Critical.Enabled"),
+        criticalMode: game.i18n.localize("YAUS.Critical.Mode"),
+        criticalDamage: game.i18n.localize("YAUS.Critical.Damage"),
+        criticalEffects: game.i18n.localize("YAUS.Critical.Effects"),
+        addCriticalEffect: game.i18n.localize("YAUS.Critical.AddEffectButton"),
+        removeCriticalEffect: game.i18n.localize("YAUS.Critical.RemoveEffect"),
         ...effectLabels()
       }
     },
     width: 640,
     render: root => {
       bindEffectsEditor(root);
+      bindCritEffectsEditor(root);
+      bindCriticalEditor(root);
       bindItemEditor(root);
       bindResourceEditor(root);
     },
     collect: (form, data) => ({
       ...data,
-      effects: collectEffects(form)
+      effects: collectEffects(form),
+      critEffects: collectCritEffects(form)
     })
   });
   if (!raw) return null;
@@ -653,6 +742,10 @@ export async function openItemDialog(item = null, {
       band.id,
       checked(raw[rangeFieldName(band.id, "rangeDisabled")])
     ])),
+    critEnabled: checked(raw.critEnabled),
+    critMode: CRIT_MODES.includes(raw.critMode) ? raw.critMode : "doubleDamage",
+    critEffects: raw.critEffects ?? [],
+    critDamage: String(raw.critDamage ?? "").trim(),
     effects: raw.effects ?? []
   };
 }
@@ -681,6 +774,9 @@ export async function openAttackDialog(attack = null, {
       defaultRange: attack?.defaultRange ?? "normal",
       defaultRangeOptions: defaultRangeOptions(attack?.defaultRange),
       rangeBands: rangeBandsContext(attack),
+      critEnabled: Boolean(attack?.critEnabled),
+      critDamage: attack?.critDamage ?? "",
+      ...criticalEffectContext(attack?.critEffects, attack?.critMode),
       resourceOptions: resourceOptions(resources, actor).map(option => ({
         ...option,
         selected: option.id === selectedResourceId
@@ -714,14 +810,27 @@ export async function openAttackDialog(attack = null, {
         defaultRangeHint: game.i18n.localize("YAUS.ItemDialog.DefaultRangeHint"),
         useRange: game.i18n.localize("YAUS.ItemDialog.UseRange"),
         disableRange: game.i18n.localize("YAUS.ItemDialog.DisableRange"),
-        rangeModifier: game.i18n.localize("YAUS.ItemDialog.RangeModifier")
+        rangeModifier: game.i18n.localize("YAUS.ItemDialog.RangeModifier"),
+        critical: game.i18n.localize("YAUS.Critical.Label"),
+        criticalEnabled: game.i18n.localize("YAUS.Critical.Enabled"),
+        criticalMode: game.i18n.localize("YAUS.Critical.Mode"),
+        criticalDamage: game.i18n.localize("YAUS.Critical.Damage"),
+        criticalEffects: game.i18n.localize("YAUS.Critical.Effects"),
+        addCriticalEffect: game.i18n.localize("YAUS.Critical.AddEffectButton"),
+        removeCriticalEffect: game.i18n.localize("YAUS.Critical.RemoveEffect")
       }
     },
     width: 560,
     render: root => {
+      bindCritEffectsEditor(root);
+      bindCriticalEditor(root);
       bindResourceEditor(root);
       bindRangeEditor(root);
-    }
+    },
+    collect: (form, data) => ({
+      ...data,
+      critEffects: collectCritEffects(form)
+    })
   });
   if (!raw) return null;
   return {
@@ -742,7 +851,11 @@ export async function openAttackDialog(attack = null, {
     rangeDisabled: Object.fromEntries(RANGE_BANDS.map(band => [
       band.id,
       checked(raw[rangeFieldName(band.id, "rangeDisabled")])
-    ]))
+    ])),
+    critEnabled: checked(raw.critEnabled),
+    critMode: CRIT_MODES.includes(raw.critMode) ? raw.critMode : "doubleDamage",
+    critEffects: raw.critEffects ?? [],
+    critDamage: String(raw.critDamage ?? "").trim()
   };
 }
 
