@@ -57,3 +57,54 @@ test("invalid battlefield arrow directions are rejected", async () => {
     error => error.code === "invalidBattlefieldMove"
   );
 });
+
+test("concurrent battlefield moves serialize and preserve both movements", async () => {
+  globalThis.game.user = { isGM: true };
+  let combatAccessed = false;
+  Object.defineProperty(globalThis.game, "combats", {
+    configurable: true,
+    get() {
+      combatAccessed = true;
+      return undefined;
+    }
+  });
+
+  const tokens = new Map([
+    ["token-1", { id: "token-1" }],
+    ["token-2", { id: "token-2" }]
+  ]);
+  let flag = {
+    active: true,
+    initialized: true,
+    showAllNonce: 0,
+    combatId: null,
+    combatCreated: false,
+    position: null,
+    pinned: false,
+    canvasPosition: null,
+    slots: {
+      notInBattle: [],
+      cqb: ["token-1", "token-2"],
+      close: [],
+      normal: [],
+      far: []
+    }
+  };
+  const scene = {
+    id: "scene-1",
+    tokens: { get: id => tokens.get(id) ?? null },
+    getFlag: () => JSON.parse(JSON.stringify(flag)),
+    setFlag: async (_scope, _key, next) => {
+      await new Promise(resolve => setTimeout(resolve, 1));
+      flag = JSON.parse(JSON.stringify(next));
+    }
+  };
+
+  await Promise.all([
+    moveTokensInBattlefieldForUser(scene, ["token-1"], "right"),
+    moveTokensInBattlefieldForUser(scene, ["token-2"], "right")
+  ]);
+  assert.deepEqual(flag.slots.cqb, []);
+  assert.deepEqual(flag.slots.close, ["token-1", "token-2"]);
+  assert.equal(combatAccessed, false);
+});

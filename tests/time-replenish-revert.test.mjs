@@ -88,6 +88,8 @@ const actor = {
 };
 
 globalThis.game = {
+  user: { id: "gm", isGM: true },
+  users: { activeGM: null },
   actors: [actor],
   i18n: {
     localize: key => key,

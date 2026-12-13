@@ -4,10 +4,12 @@ import { getDefaultSkills, getNpcPoolOffsets } from "../settings.mjs";
 import {
   createParameter,
   removeParameter,
+  saveBaseNpcAttackSettings,
   saveGeneralSettings,
   settingsSnapshot,
   updateParameter
 } from "../services/parameter-admin.mjs";
+import { applyBaseNpcAttackToAll } from "../services/npc-attacks.mjs";
 import {
   addMissingDefaultSkillsToActors,
   createDefaultSkill,
@@ -51,7 +53,8 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       editDefaultSkill: YausSettingsApp._onEditDefaultSkill,
       removeDefaultSkill: YausSettingsApp._onRemoveDefaultSkill,
       addMissingSkillsToNpcs: YausSettingsApp._onAddMissingSkillsToNpcs,
-      addMissingSkillsToCharacters: YausSettingsApp._onAddMissingSkillsToCharacters
+      addMissingSkillsToCharacters: YausSettingsApp._onAddMissingSkillsToCharacters,
+      applyBaseNpcAttack: YausSettingsApp._onApplyBaseNpcAttack
     }
   };
 
@@ -131,6 +134,35 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         selected: snapshot.advancementMultiplier === value,
         label: game.i18n.format("YAUS.Settings.Multiplier.xN", { multiplier: value })
       })),
+      skillsDisplayOptions: [
+        {
+          id: "default",
+          label: game.i18n.localize("YAUS.Settings.SkillsDisplay.Default"),
+          selected: snapshot.skillsDisplay === "default"
+        },
+        {
+          id: "list",
+          label: game.i18n.localize("YAUS.Settings.SkillsDisplay.List"),
+          selected: snapshot.skillsDisplay === "list"
+        }
+      ],
+      baseNpcAttackParameterOptions: snapshot.definitions.map(definition => ({
+        id: definition.id,
+        label: `${parameterLabel(definition)} (${parameterAbbreviation(definition)})`,
+        selected: snapshot.baseNpcAttack.parameterId === definition.id
+      })),
+      baseNpcAttackSkillOptions: [
+        {
+          id: "",
+          label: game.i18n.localize("YAUS.Common.None"),
+          selected: !snapshot.baseNpcAttack.skillId
+        },
+        ...snapshot.defaultSkills.map(skill => ({
+          id: skill.id,
+          label: skill.name,
+          selected: snapshot.baseNpcAttack.skillId === skill.id
+        }))
+      ],
       maxBorderWidth: MAX_BORDER_WIDTH,
       fonts: fontOptionsContext(snapshot.font),
       chatFonts: fontOptionsContext(snapshot.chatTheme.font),
@@ -182,6 +214,15 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         npc: game.i18n.localize("YAUS.Settings.Table.Npc"),
         multiplier: game.i18n.localize("YAUS.Settings.AdvancementMultiplier.Name"),
         multiplierHint: game.i18n.localize("YAUS.Settings.AdvancementMultiplier.Hint"),
+        skillsDisplay: game.i18n.localize("YAUS.Settings.SkillsDisplay.Name"),
+        skillsDisplayHint: game.i18n.localize("YAUS.Settings.SkillsDisplay.Hint"),
+        baseNpcAttack: game.i18n.localize("YAUS.Settings.BaseNpcAttack.Name"),
+        baseNpcAttackHint: game.i18n.localize("YAUS.Settings.BaseNpcAttack.Hint"),
+        baseNpcAttackName: game.i18n.localize("YAUS.Settings.BaseNpcAttack.AttackName"),
+        baseNpcAttackParameter: game.i18n.localize("YAUS.ItemDialog.SpecialParameter"),
+        baseNpcAttackSkill: game.i18n.localize("YAUS.ItemDialog.SpecialSkill"),
+        baseNpcAttackDamage: game.i18n.localize("YAUS.ItemDialog.Damage"),
+        applyBaseNpcAttack: game.i18n.localize("YAUS.Settings.BaseNpcAttack.Apply"),
         npcPools: game.i18n.localize("YAUS.Settings.NpcOffsets.Name"),
         npcPoolsHint: game.i18n.localize("YAUS.Settings.NpcOffsets.Hint"),
         weak: game.i18n.localize("YAUS.Npc.weak"),
@@ -441,6 +482,11 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         critFailExp: raw.critFailExp,
         critExpCooldownMinutes: raw.critExpCooldownMinutes,
         fistsDamageFormula: raw.fistsDamageFormula,
+        skillsDisplay: raw.skillsDisplay,
+        baseNpcAttackName: raw.baseNpcAttackName,
+        baseNpcAttackParameter: raw.baseNpcAttackParameter,
+        baseNpcAttackSkill: raw.baseNpcAttackSkill,
+        baseNpcAttackDamage: raw.baseNpcAttackDamage,
         difficulties: {
           easy: raw.difficultyEasy,
           medium: raw.difficultyMedium,
@@ -642,5 +688,33 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async _onAddMissingSkillsToCharacters() {
     await this._addMissingDefaultSkills("character");
+  }
+
+  _baseNpcAttackFormValues() {
+    const elements = this.form?.elements;
+    return {
+      name: elements?.namedItem("baseNpcAttackName")?.value,
+      parameterId: elements?.namedItem("baseNpcAttackParameter")?.value,
+      skillId: elements?.namedItem("baseNpcAttackSkill")?.value,
+      damage: elements?.namedItem("baseNpcAttackDamage")?.value
+    };
+  }
+
+  static async _onApplyBaseNpcAttack() {
+    try {
+      const settings = await saveBaseNpcAttackSettings(this._baseNpcAttackFormValues());
+      const result = await applyBaseNpcAttackToAll(settings);
+      if (result.actors > 0) {
+        ui.notifications.info(game.i18n.format(
+          "YAUS.Notifications.baseAttackApplied",
+          result
+        ));
+      } else {
+        ui.notifications.info(game.i18n.localize("YAUS.Notifications.baseAttackNone"));
+      }
+      await this.render();
+    } catch (error) {
+      notifyError(error);
+    }
   }
 }

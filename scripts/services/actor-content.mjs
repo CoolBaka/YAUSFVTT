@@ -387,7 +387,8 @@ function normalizeAttackData(data, current = {}) {
     rangeDisabled: Object.fromEntries(RANGE_BANDS.map(band => [
       band.id,
       Boolean(pick("rangeDisabled")?.[band.id])
-    ]))
+    ])),
+    baseAttack: Boolean(pick("baseAttack"))
   };
 }
 

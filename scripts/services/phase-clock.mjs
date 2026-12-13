@@ -1,4 +1,4 @@
-import { ACTOR_TYPES } from "../config.mjs";
+import { ACTOR_TYPES, SYSTEM_ID } from "../config.mjs";
 import {
   currentPhaseClockPoint,
   isPhaseClockActive,
@@ -15,13 +15,24 @@ import {
   normalizeTimePoint,
   normalizeTimeReplenish,
   replenishedValue,
+  restoreTimeReplenishOperation,
   startTimeReplenishClock,
   timeReplenishAnchor,
   timeReplenishDueTicks,
-  timeReplenishLastGain
+  timeReplenishLastGain,
+  timeReplenishLastOperation,
+  timeReplenishOperationMatches
 } from "../helpers/time-replenish.mjs";
+import { YausRuleError } from "../rules/errors.mjs";
 
 let initialized = false;
+let replenishQueue = Promise.resolve();
+
+function enqueueReplenish(operation) {
+  const run = replenishQueue.then(operation, operation);
+  replenishQueue = run.then(() => undefined, () => undefined);
+  return run;
+}
 
 /** Use one GM client for world-time side effects when possible. */
 export function isPrimaryActiveGM() {
@@ -71,7 +82,8 @@ function writeCustomResourcesUpdate(changes, resources) {
 }
 
 /** Mark the current phase as the recovery anchor whenever a natural resource drops. */
-function onPreUpdateActor(actor, changes) {
+function onPreUpdateActor(actor, changes, options) {
+  if (options?.yausSkipTimeReplenishReset) return;
   if (!isPhaseClockActive()) return;
   if (!ACTOR_TYPES.includes(actor?.type)) return;
   const currentResources = actor.system.toObject().customResources ?? [];
@@ -124,10 +136,10 @@ async function primeReplenishClocks() {
 }
 
 /** Recover natural resources for the new world time. */
-export async function replenishNaturalResources(current) {
-  if (!isPrimaryActiveGM()) return;
+async function applyReplenishment(current, previous = null) {
   const now = normalizeTimePoint(current);
-  if (!now) return;
+  if (!now) return 0;
+  const from = normalizeTimePoint(previous);
   const phaseCounts = new Map();
   const countForDay = day => {
     if (!phaseCounts.has(day)) phaseCounts.set(day, phaseCountForDay(day));
@@ -155,7 +167,21 @@ export async function replenishNaturalResources(current) {
       const nextConfig = {
         ...config,
         processedDay: now.day,
-        processedPhase: now.phase
+        processedPhase: now.phase,
+        lastReplenish: {
+          fromDay: from?.day ?? null,
+          fromPhase: from?.phase ?? null,
+          toDay: now.day,
+          toPhase: now.phase,
+          before,
+          after: value,
+          previousProcessedDay: config.processedDay,
+          previousProcessedPhase: config.processedPhase,
+          previousLastGainDay: config.lastGainDay,
+          previousLastGainPhase: config.lastGainPhase,
+          previousLastGainBefore: config.lastGainBefore,
+          previousLastGainAfter: config.lastGainAfter
+        }
       };
       if (value > before) {
         nextConfig.lastGainDay = now.day;
@@ -169,15 +195,30 @@ export async function replenishNaturalResources(current) {
     if (changed) updates.push({ _id: actor.id, "system.customResources": resources });
   }
   if (updates.length) await Actor.updateDocuments(updates);
+  return updates.length;
+}
+
+export async function replenishNaturalResources(current, { previous = null } = {}) {
+  if (!isPrimaryActiveGM()) return 0;
+  return enqueueReplenish(() => applyReplenishment(current, previous));
+}
+
+function normalizeReplenishTarget(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const to = normalizeTimePoint(raw.to ?? raw);
+  if (!to) return null;
+  return {
+    from: normalizeTimePoint(raw.from),
+    to,
+    messageId: typeof raw.messageId === "string" ? raw.messageId : ""
+  };
 }
 
 /**
  * Undo the actual natural-resource gains produced by one applied time change.
- * Only gains explicitly recorded at that target point are reverted.
+ * Only the latest operation recorded for that change is reverted.
  */
-export async function revertTimeReplenishment(appliedPoint) {
-  const point = normalizeTimePoint(appliedPoint);
-  if (!point) return 0;
+async function applyReversion(target) {
   const updates = [];
   let reverted = 0;
   for (const actor of globalThis.game?.actors ?? []) {
@@ -188,16 +229,31 @@ export async function revertTimeReplenishment(appliedPoint) {
       if (resource.type !== "natural") continue;
       const config = normalizeTimeReplenish(resource.timeReplenish);
       if (!config.enabled) continue;
-      const gain = timeReplenishLastGain(config);
-      if (!gain || compareTimePoints(gain, point) !== 0) continue;
       const current = Math.max(0, Number(resource.value) || 0);
       const max = resourceMaxValue(resource, actor);
-      const next = revertedValue(
+      const operation = timeReplenishLastOperation(config);
+      if (operation) {
+        if (!timeReplenishOperationMatches(operation, target)) continue;
+        resource.value = revertedValue(
+          { before: operation.before, after: operation.after },
+          current,
+          { max, clampMax: true }
+        );
+        resource.timeReplenish = restoreTimeReplenishOperation(config, operation);
+        reverted += 1;
+        changed = true;
+        continue;
+      }
+
+      // Compatibility with resources saved before replenishment operations
+      // were recorded. These have no previous timestamp snapshot.
+      const gain = timeReplenishLastGain(config);
+      if (!gain || compareTimePoints(gain, target.to) !== 0) continue;
+      resource.value = revertedValue(
         { before: gain.before, after: gain.after },
         current,
         { max, clampMax: true }
       );
-      resource.value = next;
       resource.timeReplenish = clearTimeReplenishLastGain(config);
       reverted += 1;
       changed = true;
@@ -205,17 +261,80 @@ export async function revertTimeReplenishment(appliedPoint) {
     if (changed) updates.push({ _id: actor.id, "system.customResources": resources });
   }
   try {
-    if (updates.length) await Actor.updateDocuments(updates);
+    if (updates.length) {
+      await Actor.updateDocuments(updates, { yausSkipTimeReplenishReset: true });
+    }
   } catch {
-    throw new Error(globalThis.game.i18n.localize("YAUS.Errors.timeReplenishRevertFailed"));
+    throw new YausRuleError("timeReplenishRevertFailed");
   }
   return reverted;
 }
 
-function onPhaseClockStateChanged({ current } = {}) {
+export async function revertTimeReplenishment(rawTarget) {
+  const target = normalizeReplenishTarget(rawTarget);
+  if (!target) return 0;
+  if (globalThis.game?.user?.isGM && isPrimaryActiveGM()) {
+    return enqueueReplenish(() => applyReversion(target));
+  }
+  const gm = globalThis.game?.users?.activeGM;
+  if (!gm?.active) throw new YausRuleError("noActiveGM");
+  try {
+    return await gm.query("yaus.revertTimeReplenishment", target, { timeout: 10000 });
+  } catch (error) {
+    const reason = String(error?.message ?? "");
+    if (["noPermission", "noActiveGM"].includes(reason)) {
+      throw new YausRuleError(reason);
+    }
+    throw new YausRuleError("timeReplenishRevertFailed");
+  }
+}
+
+/** GM query handler for player re-rolls that must undo time-based recovery. */
+export async function handleRevertTimeReplenishmentQuery(data = {}, { user } = {}) {
+  const target = normalizeReplenishTarget(data);
+  if (!target) return 0;
+  if (!user?.isGM) {
+    const message = target.messageId
+      ? globalThis.game?.messages?.get?.(target.messageId)
+      : null;
+    if (!message) throw new YausRuleError("noPermission");
+    let authorized = message.author?.id === user?.id;
+    const actorUuid = message.flags?.[SYSTEM_ID]?.roll?.actorUuid;
+    if (!authorized && actorUuid && typeof globalThis.fromUuid === "function") {
+      try {
+        const actor = await globalThis.fromUuid(actorUuid);
+        authorized = Boolean(actor?.testUserPermission?.(user, "OWNER"));
+      } catch {
+        authorized = false;
+      }
+    }
+    if (!authorized) throw new YausRuleError("noPermission");
+    const change = message.flags?.[SYSTEM_ID]?.roll?.timeChange;
+    const appliedPoint = normalizeTimePoint(change?.appliedPoint);
+    const previousPoint = normalizeTimePoint(change?.previousPoint);
+    const isCompensatingAdvance = change?.direction === "revert";
+    const matchesOriginal = !isCompensatingAdvance
+      && appliedPoint
+      && compareTimePoints(appliedPoint, target.to) === 0
+      && (!previousPoint
+        || !target.from
+        || compareTimePoints(previousPoint, target.from) === 0);
+    const matchesCompensatingAdvance = isCompensatingAdvance
+      && appliedPoint
+      && target.from
+      && compareTimePoints(appliedPoint, target.from) === 0
+      && (!previousPoint || compareTimePoints(previousPoint, target.to) === 0);
+    if (change?.applied !== true || (!matchesOriginal && !matchesCompensatingAdvance)) {
+      throw new YausRuleError("noPermission");
+    }
+  }
+  return enqueueReplenish(() => applyReversion(target));
+}
+
+function onPhaseClockStateChanged({ current, previous } = {}) {
   if (!isPrimaryActiveGM()) return;
   if (!normalizeTimePoint(current)) return;
-  void replenishNaturalResources(current).catch(error => {
+  void replenishNaturalResources(current, { previous }).catch(error => {
     console.error("YAUS | Failed to replenish natural resources", error);
   });
 }
@@ -246,11 +365,13 @@ export async function applyRollTimeChange(rawChange) {
   if (!api) {
     throw new Error(globalThis.game.i18n.localize("YAUS.Errors.phaseClockUnavailable"));
   }
+  const previousPoint = currentPhaseClockPoint();
   const result = change.direction === "revert"
     ? await api.reduceTime(change.phases)
     : await api.advanceTime(change.phases);
   return {
     ...change,
+    previousPoint,
     appliedPoint: normalizeTimePoint(result)
   };
 }

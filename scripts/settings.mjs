@@ -34,6 +34,8 @@ export const SETTING_KEYS = Object.freeze({
   STARTING_SKILL_POINTS: "startingSkillPoints",
   DEFAULT_THEME: "defaultTheme",
   DEFAULT_SKILLS: "defaultSkills",
+  SKILLS_DISPLAY: "skillsDisplay",
+  BASE_NPC_ATTACK: "baseNpcAttack",
   ITEM_TYPE_ICONS: "itemTypeIcons",
   DIFFICULTY_PRESETS: "difficultyPresets",
   MAX_EQUIPPED_ARMOR: "maxEquippedArmor",
@@ -61,6 +63,14 @@ export const SETTING_KEYS = Object.freeze({
 
 export const DEFAULT_FISTS_DAMAGE_FORMULA = "{parameter} + {skill}";
 export const DEFAULT_HIGH_STRESS_ICON = "icons/svg/hazard.svg";
+export const SKILLS_DISPLAY_MODES = Object.freeze(["default", "list"]);
+export const ACTOR_SKILLS_DISPLAY_MODES = Object.freeze(["global", ...SKILLS_DISPLAY_MODES]);
+export const DEFAULT_BASE_NPC_ATTACK = Object.freeze({
+  name: "Custom",
+  parameterId: "str",
+  skillId: "default-melee",
+  damage: "0"
+});
 
 export const SETTINGS_MENU_ID = "configuration";
 
@@ -137,6 +147,28 @@ export function registerSettings() {
     config: false,
     type: Array,
     default: defaultSkillDefinitions()
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.SKILLS_DISPLAY, {
+    name: "YAUS.Settings.SkillsDisplay.Name",
+    hint: "YAUS.Settings.SkillsDisplay.Hint",
+    scope: "world",
+    config: false,
+    type: String,
+    default: "default",
+    choices: {
+      default: "YAUS.Settings.SkillsDisplay.Default",
+      list: "YAUS.Settings.SkillsDisplay.List"
+    }
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.BASE_NPC_ATTACK, {
+    name: "YAUS.Settings.BaseNpcAttack.Name",
+    hint: "YAUS.Settings.BaseNpcAttack.Hint",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: { ...DEFAULT_BASE_NPC_ATTACK }
   });
 
   game.settings.register(SYSTEM_ID, SETTING_KEYS.ITEM_TYPE_ICONS, {
@@ -683,6 +715,53 @@ export function getColorThemePreset() {
 export function getDefaultSkills() {
   return normalizeDefaultSkills(
     game.settings.get(SYSTEM_ID, SETTING_KEYS.DEFAULT_SKILLS)
+  );
+}
+
+/** @returns {"default"|"list"} */
+export function getSkillsDisplay() {
+  const raw = String(
+    game.settings.get(SYSTEM_ID, SETTING_KEYS.SKILLS_DISPLAY) ?? "default"
+  );
+  return SKILLS_DISPLAY_MODES.includes(raw) ? raw : "default";
+}
+
+/** Resolve one actor's skills display, falling back to the world setting. */
+export function getActorSkillsDisplay(actor) {
+  const raw = String(actor?.system?.skillsDisplay ?? "global");
+  return SKILLS_DISPLAY_MODES.includes(raw) ? raw : getSkillsDisplay();
+}
+
+/** Normalize the world's base NPC attack, falling back to valid defaults. */
+export function normalizeBaseNpcAttack(raw) {
+  const definitions = getParameterDefinitions();
+  const parameterIds = new Set(definitions.map(definition => definition.id));
+  const defaults = getDefaultSkills();
+  const skillIds = new Set(defaults.map(skill => skill.id));
+  const fallbackParameterId = parameterIds.has("str")
+    ? "str"
+    : definitions[0]?.id ?? "";
+  const fallbackSkillId = skillIds.has("default-melee")
+    ? "default-melee"
+    : defaults.find(skill => skill.weaponDefault === "melee")?.id ?? "";
+  const rawParameterId = raw?.parameterId === undefined
+    ? fallbackParameterId
+    : String(raw.parameterId ?? "");
+  const rawSkillId = raw?.skillId === undefined
+    ? fallbackSkillId
+    : String(raw.skillId ?? "");
+  return {
+    name: String(raw?.name ?? "").trim() || DEFAULT_BASE_NPC_ATTACK.name,
+    parameterId: parameterIds.has(rawParameterId) ? rawParameterId : fallbackParameterId,
+    skillId: rawSkillId === "" || skillIds.has(rawSkillId) ? rawSkillId : fallbackSkillId,
+    damage: String(raw?.damage ?? "").trim() || DEFAULT_BASE_NPC_ATTACK.damage
+  };
+}
+
+/** @returns {{name: string, parameterId: string, skillId: string, damage: string}} */
+export function getBaseNpcAttack() {
+  return normalizeBaseNpcAttack(
+    game.settings.get(SYSTEM_ID, SETTING_KEYS.BASE_NPC_ATTACK)
   );
 }
 

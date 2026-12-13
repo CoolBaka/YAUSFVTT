@@ -61,6 +61,28 @@ function signed(value) {
   return "+0";
 }
 
+const activeMessageOperations = new Set();
+
+function beginMessageOperation(message) {
+  const key = message?.id ?? message;
+  if (!key) throw new YausRuleError("unknownRoll");
+  if (activeMessageOperations.has(key)) throw new YausRuleError("messageBusy");
+  activeMessageOperations.add(key);
+}
+
+function endMessageOperation(message) {
+  const key = message?.id ?? message;
+  if (key) activeMessageOperations.delete(key);
+}
+
+function assertMessageIdle(message) {
+  const status = message.flags?.[SYSTEM_ID]?.roll?.rerollState?.status;
+  if (status === "failed" || status === "rolling") {
+    throw new YausRuleError("rerollBlocked");
+  }
+  if (status === "applying") throw new YausRuleError("messageBusy");
+}
+
 function escape(value) {
   return foundry.utils.escapeHTML(String(value ?? ""));
 }
@@ -525,45 +547,75 @@ async function resolvePendingDamageActor(entry) {
 /** Apply damage and on-hit effects that a player could not apply to an unowned target. */
 export async function applyPendingDamage(message) {
   if (!game.user?.isGM) throw new YausRuleError("gmOnly");
-  const flags = message.flags?.[SYSTEM_ID]?.roll;
-  const pending = Array.isArray(flags?.pendingDamage) ? flags.pendingDamage : [];
-  if (!pending.length) return { applied: 0, changes: [], pending: [] };
+  let actorsSettled = false;
+  beginMessageOperation(message);
+  try {
+    const flags = message.flags?.[SYSTEM_ID]?.roll;
+    const pending = Array.isArray(flags?.pendingDamage) ? flags.pendingDamage : [];
+    if (!pending.length) return { applied: 0, changes: [], pending: [] };
+    assertMessageIdle(message);
 
-  const changes = [];
-  const remaining = [];
-  let applied = 0;
-  for (const entry of pending) {
-    const actor = await resolvePendingDamageActor(entry);
-    if (!actor) {
-      remaining.push(entry);
-      continue;
-    }
-    const result = await applyActorResourceDeltaDetailed(actor, {
-      hp: entry.hp,
-      stress: entry.stress
-    }, changes);
-    if (result.error) {
-      remaining.push(entry);
-      continue;
-    }
-    applied += 1;
-  }
+    await setRerollState(message, { status: "applying", at: Date.now() });
 
-  const next = foundry.utils.deepClone(flags);
-  next.application ??= { changes: [], resourceCost: null };
-  const existingChanges = Array.isArray(next.application.changes)
-    ? next.application.changes
-    : [];
-  next.application.changes = [...existingChanges, ...changes];
-  next.pendingDamage = remaining;
-  await message.update({
-    flags: {
-      [SYSTEM_ID]: {
-        roll: next
+    const changes = [];
+    const remaining = [];
+    let applied = 0;
+    for (const entry of pending) {
+      const actor = await resolvePendingDamageActor(entry);
+      if (!actor) {
+        remaining.push(entry);
+        continue;
+      }
+      const result = await applyActorResourceDeltaDetailed(actor, {
+        hp: entry.hp,
+        stress: entry.stress
+      }, changes);
+      if (result.error) {
+        remaining.push(entry);
+        continue;
+      }
+      applied += 1;
+    }
+
+    // Once actors changed, a failed final chat update must leave the message
+    // locked as applying instead of inviting a duplicate application.
+    actorsSettled = true;
+    const next = foundry.utils.deepClone(flags);
+    next.application ??= { changes: [], resourceCost: null };
+    if (!Array.isArray(next.application.changes)) next.application.changes = [];
+    for (const change of changes) {
+      mergeAppliedChange(next.application.changes, change);
+    }
+    next.pendingDamage = remaining;
+    next.rerollState = null;
+    await message.update({
+      flags: {
+        [SYSTEM_ID]: {
+          roll: next
+        }
+      }
+    });
+    return { applied, changes, pending: remaining };
+  } catch (error) {
+    if (!actorsSettled
+      && message.flags?.[SYSTEM_ID]?.roll?.rerollState?.status === "applying") {
+      try {
+        await setRerollState(message, {
+          status: "failed",
+          at: Date.now(),
+          error: error?.message ?? String(error)
+        });
+      } catch {
+        // Keep the applying marker if even the failure marker cannot be written.
       }
     }
-  });
-  return { applied, changes, pending: remaining };
+    if (error instanceof YausRuleError) throw error;
+    throw new YausRuleError("damageApplyFailed", {
+      error: error?.message ?? String(error)
+    });
+  } finally {
+    endMessageOperation(message);
+  }
 }
 
 /** Spend one custom resource and record the actual value change. */
@@ -703,7 +755,7 @@ export async function revertApplicationChanges(changes = []) {
   }
 }
 
-async function revertAppliedTimeChange(change) {
+async function revertAppliedTimeChange(change, message = null) {
   const normalized = normalizeTimeChange(change);
   if (!normalized || change?.applied !== true) return false;
   const reversal = await applyRollTimeChange({
@@ -713,10 +765,15 @@ async function revertAppliedTimeChange(change) {
   });
   // Undo gains created by the original advance, or by the compensating advance
   // when the original roll reverted time. A compensating rewind creates none.
-  const gainPoint = normalized.direction === "advance"
-    ? change.appliedPoint
-    : reversal?.appliedPoint;
-  if (gainPoint) await revertTimeReplenishment(gainPoint);
+  const operation = normalized.direction === "advance"
+    ? { from: change.previousPoint, to: change.appliedPoint }
+    : { from: reversal?.previousPoint, to: reversal?.appliedPoint };
+  if (operation.to) {
+    await revertTimeReplenishment({
+      ...operation,
+      messageId: message?.id ?? ""
+    });
+  }
   return true;
 }
 
@@ -1172,7 +1229,16 @@ async function reportRerollFailure(message, error) {
 /**
  * Re-roll one or both dice of an existing roll card.
  */
-export async function rerollRollMessage(message, actor, {
+export async function rerollRollMessage(message, actor, options = {}) {
+  beginMessageOperation(message);
+  try {
+    return await rerollRollMessageInternal(message, actor, options);
+  } finally {
+    endMessageOperation(message);
+  }
+}
+
+async function rerollRollMessageInternal(message, actor, {
   resourceId = "fate",
   amount = 1,
   dice = "both",
@@ -1183,9 +1249,7 @@ export async function rerollRollMessage(message, actor, {
   if (!actor || (!actor.isOwner && !game.user.isGM)) throw new YausRuleError("noPermission");
   const definition = getParameterDefinitions().find(entry => entry.id === flags.parameterId);
   if (!definition) throw new YausRuleError("unknownParameter");
-  if (flags.rerollState?.status === "rolling" || flags.rerollState?.status === "failed") {
-    throw new YausRuleError("rerollBlocked");
-  }
+  assertMessageIdle(message);
 
   const previousApplication = flags.application ?? null;
   const recordedCost = previousApplication?.resourceCost;
@@ -1213,7 +1277,7 @@ export async function rerollRollMessage(message, actor, {
       ? { ...flags.timeChange }
       : null;
     if (timeChange?.applied) {
-      await revertAppliedTimeChange(timeChange);
+      await revertAppliedTimeChange(timeChange, message);
       timeChange.applied = false;
     }
 

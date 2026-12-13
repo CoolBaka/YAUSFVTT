@@ -17,13 +17,16 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Character creation points, confirmation, EXP advancement, and refunds.
 - Free-form ordinary/professional skills, features, and equipment.
 - Configurable default skills for Melee, Ranged, and Fists attacks.
+- Natural base attack for NPCs and Unnamed NPCs, configurable globally and bulk-applied to existing actors.
 - Drag-handle ordering for skills, features, resources, equipped items, and custom attacks.
+- Skills can display as compact cards or a two-column inventory-style list, with per-actor overrides.
 - Bulk-add missing default skills to all player characters or NPCs without duplicates.
 - Custom 2d6 rolls with face mapping, critical results, modifiers, and optional difficulty.
 - Attack rolls accept an optional additional damage formula such as `d12+2`, `1d6+2`, or `4+2d6`.
 - Re-rolls revert the actual applied damage, healing, resources, critical EXP, and time changes before applying the new result; re-roll costs are kept.
 - Multi-range battlefield attacks share one dice result but calculate each target's own range modifier, total, hit/miss, and on-hit effects.
 - Damage against targets the player cannot update is queued on the chat card with a GM-only **Apply damage and effects** button.
+- Pending damage application and re-rolls share a per-message lock; recovery rollback is routed through the active GM.
 - Per-level skill and feature mechanical changes use stored levels; linked item/resource quantities stay in sync.
 - On-hit and on-being-hit mechanical changes for damage, HP, and Stress.
 - Skill maximum limits and effective-level changes with separate roll and advancement values.

@@ -17,7 +17,8 @@ export function defaultTimeReplenish() {
     lastGainDay: null,
     lastGainPhase: null,
     lastGainBefore: null,
-    lastGainAfter: null
+    lastGainAfter: null,
+    lastReplenish: null
   };
 }
 
@@ -36,6 +37,31 @@ export function normalizeTimePoint(point) {
   const phase = nullableInteger(point.phase, { min: 0 });
   if (day === null || phase === null) return null;
   return { day, phase };
+}
+
+function normalizeLastReplenish(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const toDay = nullableInteger(raw.toDay);
+  const toPhase = nullableInteger(raw.toPhase, { min: 0 });
+  const before = nullableInteger(raw.before, { min: 0 });
+  const after = nullableInteger(raw.after, { min: 0 });
+  if (toDay === null || toPhase === null || before === null || after === null) {
+    return null;
+  }
+  return {
+    fromDay: nullableInteger(raw.fromDay),
+    fromPhase: nullableInteger(raw.fromPhase, { min: 0 }),
+    toDay,
+    toPhase,
+    before,
+    after,
+    previousProcessedDay: nullableInteger(raw.previousProcessedDay),
+    previousProcessedPhase: nullableInteger(raw.previousProcessedPhase, { min: 0 }),
+    previousLastGainDay: nullableInteger(raw.previousLastGainDay),
+    previousLastGainPhase: nullableInteger(raw.previousLastGainPhase, { min: 0 }),
+    previousLastGainBefore: nullableInteger(raw.previousLastGainBefore, { min: 0 }),
+    previousLastGainAfter: nullableInteger(raw.previousLastGainAfter, { min: 0 })
+  };
 }
 
 /** Merge stored/UI time-replenish fields, preserving internal clock fields. */
@@ -57,6 +83,7 @@ export function normalizeTimeReplenish(raw, current = null) {
   const lastGainPhase = nullableInteger(source.lastGainPhase, { min: 0 });
   const lastGainBefore = nullableInteger(source.lastGainBefore, { min: 0 });
   const lastGainAfter = nullableInteger(source.lastGainAfter, { min: 0 });
+  const lastReplenish = normalizeLastReplenish(source.lastReplenish);
   return {
     enabled,
     mode,
@@ -69,7 +96,8 @@ export function normalizeTimeReplenish(raw, current = null) {
     lastGainDay: enabled ? lastGainDay : null,
     lastGainPhase: enabled ? lastGainPhase : null,
     lastGainBefore: enabled ? lastGainBefore : null,
-    lastGainAfter: enabled ? lastGainAfter : null
+    lastGainAfter: enabled ? lastGainAfter : null,
+    lastReplenish: enabled ? lastReplenish : null
   };
 }
 
@@ -118,7 +146,8 @@ export function clearTimeReplenishClock(config) {
     lastGainDay: null,
     lastGainPhase: null,
     lastGainBefore: null,
-    lastGainAfter: null
+    lastGainAfter: null,
+    lastReplenish: null
   };
 }
 
@@ -147,7 +176,39 @@ export function clearTimeReplenishLastGain(config) {
     lastGainDay: null,
     lastGainPhase: null,
     lastGainBefore: null,
-    lastGainAfter: null
+    lastGainAfter: null,
+    lastReplenish: null
+  };
+}
+
+export function timeReplenishLastOperation(config) {
+  return normalizeTimeReplenish(config).lastReplenish;
+}
+
+/** Whether a recorded replenishment belongs to the time change from -> to. */
+export function timeReplenishOperationMatches(operation, { from = null, to = null } = {}) {
+  if (!operation || !to) return false;
+  if (operation.toDay !== to.day || operation.toPhase !== to.phase) return false;
+  if (!from) return true;
+  return operation.fromDay === from.day && operation.fromPhase === from.phase;
+}
+
+/**
+ * Restore the recovery timestamps that existed before a replenishment
+ * operation. The operation remains unambiguous even when several time
+ * changes land on the same point.
+ */
+export function restoreTimeReplenishOperation(config, operation) {
+  const normalized = normalizeTimeReplenish(config);
+  return {
+    ...normalized,
+    processedDay: operation.previousProcessedDay,
+    processedPhase: operation.previousProcessedPhase,
+    lastGainDay: operation.previousLastGainDay,
+    lastGainPhase: operation.previousLastGainPhase,
+    lastGainBefore: operation.previousLastGainBefore,
+    lastGainAfter: operation.previousLastGainAfter,
+    lastReplenish: null
   };
 }
 

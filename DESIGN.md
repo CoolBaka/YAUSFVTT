@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.13.0 beta |
+| Current release | 0.13.1 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -444,6 +444,35 @@ Added in 0.13.0:
   Phase Clock 0.3.x, and critical EXP refunds use the correct v14 forced
   replacement helper when available.
 - **Verification.** 218 tests pass.
+
+## 0.13.1 Release
+
+Added and fixed in 0.13.1:
+
+- **Skills display modes.** The world **Skills display** setting chooses the
+  default compact skill cards or a two-column inventory-style list. Each actor
+  sheet can override the world setting from its Settings tab (use world setting,
+  default, or list). All skill controls and drag reordering remain available.
+- **Base NPC attack.** NPC and Unnamed NPC actors receive a natural **Custom**
+  attack using STR + Melee with damage `0`. Global settings configure the base
+  attack name, parameter, base skill, and damage formula, and a bulk button adds
+  or updates the marked base attack on every existing NPC without disturbing
+  other attacks.
+- **Apply and re-roll locking.** Pending damage application and re-rolls share a
+  per-message transaction lock. Duplicate applications, overlapping re-rolls,
+  and same-client concurrent operations are rejected, and a failed final chat
+  update leaves the card locked instead of allowing duplicate damage.
+- **Deferred consequence merging.** Deferred damage merges repeated
+  actor/resource changes with the original before value and the final after
+  value, matching normal attack application and preserving correct rollback.
+- **GM-routed recovery rollback.** Player re-rolls route natural-resource
+  regeneration rollback through the active GM. Regeneration operations record
+  their time-change endpoints and previous recovery timestamps; rollback
+  restores those timestamps without re-anchoring recovery clocks.
+- **Serialized updates.** Resource regeneration/reversal and battlefield
+  mutations are serialized. Moving tokens between distance fields no longer
+  performs unnecessary Foundry Combat synchronization.
+- **Verification.** 242 tests pass.
 
 ## 1.0 Remaining Work
 

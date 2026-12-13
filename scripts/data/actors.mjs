@@ -19,7 +19,7 @@ import {
   TIME_REPLENISH_MODES,
   TIME_REPLENISH_UNITS
 } from "../helpers/time-replenish.mjs";
-import { getDefenseBase, getParameterDefinitions } from "../settings.mjs";
+import { ACTOR_SKILLS_DISPLAY_MODES, getDefenseBase, getParameterDefinitions } from "../settings.mjs";
 
 const fields = foundry.data.fields;
 
@@ -149,6 +149,11 @@ const timeReplenishSchema = () => new fields.SchemaField({
     integer: true,
     min: 0,
     initial: null
+  }),
+  lastReplenish: new fields.ObjectField({
+    required: false,
+    nullable: true,
+    initial: null
   })
 });
 
@@ -248,7 +253,8 @@ const customAttackSchema = () => new fields.SchemaField({
   rangeEnabled: new fields.BooleanField({ required: true, initial: false }),
   defaultRange: rangeDefaultSchema(),
   rangeModifiers: rangeModifiersSchema(),
-  rangeDisabled: rangeDisabledSchema()
+  rangeDisabled: rangeDisabledSchema(),
+  baseAttack: new fields.BooleanField({ required: true, initial: false })
 });
 
 /**
@@ -266,6 +272,12 @@ export class BaseActorDataModel extends foundry.abstract.TypeDataModel {
         }
       ),
       playerName: new fields.StringField({ required: true, blank: true, initial: "" }),
+      skillsDisplay: new fields.StringField({
+        required: true,
+        blank: false,
+        choices: ACTOR_SKILLS_DISPLAY_MODES,
+        initial: "global"
+      }),
       skills: new fields.ArrayField(skillSchema(), { required: true, initial: [] }),
       customResources: new fields.ArrayField(resourceSchema(), { required: true, initial: [] }),
       resources: new fields.SchemaField({

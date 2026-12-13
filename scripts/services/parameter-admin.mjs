@@ -23,8 +23,11 @@ import {
 } from "../rules/parameters.mjs";
 import {
   SETTING_KEYS,
+  DEFAULT_BASE_NPC_ATTACK,
+  SKILLS_DISPLAY_MODES,
   getActionOverlayTheme,
   getAdvancementMultiplier,
+  getBaseNpcAttack,
   getBattlefieldMode,
   getChatTheme,
   getColorThemePreset,
@@ -40,6 +43,7 @@ import {
   getParameterDefinitions,
   getParameterLimit,
   getProfessionalSkillLimit,
+  getSkillsDisplay,
   getStartingParameterPoints,
   getStartingSkillPoints,
   getInjuryThresholdMode,
@@ -79,6 +83,48 @@ function clampInt(value, min, max, code = "invalidNumber") {
 
 function checked(value) {
   return value === true || value === "true" || value === "on" || value === 1;
+}
+
+/** Validate and normalize the four base NPC attack fields. */
+function normalizeBaseNpcAttackInput(values = {}, fallback = getBaseNpcAttack()) {
+  const name = values.name === undefined
+    ? fallback.name
+    : String(values.name ?? "").trim();
+  if (!name) throw new YausRuleError("missingAttackName");
+
+  const parameterId = values.parameterId === undefined
+    ? fallback.parameterId
+    : String(values.parameterId ?? "");
+  if (!getParameterDefinitions().some(definition => definition.id === parameterId)) {
+    throw new YausRuleError("unknownParameter");
+  }
+
+  const skillId = values.skillId === undefined
+    ? fallback.skillId
+    : String(values.skillId ?? "");
+  if (skillId && !getDefaultSkills().some(skill => skill.id === skillId)) {
+    throw new YausRuleError("unknownSkill");
+  }
+
+  const rawDamage = values.damage === undefined
+    ? fallback.damage
+    : String(values.damage ?? "").trim();
+  const damage = rawDamage || DEFAULT_BASE_NPC_ATTACK.damage;
+  if (
+    damage.length > 120
+    || (typeof Roll !== "undefined" && !Roll.validate(damage))
+  ) {
+    throw new YausRuleError("invalidFormula");
+  }
+  return { name, parameterId, skillId, damage };
+}
+
+/** Persist only the base NPC attack fields. */
+export async function saveBaseNpcAttackSettings(values = {}) {
+  assertGM();
+  const baseNpcAttack = normalizeBaseNpcAttackInput(values);
+  await game.settings.set("yaus", SETTING_KEYS.BASE_NPC_ATTACK, baseNpcAttack);
+  return baseNpcAttack;
 }
 
 function validateDefinitionList(definitions) {
@@ -263,6 +309,15 @@ export async function saveGeneralSettings(values) {
   ) {
     throw new YausRuleError("invalidFormula");
   }
+  const skillsDisplay = SKILLS_DISPLAY_MODES.includes(values.skillsDisplay)
+    ? values.skillsDisplay
+    : getSkillsDisplay();
+  const baseNpcAttack = normalizeBaseNpcAttackInput({
+    name: values.baseNpcAttackName,
+    parameterId: values.baseNpcAttackParameter,
+    skillId: values.baseNpcAttackSkill,
+    damage: values.baseNpcAttackDamage
+  });
   const currentDifficulties = getDifficultyPresets();
   const difficulties = Object.fromEntries(
     Object.entries(currentDifficulties).map(([id, fallback]) => [
@@ -412,6 +467,8 @@ export async function saveGeneralSettings(values) {
   await game.settings.set("yaus", SETTING_KEYS.CRIT_FAIL_EXP, critFailExp);
   await game.settings.set("yaus", SETTING_KEYS.CRIT_EXP_COOLDOWN, critExpCooldownMinutes);
   await game.settings.set("yaus", SETTING_KEYS.FISTS_DAMAGE_FORMULA, fistsDamageFormula);
+  await game.settings.set("yaus", SETTING_KEYS.SKILLS_DISPLAY, skillsDisplay);
+  await game.settings.set("yaus", SETTING_KEYS.BASE_NPC_ATTACK, baseNpcAttack);
   await game.settings.set("yaus", SETTING_KEYS.DIFFICULTY_PRESETS, difficulties);
   await game.settings.set("yaus", SETTING_KEYS.ITEM_TYPE_ICONS, itemIcons);
   await game.settings.set("yaus", SETTING_KEYS.ACTION_OVERLAY_THEME, overlayTheme);
@@ -467,6 +524,8 @@ export function settingsSnapshot() {
     critFailExp: getCritFailExp(),
     critExpCooldownMinutes: getCritExpCooldownMinutes(),
     fistsDamageFormula: getFistsDamageFormula(),
+    skillsDisplay: getSkillsDisplay(),
+    baseNpcAttack: getBaseNpcAttack(),
     difficulties: getDifficultyPresets(),
     font: theme.font,
     textColor: theme.textColor,

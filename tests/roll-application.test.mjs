@@ -34,6 +34,24 @@ test("applied changes merge repeated writes to one actual before/after pair", ()
   ]);
 });
 
+test("rollback of repeated applications restores the original value", () => {
+  const changes = [];
+  mergeAppliedChange(changes, {
+    uuid: "Actor.a",
+    kind: "health",
+    before: 10,
+    after: 6
+  });
+  mergeAppliedChange(changes, {
+    uuid: "Actor.a",
+    kind: "health",
+    before: 6,
+    after: 3
+  });
+  assert.equal(changes.length, 1);
+  assert.equal(revertedValue(changes[0], 3, { max: 10, clampMax: true }), 10);
+});
+
 test("rollback restores actual overkill, not the theoretical damage", () => {
   const change = { before: 3, after: 0 };
   assert.equal(revertedValue(change, 0), 3);

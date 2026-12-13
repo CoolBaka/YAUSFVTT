@@ -3,6 +3,7 @@ import {
   SYSTEM_ID,
   SYSTEM_TITLE,
   actorTokensAreLinked,
+  isNpcActorType,
   isYausActorType
 } from "./config.mjs";
 import {
@@ -48,11 +49,15 @@ import {
 } from "./services/item-transfer.mjs";
 import { registerChatActions } from "./services/chat-actions.mjs";
 import { synchronizeLinkedResourceQuantities } from "./services/linked-resources.mjs";
+import { baseNpcAttackData } from "./services/npc-attacks.mjs";
 import {
   syncActorTokenIcons,
   syncAllActorTokenIcons
 } from "./services/token-icons.mjs";
-import { initializePhaseClockIntegration } from "./services/phase-clock.mjs";
+import {
+  handleRevertTimeReplenishmentQuery,
+  initializePhaseClockIntegration
+} from "./services/phase-clock.mjs";
 
 const actorDirectoryDropTargets = new WeakSet();
 const BAR_BRAWL_MENU_ID = "barBrawlIntegration";
@@ -216,6 +221,7 @@ Hooks.once("init", () => {
   registerChatActions();
   CONFIG.queries ??= {};
   CONFIG.queries["yaus.battlefieldMove"] = handleBattlefieldMoveQuery;
+  CONFIG.queries["yaus.revertTimeReplenishment"] = handleRevertTimeReplenishmentQuery;
 
   Hooks.on("preCreateToken", (token, data) => {
     if (!isYausActorType(token.actor?.type)) return;
@@ -403,6 +409,15 @@ Hooks.on("preCreateActor", (actor, data) => {
     : [];
   if (defaultSkills.length) {
     update["system.skills"] = defaultSkills;
+  }
+  if (isNpcActorType(actor.type)) {
+    const sourceAttacks = foundry.utils.getProperty(data, "system.attacks");
+    const attacks = Array.isArray(sourceAttacks)
+      ? sourceAttacks
+      : Array.from(actor.system?.attacks ?? []);
+    if (!attacks.some(attack => attack?.baseAttack)) {
+      update["system.attacks"] = [...attacks, baseNpcAttackData()];
+    }
   }
   const effectTotals = collectEffectTotals({
     skills: defaultSkills.length ? defaultSkills : actor.system.skills ?? [],

@@ -117,6 +117,42 @@
   </section>
 
   <section class="settings-section">
+    <h2>{{labels.baseNpcAttack}}</h2>
+    <p class="hint-line">{{labels.baseNpcAttackHint}}</p>
+    <div class="settings-grid">
+      <label class="settings-field">
+        <span>{{labels.baseNpcAttackName}}</span>
+        <input type="text" name="baseNpcAttackName" value="{{baseNpcAttack.name}}" />
+      </label>
+      <label class="settings-field">
+        <span>{{labels.baseNpcAttackParameter}}</span>
+        <select name="baseNpcAttackParameter">
+          {{#each baseNpcAttackParameterOptions as |option|}}
+            <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="settings-field">
+        <span>{{labels.baseNpcAttackSkill}}</span>
+        <select name="baseNpcAttackSkill">
+          {{#each baseNpcAttackSkillOptions as |option|}}
+            <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="settings-field">
+        <span>{{labels.baseNpcAttackDamage}}</span>
+        <input type="text" name="baseNpcAttackDamage" value="{{baseNpcAttack.damage}}" placeholder="1d6" />
+      </label>
+    </div>
+    <div class="settings-button-row">
+      <button type="button" class="secondary-button" data-action="applyBaseNpcAttack">
+        <i class="fa-solid fa-users"></i> {{labels.applyBaseNpcAttack}}
+      </button>
+    </div>
+  </section>
+
+  <section class="settings-section">
     <h2>{{labels.general}}</h2>
     <div class="settings-grid">
       <label class="settings-field">
@@ -127,6 +163,16 @@
           {{/each}}
         </select>
         <small>{{labels.multiplierHint}}</small>
+      </label>
+
+      <label class="settings-field">
+        <span>{{labels.skillsDisplay}}</span>
+        <select name="skillsDisplay">
+          {{#each skillsDisplayOptions as |option|}}
+            <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+          {{/each}}
+        </select>
+        <small>{{labels.skillsDisplayHint}}</small>
       </label>
 
       <fieldset class="settings-fieldset">

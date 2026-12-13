@@ -126,29 +126,46 @@ function initializeBattlefieldSlots(state, scene) {
 
 export async function startBattlefield(scene = canvas.scene) {
   assertGM();
-  const state = getBattlefieldState(scene);
-  state.active = true;
-  state.showAllNonce = Number(state.showAllNonce || 0) + 1;
-  if (!state.initialized) initializeBattlefieldSlots(state, scene);
-  await ensureCombat(state, scene);
-  await syncCombat(state, scene);
-  await persist(state, scene);
-  return state;
+  return runBattlefieldOperation(scene, async () => {
+    const state = getBattlefieldState(scene);
+    state.active = true;
+    state.showAllNonce = Number(state.showAllNonce || 0) + 1;
+    if (!state.initialized) initializeBattlefieldSlots(state, scene);
+    await ensureCombat(state, scene);
+    await syncCombat(state, scene);
+    await persist(state, scene);
+    return state;
+  });
 }
 
 export async function showBattlefieldForAll(scene = canvas.scene) {
   assertGM();
-  const state = getBattlefieldState(scene);
-  state.active = true;
-  state.showAllNonce = Number(state.showAllNonce || 0) + 1;
-  if (!state.initialized) initializeBattlefieldSlots(state, scene);
-  await ensureCombat(state, scene);
-  await syncCombat(state, scene);
-  await persist(state, scene);
-  return state;
+  return runBattlefieldOperation(scene, async () => {
+    const state = getBattlefieldState(scene);
+    state.active = true;
+    state.showAllNonce = Number(state.showAllNonce || 0) + 1;
+    if (!state.initialized) initializeBattlefieldSlots(state, scene);
+    await ensureCombat(state, scene);
+    await syncCombat(state, scene);
+    await persist(state, scene);
+    return state;
+  });
 }
 
-async function applyBattlefieldMove(scene, tokenIds = [], direction) {
+const battlefieldQueues = new Map();
+
+function runBattlefieldOperation(scene, operation) {
+  const key = scene?.id ?? "default";
+  const previous = battlefieldQueues.get(key) ?? Promise.resolve();
+  const run = previous.then(operation, operation);
+  const tail = run.then(() => undefined, () => undefined);
+  battlefieldQueues.set(key, tail);
+  return run.finally(() => {
+    if (battlefieldQueues.get(key) === tail) battlefieldQueues.delete(key);
+  });
+}
+
+async function applyBattlefieldMoveUnlocked(scene, tokenIds = [], direction) {
   const ids = [...new Set(tokenIds)].filter(Boolean);
   let state = getBattlefieldState(scene);
   for (const tokenId of ids) {
@@ -156,9 +173,16 @@ async function applyBattlefieldMove(scene, tokenIds = [], direction) {
     if (!currentField) continue;
     const nextField = adjacentBattlefieldField(currentField, direction);
     if (!nextField) continue;
-    state = await placeTokensInBattlefield(scene, nextField, [tokenId]);
+    state = await placeTokensInBattlefieldUnlocked(scene, nextField, [tokenId]);
   }
   return state;
+}
+
+async function applyBattlefieldMove(scene, tokenIds = [], direction) {
+  return runBattlefieldOperation(
+    scene,
+    () => applyBattlefieldMoveUnlocked(scene, tokenIds, direction)
+  );
 }
 
 /** Move the player's own tokens and relay the scene-flag write through an active GM. */
@@ -221,26 +245,30 @@ export async function moveTokenInBattlefield(scene, tokenId, direction) {
 
 export async function stopBattlefield(scene = canvas.scene) {
   assertGM();
-  const state = getBattlefieldState(scene);
-  const combat = state.combatCreated && state.combatId
-    ? game.combats.get(state.combatId)
-    : null;
-  const { position, showAllNonce } = state;
-  Object.assign(state, defaultBattlefieldState(), { position, showAllNonce });
-  await persist(state, scene);
-  if (combat) await combat.delete();
-  return state;
+  return runBattlefieldOperation(scene, async () => {
+    const state = getBattlefieldState(scene);
+    const combat = state.combatCreated && state.combatId
+      ? game.combats.get(state.combatId)
+      : null;
+    const { position, showAllNonce } = state;
+    Object.assign(state, defaultBattlefieldState(), { position, showAllNonce });
+    await persist(state, scene);
+    if (combat) await combat.delete();
+    return state;
+  });
 }
 
 export async function saveBattlefieldPosition(scene, position) {
   assertGM();
-  const state = getBattlefieldState(scene);
-  state.position = {
-    left: Number(position?.left) || 0,
-    top: Number(position?.top) || 0
-  };
-  await persist(state, scene);
-  return state;
+  return runBattlefieldOperation(scene, async () => {
+    const state = getBattlefieldState(scene);
+    state.position = {
+      left: Number(position?.left) || 0,
+      top: Number(position?.top) || 0
+    };
+    await persist(state, scene);
+    return state;
+  });
 }
 
 export async function setBattlefieldPinned(scene, pinned, {
@@ -248,47 +276,58 @@ export async function setBattlefieldPinned(scene, pinned, {
   canvasPosition = null
 } = {}) {
   assertGM();
-  const state = getBattlefieldState(scene);
-  state.pinned = Boolean(pinned);
-  if (pinned) {
-    if (canvasPosition
-      && Number.isFinite(Number(canvasPosition.x))
-      && Number.isFinite(Number(canvasPosition.y))) {
-      state.canvasPosition = {
-        x: Number(canvasPosition.x),
-        y: Number(canvasPosition.y)
-      };
+  return runBattlefieldOperation(scene, async () => {
+    const state = getBattlefieldState(scene);
+    state.pinned = Boolean(pinned);
+    if (pinned) {
+      if (canvasPosition
+        && Number.isFinite(Number(canvasPosition.x))
+        && Number.isFinite(Number(canvasPosition.y))) {
+        state.canvasPosition = {
+          x: Number(canvasPosition.x),
+          y: Number(canvasPosition.y)
+        };
+      }
+      state.showAllNonce = Number(state.showAllNonce || 0) + 1;
+    } else {
+      state.canvasPosition = null;
+      if (position
+        && Number.isFinite(Number(position.left))
+        && Number.isFinite(Number(position.top))) {
+        state.position = {
+          left: Number(position.left),
+          top: Number(position.top)
+        };
+      }
     }
-    state.showAllNonce = Number(state.showAllNonce || 0) + 1;
-  } else {
-    state.canvasPosition = null;
-    if (position
-      && Number.isFinite(Number(position.left))
-      && Number.isFinite(Number(position.top))) {
-      state.position = {
-        left: Number(position.left),
-        top: Number(position.top)
-      };
-    }
-  }
-  await persist(state, scene);
-  return state;
+    await persist(state, scene);
+    return state;
+  });
 }
 
 export async function saveBattlefieldCanvasPosition(scene, position) {
   assertGM();
-  const state = getBattlefieldState(scene);
-  if (!state.pinned) return state;
-  state.canvasPosition = {
-    x: Number(position?.x) || 0,
-    y: Number(position?.y) || 0
-  };
-  await persist(state, scene);
-  return state;
+  return runBattlefieldOperation(scene, async () => {
+    const state = getBattlefieldState(scene);
+    if (!state.pinned) return state;
+    state.canvasPosition = {
+      x: Number(position?.x) || 0,
+      y: Number(position?.y) || 0
+    };
+    await persist(state, scene);
+    return state;
+  });
 }
 
 export async function placeTokensInBattlefield(scene, field, tokenIds = []) {
   assertGM();
+  return runBattlefieldOperation(
+    scene,
+    () => placeTokensInBattlefieldUnlocked(scene, field, tokenIds)
+  );
+}
+
+async function placeTokensInBattlefieldUnlocked(scene, field, tokenIds = []) {
   if (!BATTLEFIELD_FIELDS.some(entry => entry.id === field)) {
     throw new YausRuleError("invalidBattlefieldField");
   }
@@ -320,11 +359,7 @@ export async function placeTokensInBattlefield(scene, field, tokenIds = []) {
     ? []
     : tokens.map(token => token.id).filter(id => wasInBattle.has(id));
 
-  if (
-    isDistanceField
-    || leavingBattle.length
-    || battleTokens(scene, state).length
-  ) {
+  if (enteringBattle.length || leavingBattle.length) {
     await syncCombat(state, scene, {
       resetTokenIds: enteringBattle,
       removedTokenIds: leavingBattle
@@ -336,6 +371,13 @@ export async function placeTokensInBattlefield(scene, field, tokenIds = []) {
 
 export async function removeTokensFromBattlefield(scene, tokenIds = []) {
   assertGM();
+  return runBattlefieldOperation(
+    scene,
+    () => removeTokensFromBattlefieldUnlocked(scene, tokenIds)
+  );
+}
+
+async function removeTokensFromBattlefieldUnlocked(scene, tokenIds = []) {
   const state = getBattlefieldState(scene);
   const removedIds = new Set(tokenIds);
   const removedFromBattle = new Set();

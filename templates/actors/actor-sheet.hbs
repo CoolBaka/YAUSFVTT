@@ -352,7 +352,7 @@
             {{#if isCreation}}
               <p class="hint-line">{{localize "YAUS.Skills.ProfessionalCounter"}}: {{professionalTotal}} / {{professionalLimit}}</p>
             {{/if}}
-            <div class="skills-list">
+            <div class="skills-list{{#if skillsList}} skills-list-table{{/if}}">
               {{#each skills as |skill|}}
                 <article class="skill-row {{#if skill.hasEffects}}has-effects{{/if}}" data-skill-id="{{skill.id}}">
                   {{#if skill.hasEffects}}
@@ -670,6 +670,23 @@
           </div>
         </section>
       {{/if}}
+
+      <section class="panel sheet-display-panel">
+        <div class="panel-heading">
+          <h3>{{localize "YAUS.Settings.SheetDisplay"}}</h3>
+        </div>
+        <div class="theme-grid">
+          <label class="theme-field">
+            <span>{{localize "YAUS.Settings.SkillsDisplay.Name"}}</span>
+            <select name="system.skillsDisplay" {{#unless isEditable}}disabled{{/unless}}>
+              {{#each skillsDisplayOptions as |option|}}
+                <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+        </div>
+        <p class="hint-line">{{localize "YAUS.Settings.SkillsDisplay.SheetHint"}}</p>
+      </section>
 
       <section class="panel resources-settings-panel">
         <div class="panel-heading">

@@ -24,6 +24,8 @@ import {
   randomizeNpcParameters
 } from "../rules/npc-random.mjs";
 import {
+  ACTOR_SKILLS_DISPLAY_MODES,
+  getActorSkillsDisplay,
   getAdvancementMultiplier,
   getItemTypeIcons,
   getMaxEquippedArmor,
@@ -267,6 +269,12 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       }
     );
     const isEditable = this.isEditable;
+    const skillsDisplay = getActorSkillsDisplay(actor);
+    const skillsDisplayMode = ACTOR_SKILLS_DISPLAY_MODES.includes(
+      String(system.skillsDisplay ?? "")
+    )
+      ? String(system.skillsDisplay)
+      : "global";
     const labels = {
       points: game.i18n.localize("YAUS.Points.Points"),
       parameterPoints: game.i18n.localize("YAUS.Points.ParameterPoints"),
@@ -669,6 +677,24 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       multiplier,
       parameters,
       skills,
+      skillsList: skillsDisplay === "list",
+      skillsDisplayOptions: [
+        {
+          id: "global",
+          label: game.i18n.localize("YAUS.Settings.SkillsDisplay.Global"),
+          selected: skillsDisplayMode === "global"
+        },
+        {
+          id: "default",
+          label: game.i18n.localize("YAUS.Settings.SkillsDisplay.Default"),
+          selected: skillsDisplayMode === "default"
+        },
+        {
+          id: "list",
+          label: game.i18n.localize("YAUS.Settings.SkillsDisplay.List"),
+          selected: skillsDisplayMode === "list"
+        }
+      ],
       skillCount: skills.length,
       professionalTotal,
       professionalLimit,

@@ -1417,6 +1417,45 @@
   font-size: 8px;
 }
 
+.skills-panel .skills-list.skills-list-table {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--yaus-inventory-border, var(--yaus-border));
+  border-radius: 6px;
+  background: var(--yaus-inventory-bg, var(--yaus-panel));
+}
+
+.skills-panel .skills-list-table .skill-row {
+  padding: 7px 9px;
+  border: 0;
+  border-bottom: 1px solid var(--yaus-inventory-border, var(--yaus-border));
+  border-radius: 0;
+  background: transparent;
+}
+
+.skills-panel .skills-list-table .skill-row.has-effects {
+  padding-left: 20px;
+}
+
+.skills-panel .skills-list-table .skill-row:nth-child(even) {
+  border-left: 1px solid var(--yaus-inventory-border, var(--yaus-border));
+}
+
+.skills-panel .skills-list-table .skill-row:last-child,
+.skills-panel .skills-list-table .skill-row:nth-last-child(2):nth-child(odd) {
+  border-bottom: 0;
+}
+
+.skills-panel .skills-list-table .skill-row:hover {
+  background: color-mix(in srgb, var(--yaus-accent) 6%, transparent);
+}
+
+.skills-panel .skills-list-table .skill-level {
+  font-size: 22px;
+}
+
 .skills-heading-actions {
   display: flex;
   gap: 9px;
@@ -3556,6 +3595,18 @@
 
   .skills-panel .skills-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .skills-panel .skills-list.skills-list-table {
+    grid-template-columns: 1fr;
+  }
+
+  .skills-panel .skills-list-table .skill-row:nth-child(even) {
+    border-left: 0;
+  }
+
+  .skills-panel .skills-list-table .skill-row:nth-last-child(2):nth-child(odd) {
+    border-bottom: 1px solid var(--yaus-inventory-border, var(--yaus-border));
   }
 
   .creation-grid .primary-button {

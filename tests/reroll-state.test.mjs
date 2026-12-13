@@ -51,3 +51,10 @@ test("an in-progress reroll locks concurrent rerolls", async () => {
     /rerollBlocked/
   );
 });
+
+test("a pending damage application locks rerolls", async () => {
+  await assert.rejects(
+    () => rerollRollMessage(messageWithState("applying"), actor, {}),
+    error => error.code === "messageBusy"
+  );
+});
