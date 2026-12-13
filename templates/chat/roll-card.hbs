@@ -128,6 +128,15 @@
     </div>
   {{/if}}
 
+  {{#if hasPendingDamage}}
+    <div class="roll-pending-damage">
+      <span><i class="fa-solid fa-user-shield"></i> {{labels.damagePending}}</span>
+      <button type="button" class="chat-apply-damage-button" data-action="yausApplyDamage">
+        <i class="fa-solid fa-check"></i> {{labels.applyDamage}}
+      </button>
+    </div>
+  {{/if}}
+
   {{#if hasDamage}}
     <dl class="roll-damage">
       <div><dt>{{labels.damage}}</dt><dd>{{damage.formula}} = {{damage.total}}</dd></div>

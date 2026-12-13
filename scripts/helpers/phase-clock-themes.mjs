@@ -117,22 +117,42 @@ export function yausPhaseClockThemes(baseTheme = {}) {
     {
       id: "yaus-transparent-dark",
       labelKey: "YAUS.PhaseClock.Theme.TransparentDark",
-      theme: { ...base, ...YAUS_DARK, ...TRANSPARENT_DARK_OPACITY }
+      theme: {
+        ...base,
+        ...YAUS_DARK,
+        ...TRANSPARENT_DARK_OPACITY,
+        preset: "yaus-transparent-dark"
+      }
     },
     {
       id: "yaus-dark",
       labelKey: "YAUS.PhaseClock.Theme.Dark",
-      theme: { ...base, ...YAUS_DARK, ...SOLID_DARK_OPACITY }
+      theme: {
+        ...base,
+        ...YAUS_DARK,
+        ...SOLID_DARK_OPACITY,
+        preset: "yaus-dark"
+      }
     },
     {
       id: "yaus-white",
       labelKey: "YAUS.PhaseClock.Theme.White",
-      theme: { ...base, ...YAUS_WHITE, ...SOLID_WHITE_OPACITY }
+      theme: {
+        ...base,
+        ...YAUS_WHITE,
+        ...SOLID_WHITE_OPACITY,
+        preset: "yaus-white"
+      }
     },
     {
       id: "yaus-transparent-white",
       labelKey: "YAUS.PhaseClock.Theme.TransparentWhite",
-      theme: { ...base, ...YAUS_WHITE, ...TRANSPARENT_WHITE_OPACITY }
+      theme: {
+        ...base,
+        ...YAUS_WHITE,
+        ...TRANSPARENT_WHITE_OPACITY,
+        preset: "yaus-transparent-white"
+      }
     }
   ];
 }

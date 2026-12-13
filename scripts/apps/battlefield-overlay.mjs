@@ -3,11 +3,13 @@ import {
   SYSTEM_ID
 } from "../config.mjs";
 import {
+  findTokenBattlefieldField,
   getBattlefieldState,
   isBattlefieldDistanceField
 } from "../helpers/battlefield.mjs";
 import {
   moveTokenInBattlefield,
+  moveTokensInBattlefieldForUser,
   placeTokensInBattlefield,
   removeTokensFromBattlefield,
   saveBattlefieldCanvasPosition,
@@ -37,8 +39,10 @@ class BattlefieldOverlay {
     this._onPointerUp = this._onPointerUp.bind(this);
     this._onWindowResize = this._onWindowResize.bind(this);
     this._onActionOverlayLayout = this._onActionOverlayLayout.bind(this);
+    this._onKeyDown = this._onKeyDown.bind(this);
     window.addEventListener("resize", this._onWindowResize);
     document.addEventListener("yausActionOverlayLayout", this._onActionOverlayLayout);
+    document.addEventListener("keydown", this._onKeyDown, true);
   }
 
   get scene() {
@@ -717,6 +721,32 @@ class BattlefieldOverlay {
     document.addEventListener("pointermove", this._onPointerMove);
     document.addEventListener("pointerup", this._onPointerUp, { once: true });
     event.preventDefault();
+  }
+
+  _onKeyDown(event) {
+    if (game.user.isGM || event.defaultPrevented || event.repeat) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (!this.element || this.localHidden || !canvas?.ready || !this.scene) return;
+
+    const target = event.target;
+    if (target?.closest?.("input, textarea, select, [contenteditable='true'], .application")) {
+      return;
+    }
+
+    const state = getBattlefieldState(this.scene);
+    if (!state.active) return;
+    const tokenIds = canvas.tokens.controlled
+      .filter(token => token.actor?.isOwner)
+      .map(token => token.id)
+      .filter(id => findTokenBattlefieldField(state, id));
+    if (!tokenIds.length) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    const direction = event.key === "ArrowLeft" ? "left" : "right";
+    void moveTokensInBattlefieldForUser(this.scene, tokenIds, direction)
+      .catch(notifyError);
   }
 
   _onPointerMove(event) {

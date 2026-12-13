@@ -4,7 +4,10 @@ export const PHASE_CLOCK_MODULE_ID = "phase-clock";
 export function phaseClockApi() {
   const module = globalThis.game?.modules?.get?.(PHASE_CLOCK_MODULE_ID);
   if (module?.active !== true) return null;
-  return globalThis.game?.phaseClock ?? globalThis.CONFIG?.PhaseClock?.api ?? null;
+  return globalThis.game?.phaseClock
+    ?? module.api
+    ?? globalThis.CONFIG?.PhaseClock?.api
+    ?? null;
 }
 
 export function isPhaseClockActive() {

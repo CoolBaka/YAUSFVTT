@@ -41,7 +41,7 @@ import { appendCustomResourceAttributes } from "./helpers/bar-brawl-attributes.m
 import { YausCombat } from "./documents/combat.mjs";
 import { battlefieldOverlay } from "./apps/battlefield-overlay.mjs";
 import { actionOverlay } from "./apps/action-overlay.mjs";
-import { forgetBattlefieldTokens } from "./services/battlefield.mjs";
+import { forgetBattlefieldTokens, handleBattlefieldMoveQuery } from "./services/battlefield.mjs";
 import {
   handleInventoryTransferData,
   readInventoryDragData
@@ -214,6 +214,8 @@ Hooks.once("init", () => {
   CONFIG.Combat.initiative.decimals = 0;
   battlefieldOverlay.installCanvasDropHandler();
   registerChatActions();
+  CONFIG.queries ??= {};
+  CONFIG.queries["yaus.battlefieldMove"] = handleBattlefieldMoveQuery;
 
   Hooks.on("preCreateToken", (token, data) => {
     if (!isYausActorType(token.actor?.type)) return;

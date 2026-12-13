@@ -1,6 +1,6 @@
 import { SYSTEM_ID } from "../config.mjs";
 import { actorResourceOptions } from "./resources.mjs";
-import { rerollRollMessage } from "./rolls.mjs";
+import { applyPendingDamage, rerollRollMessage } from "./rolls.mjs";
 import { notifyError } from "./actor-state.mjs";
 import { addFeature } from "./actor-content.mjs";
 import { openFeatureDialog } from "../apps/form-dialogs.mjs";
@@ -137,6 +137,40 @@ export function registerChatActions() {
           });
         });
       }
+    }
+
+    for (const applyButton of html.querySelectorAll?.("[data-action='yausApplyDamage']") ?? []) {
+      const pending = message.flags?.[SYSTEM_ID]?.roll?.pendingDamage;
+      const block = applyButton.closest?.(".roll-pending-damage");
+      if (!Array.isArray(pending) || !pending.length) {
+        block?.remove();
+        continue;
+      }
+      if (!game.user.isGM) {
+        applyButton.remove();
+        continue;
+      }
+      applyButton.addEventListener("click", async event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (applyButton.disabled) return;
+        applyButton.disabled = true;
+        try {
+          const result = await applyPendingDamage(message);
+          if (result.applied > 0) {
+            ui.notifications?.info(game.i18n.localize("YAUS.Chat.DamageApplied"));
+          }
+          if (!result.pending.length) {
+            block?.remove();
+          } else {
+            ui.notifications?.warn(game.i18n.localize("YAUS.Chat.DamageApplyPending"));
+          }
+        } catch (error) {
+          notifyError(error);
+        } finally {
+          applyButton.disabled = false;
+        }
+      });
     }
 
     for (const tempButton of html.querySelectorAll?.("[data-action='yausMakeTempFeature']") ?? []) {

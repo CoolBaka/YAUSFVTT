@@ -22,6 +22,7 @@ import {
 import { notifyError } from "../services/actor-state.mjs";
 import { updateResource } from "../services/actor-content.mjs";
 import { YausRollDialog } from "./roll-dialog.mjs";
+import { rollClearDice, rollJustD6 } from "../services/quick-rolls.mjs";
 
 const { renderTemplate } = foundry.applications.handlebars;
 const { DialogV2 } = foundry.applications.api;
@@ -265,6 +266,8 @@ class ActionOverlay {
       selectTokens: game.i18n.localize("YAUS.ActionOverlay.SelectTokens"),
       fists: game.i18n.localize("YAUS.Equipped.Fists"),
       defaultRoll: game.i18n.localize("YAUS.ActionOverlay.DefaultRoll"),
+      clearRoll: game.i18n.localize("YAUS.ActionOverlay.ClearRoll"),
+      justD6: game.i18n.localize("YAUS.ActionOverlay.JustD6"),
       selectCharacter: game.i18n.localize("YAUS.ActionOverlay.SelectCharacter"),
       chooseCharacter: game.i18n.localize("YAUS.ActionOverlay.ChooseCharacter"),
       changeCharacter: game.i18n.localize("YAUS.ActionOverlay.ChangeCharacter"),
@@ -414,6 +417,12 @@ class ActionOverlay {
         break;
       case "defaultRoll":
         this.openDefaultRoll();
+        break;
+      case "clearRoll":
+        this.openClearRoll();
+        break;
+      case "justD6":
+        this.openJustD6();
         break;
       case "rollFists":
         this.openFistsRoll();
@@ -590,6 +599,24 @@ class ActionOverlay {
   openDefaultRoll() {
     if (!this.actor) return;
     new YausRollDialog({ actor: this.actor }).render({ force: true });
+  }
+
+  async openClearRoll() {
+    if (!this.actor) return;
+    try {
+      await rollClearDice(this.actor);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  async openJustD6() {
+    if (!this.actor) return;
+    try {
+      await rollJustD6(this.actor);
+    } catch (error) {
+      notifyError(error);
+    }
   }
 
   openFistsRoll() {

@@ -148,14 +148,75 @@ export async function showBattlefieldForAll(scene = canvas.scene) {
   return state;
 }
 
+async function applyBattlefieldMove(scene, tokenIds = [], direction) {
+  const ids = [...new Set(tokenIds)].filter(Boolean);
+  let state = getBattlefieldState(scene);
+  for (const tokenId of ids) {
+    const currentField = findTokenBattlefieldField(state, tokenId);
+    if (!currentField) continue;
+    const nextField = adjacentBattlefieldField(currentField, direction);
+    if (!nextField) continue;
+    state = await placeTokensInBattlefield(scene, nextField, [tokenId]);
+  }
+  return state;
+}
+
+/** Move the player's own tokens and relay the scene-flag write through an active GM. */
+export async function moveTokensInBattlefieldForUser(scene, tokenIds = [], direction) {
+  if (!scene) return null;
+  if (!["left", "right"].includes(direction)) {
+    throw new YausRuleError("invalidBattlefieldMove");
+  }
+  const ids = [...new Set(tokenIds)].filter(Boolean);
+  if (!ids.length) return getBattlefieldState(scene);
+  if (game.user?.isGM) return applyBattlefieldMove(scene, ids, direction);
+
+  const tokens = ids.map(id => scene.tokens.get(id)).filter(Boolean);
+  if (!tokens.length) return getBattlefieldState(scene);
+  if (tokens.some(token => !token.testUserPermission(game.user, "OWNER"))) {
+    throw new YausRuleError("battlefieldMoveDenied");
+  }
+  const gm = game.users?.activeGM;
+  if (!gm?.active) throw new YausRuleError("noActiveGM");
+  try {
+    return await gm.query("yaus.battlefieldMove", {
+      sceneId: scene.id,
+      tokenIds: tokens.map(token => token.id),
+      direction
+    }, { timeout: 10000 });
+  } catch (error) {
+    const reason = String(error?.message ?? "");
+    if (["battlefieldMoveDenied", "noActiveGM", "invalidBattlefieldMove"].includes(reason)) {
+      throw new YausRuleError(reason);
+    }
+    throw new YausRuleError("battlefieldMoveFailed", {
+      error: reason || String(error)
+    });
+  }
+}
+
+/** GM query handler for player-owned battlefield movement. */
+export async function handleBattlefieldMoveQuery(data = {}, { user } = {}) {
+  const scene = game.scenes?.get?.(String(data.sceneId ?? ""));
+  if (!scene) throw new YausRuleError("invalidBattlefieldMove");
+  if (!["left", "right"].includes(data.direction)) {
+    throw new YausRuleError("invalidBattlefieldMove");
+  }
+  const ids = [...new Set(Array.isArray(data.tokenIds) ? data.tokenIds : [])]
+    .filter(Boolean);
+  if (!ids.length) return getBattlefieldState(scene);
+  const tokens = ids.map(id => scene.tokens.get(id)).filter(Boolean);
+  if (!tokens.length) return getBattlefieldState(scene);
+  if (!user) throw new YausRuleError("noPermission");
+  if (!user.isGM && tokens.some(token => !token.testUserPermission(user, "OWNER"))) {
+    throw new YausRuleError("battlefieldMoveDenied");
+  }
+  return applyBattlefieldMove(scene, tokens.map(token => token.id), data.direction);
+}
+
 export async function moveTokenInBattlefield(scene, tokenId, direction) {
   assertGM();
-  const state = getBattlefieldState(scene);
-  const currentField = findTokenBattlefieldField(state, tokenId);
-  if (!currentField) return state;
-  const nextField = adjacentBattlefieldField(currentField, direction);
-  if (!nextField) return state;
-  return placeTokensInBattlefield(scene, nextField, [tokenId]);
+  return applyBattlefieldMove(scene, [tokenId], direction);
 }
 
 export async function stopBattlefield(scene = canvas.scene) {

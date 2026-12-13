@@ -130,6 +130,11 @@
         <p>{{labels.noTargets}}</p>
       {{/if}}
     </div>
+    <label class="form-field">
+      <span>{{labels.additionalDamage}}</span>
+      <input type="text" name="additionalDamage" value="{{additionalDamage}}" placeholder="d12+2, 1d6+2, 4+2d6" />
+      <small>{{labels.additionalDamageHint}}</small>
+    </label>
   {{else}}
     <fieldset class="form-field difficulty-fieldset">
       <legend>{{labels.difficulty}}</legend>

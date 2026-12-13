@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  actorGrantsCritExp,
   clearCritExpCooldown,
   critExpCooldownActive,
   critExpReplacement,
@@ -11,6 +12,12 @@ test("critical success and failure use separate EXP types", () => {
   assert.equal(critType("criticalSuccess"), "crit");
   assert.equal(critType("criticalFailure"), "critFail");
   assert.equal(critType("success"), null);
+});
+
+test("unnamed NPCs never gain critical EXP", () => {
+  assert.equal(actorGrantsCritExp({ type: "unnamedNpc" }), false);
+  assert.equal(actorGrantsCritExp({ type: "character" }), true);
+  assert.equal(actorGrantsCritExp({ type: "npc" }), true);
 });
 
 test("crit and crit-fail cooldowns are independent", () => {
@@ -39,12 +46,13 @@ test("refunding a rerolled crit clears only that crit cooldown", () => {
 
 test("crit cooldown refunds use Foundry's forced replacement operator", () => {
   const original = globalThis.foundry;
-  globalThis.foundry = {
-    utils: {
-      _replace: value => ({ replaced: value })
-    }
-  };
+  const originalReplace = globalThis._replace;
   try {
+    globalThis.foundry = {
+      utils: {
+        _replace: value => ({ replaced: value })
+      }
+    };
     const replacement = critExpReplacement(
       { crit: 1000, critFail: 2000 },
       { type: "crit", at: 1000 }
@@ -52,7 +60,18 @@ test("crit cooldown refunds use Foundry's forced replacement operator", () => {
     assert.deepEqual(replacement, {
       replaced: { critFail: 2000 }
     });
+
+    globalThis.foundry = { utils: {} };
+    globalThis._replace = value => ({ globalReplaced: value });
+    const fallback = critExpReplacement(
+      { crit: 1000, critFail: 2000 },
+      { type: "crit", at: 1000 }
+    );
+    assert.deepEqual(fallback, {
+      globalReplaced: { critFail: 2000 }
+    });
   } finally {
     globalThis.foundry = original;
+    globalThis._replace = originalReplace;
   }
 });

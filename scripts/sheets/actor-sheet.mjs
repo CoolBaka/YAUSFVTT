@@ -1,6 +1,7 @@
 import {
   MAX_BORDER_WIDTH,
   MAX_SKILL_LEVEL,
+  OBSERVER_SHEET_TABS,
   SYSTEM_ID,
   isNpcActorType
 } from "../config.mjs";
@@ -131,6 +132,7 @@ import {
 import { YausRollDialog } from "../apps/roll-dialog.mjs";
 import { YausGmEditor } from "../apps/gm-editor.mjs";
 import { YausSettingsApp } from "../apps/settings-app.mjs";
+import { YausActorSheetConfig } from "../apps/actor-sheet-config.mjs";
 
 const { ActorSheetV2 } = foundry.applications.sheets;
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -140,6 +142,8 @@ const FEATURE_KIND_ICONS = Object.freeze({
   negative: "fa-solid fa-minus",
   temporary: "fa-solid fa-clock"
 });
+
+const OBSERVER_TABS = new Set(OBSERVER_SHEET_TABS);
 
 function featureIconUrl(icon) {
   const value = String(icon ?? "").trim();
@@ -214,6 +218,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       editToken: YausActorSheet._onEditToken,
       cycleTokenImage: YausActorSheet._onCycleTokenImage,
       configurePrototypeToken: YausActorSheet._onConfigurePrototypeToken,
+      configureSheet: YausActorSheet._onConfigureSheet,
       increaseExperience: YausActorSheet._onIncreaseExperience,
       decreaseExperience: YausActorSheet._onDecreaseExperience,
       openFateSpending: YausActorSheet._onOpenFateSpending,
@@ -831,6 +836,14 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         event.preventDefault();
         row.click();
       });
+    }
+  }
+
+  _toggleDisabled(disabled) {
+    super._toggleDisabled(disabled);
+    if (!disabled) return;
+    for (const button of this.form?.querySelectorAll(".sheet-tabs [data-action='tab']") ?? []) {
+      if (OBSERVER_TABS.has(button.dataset.tab)) button.disabled = false;
     }
   }
 
@@ -1534,6 +1547,20 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     } catch (error) {
       notifyError(error);
     }
+  }
+
+  static _onConfigureSheet(event) {
+    event.stopPropagation();
+    if (event.detail > 1) return;
+    const configWidth = foundry.applications.apps.DocumentSheetConfig.DEFAULT_OPTIONS.position.width;
+    const width = this.position.width === "auto" ? this.element.offsetWidth : this.position.width;
+    this.renderChild(new YausActorSheetConfig({
+      document: this.document,
+      position: {
+        top: this.position.top + 40,
+        left: this.position.left + ((width - configWidth) / 2)
+      }
+    }));
   }
 
   static async _onConfigurePrototypeToken() {

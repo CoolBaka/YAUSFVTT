@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.12.2 beta |
+| Current release | 0.13.0 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -413,11 +413,42 @@ Fixed in 0.12.2:
   matching, failed rollback propagation, blocked reroll states, and forced
   cooldown replacement. 202 tests pass.
 
+## 0.13.0 Release
+
+Added in 0.13.0:
+
+- **Actor type switching.** The vanilla sheet configuration dialog now exposes a
+  GM-only **Actor Type** selector for Player Character, NPC, and Unnamed NPC.
+  Changing type preserves shared data and items, manages NPC-only fields, and
+  updates the prototype token link default.
+- **Observer sheet tabs.** Observer users can browse the Main, Inventory,
+  Resources, and Biography tabs on any observed YAUS actor sheet. The Settings
+  tab and mutating controls remain unavailable.
+- **Attack damage and effects.** Attack cards can queue target-side damage, HP,
+  Stress, and defender on-being-hit effects when the roller cannot update the
+  target. A GM-only **Apply damage and effects** button applies them with the
+  GM's permissions and records the actual changes. Player re-rolls of cards with
+  GM-applied target changes require a GM.
+- **Additional damage.** Attack roll dialogs accept an optional formula such as
+  `d12+2`, `1d6+2`, or `4+2d6`. Bare dice are normalized, formulas are validated
+  before state changes, and the combined formula is re-evaluated on damage
+  re-rolls.
+- **Unnamed NPC critical EXP.** Unnamed NPC attackers no longer receive critical
+  success or critical failure EXP and no critical cooldown is stored for them.
+- **Battlefield keyboard movement.** Players can select an owned token and use
+  the left and right arrow keys to move it between battlefield fields. Movement
+  is relayed through the active GM with an ownership check.
+- **Action overlay quick rolls.** Two compact icon buttons beside **Default
+  roll** provide a mapped 2d6 clear roll and a raw 1d6 roll.
+- **Phase Clock compatibility.** API lookup and theme preset IDs now follow
+  Phase Clock 0.3.x, and critical EXP refunds use the correct v14 forced
+  replacement helper when available.
+- **Verification.** 218 tests pass.
+
 ## 1.0 Remaining Work
 
 The beta feature set is complete. Only the following work remains before 1.0:
 
-- SimpleCalendar integration (Phase Clock integration is implemented; see section 30).
 - Live QA.
 
 
@@ -473,7 +504,6 @@ The beta includes:
 
 Only the following work remains before 1.0:
 
-- SimpleCalendar integration (Phase Clock integration is implemented; see section 30).
 - Live QA.
 
 ## 3. Technical constraints
@@ -1180,7 +1210,8 @@ change the existing advancement, roll, or settings contracts except where stated
   itself; its tool palette contains **Open / Close Battlefield** and
   **Show Battlefield to All Players**. The control and toggle tool use a dark
   yellow background while the battlefield is active. The battlefield is
-  GM-managed; other users see it read-only.
+  GM-managed; players may move their own tokens between fields with the left and
+  right arrow keys.
 - **BATTLE-002:** Battlefield state is stored in the current scene's
   `flags.yaus.battlefield`:
   ```js
@@ -1220,6 +1251,11 @@ change the existing advancement, roll, or settings contracts except where stated
 - **BATTLE-004c:** The first time a battlefield is created, all non-hidden
   tokens on the current scene are placed in Not in Battle. Reopening an
   initialized battlefield preserves the existing slots.
+- **BATTLE-004d:** A player can select a token they own and use the left and
+  right arrow keys to move it one field in that direction. Movement is relayed
+  to the active GM through a user query; the GM verifies ownership before
+  updating the scene battlefield state. Players cannot move tokens they do not
+  own.
 - **BATTLE-005:** Starting the battlefield creates or reactivates a Foundry
   Combat for the scene. A Combat created by the battlefield is tracked with
   `combatCreated`; an existing Combat is reused without claiming ownership.
@@ -1648,6 +1684,14 @@ change the existing advancement, roll, or settings contracts except where stated
   with the bar edges. Fate and custom resource value areas share an
   eight-character planning width; `+` and `-` controls appear when the formatted
   value leaves room and adjust the resource by one within its limits.
+- **ACTION-016:** The action overlay shows two compact stacked quick-roll icon
+  buttons immediately left of **Default roll**, sharing the same width. The upper
+  button is taller and aligns its top edge with the Default roll button; the
+  lower button aligns with its bottom edge. The upper button shows two d6 icons
+  and maps raw faces through the YAUS rules (`1` becomes `0`, `6` becomes `8`).
+  The lower button shows one d6 icon and uses the raw die result without face
+  mapping. Both post a compact chat card with the raw dice and total; their full
+  names remain available as tooltips.
 - **THEME-015:** The actor action overlay theme defines separate HP, Stress,
   Fate, and custom-resource bar colors plus positive and negative button colors.
   Every built-in color preset supplies these values, and the settings form
@@ -1732,6 +1776,14 @@ change the existing advancement, roll, or settings contracts except where stated
   to it.
 - **ACTOR-002:** Unnamed NPCs use the NPC Bar Brawl preset and are included in
   NPC bulk operations such as adding missing default skills.
+- **ACTOR-003:** The vanilla sheet configuration dialog for a YAUS actor exposes a
+  GM-only **Actor Type** selector for Player Character, NPC, and Unnamed NPC.
+  Changing type preserves shared actor data and embedded items, adds or removes
+  NPC-only fields, and updates the prototype token's actor link to the new type's
+  default.
+- **ACTOR-004:** Observer users can switch between the Main, Inventory, Resources,
+  and Biography tabs on any observed YAUS actor sheet. The Settings tab and
+  mutating controls remain unavailable.
 - **BARB-001:** Custom-resource indexes used by Bar Brawl bars and native token
   bars are remapped by stable resource ID whenever resources are added, deleted,
   or reordered. Bars for deleted resources are cleared rather than retargeted.
@@ -1743,6 +1795,22 @@ change the existing advancement, roll, or settings contracts except where stated
   recovery gains recorded for the reverted time change. Critical EXP cooldown
   removal uses Foundry v14's forced replacement operator so the stored key is
   actually deleted.
+- **ROLL-032:** When the rolling player cannot update a hit target, all
+  target-side damage and on-hit HP or Stress changes are not applied locally.
+  Attacker-side effects still apply immediately to the owned attacker. The card
+  records the pending target effects and shows a **GM-only Apply damage and
+  effects** button. Applying it uses the GM's permissions, updates the targets,
+  stores the actual before/after changes for the roll record, and clears the
+  pending entries. Re-rolling a card that changed a target the player does not
+  own requires a GM.
+- **ROLL-033:** Unnamed NPC attackers never receive critical success or critical
+  failure EXP, and no critical EXP cooldown is stored for them.
+- **ROLL-034:** Attack roll dialogs expose an optional **Additional damage**
+  formula from another source. Bare dice terms such as `d12` are normalized to
+  `1d12`; formulas such as `d12+2`, `1d6+2`, and `4+2d6` are accepted. The
+  additional formula is validated before the roll mutates state, combined with
+  the attack's base damage, and may supply all of the damage when the base
+  formula is empty. Re-roll damage re-evaluates the combined formula.
 - **EFFECT-007:** Per-level mechanical changes for skills always use the stored
   skill level. Effective levels, which include skill-level effects, only apply
   to rolls and skill checks; they never feed back into effect multipliers.

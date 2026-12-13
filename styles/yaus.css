@@ -4557,6 +4557,74 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   color: var(--yaus-action-icon-color, #e7c873);
 }
 
+.action-quick-rolls {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-rows: 25px 11px;
+  gap: 4px;
+}
+
+.action-quick-roll-button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid rgba(247, 239, 226, 0.3);
+  border-radius: 3px;
+  background: var(--yaus-action-button-color, #8b3434);
+  color: var(--yaus-action-icon-text, #f5efe0);
+  line-height: 1;
+}
+
+.action-quick-roll-button:hover {
+  border-color: var(--yaus-action-icon-color, #e7c873);
+  color: var(--yaus-action-icon-color, #e7c873);
+}
+
+.action-quick-roll-dice {
+  position: relative;
+  display: inline-block;
+  width: 16px;
+  height: 7px;
+  color: var(--yaus-action-icon-color, #e7c873);
+}
+
+.action-quick-roll-dice i {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 7px;
+  line-height: 1;
+}
+
+.action-quick-roll-dice.pair i:first-child {
+  left: 0;
+}
+
+.action-quick-roll-dice.pair i:last-child {
+  left: 5px;
+}
+
+.action-quick-roll-dice:not(.pair) i {
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.action-quick-roll-button:first-child .action-quick-roll-dice {
+  width: 20px;
+  height: 11px;
+}
+
+.action-quick-roll-button:first-child .action-quick-roll-dice i {
+  font-size: 9px;
+}
+
+.action-quick-roll-button:first-child .action-quick-roll-dice.pair i:last-child {
+  left: 7px;
+}
+
 .action-roll-button {
   display: inline-grid;
   flex: 0 0 auto;
@@ -4779,6 +4847,40 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
 
 .chat-temp-feature-button:hover {
   background: color-mix(in srgb, var(--yaus-chat-negative, #8f2727) 15%, transparent);
+}
+
+.roll-pending-damage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px dashed var(--yaus-chat-border-strong);
+  border-radius: 4px;
+  background: var(--yaus-chat-tint);
+}
+
+.roll-pending-damage > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chat-apply-damage-button {
+  flex: 0 0 auto;
+  padding: 3px 8px;
+  border: 1px solid var(--yaus-chat-border, #8b3434);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chat-apply-damage-button:hover {
+  background: var(--yaus-chat-tint);
 }
 
 .system-warning {

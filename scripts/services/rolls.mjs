@@ -9,6 +9,7 @@ import {
   filterAttackEffects,
   resolveHitEffectDeltas
 } from "../rules/effects.mjs";
+import { normalizeDiceFormula } from "../helpers/damage.mjs";
 import { readParameterValue } from "../rules/parameters.mjs";
 import {
   getCritExp,
@@ -142,6 +143,7 @@ function buildCardContext({
   critExp,
   rerolls,
   timeChange = null,
+  pendingDamage = [],
   tokenImages = []
 }) {
   const label = parameterLabel(definition);
@@ -236,6 +238,8 @@ function buildCardContext({
     rangeDisabledWarning: Boolean(rangeDisabledWarning),
     attackTargets,
     hasAttackTargets: attackTargets.length > 0,
+    pendingDamage,
+    hasPendingDamage: pendingDamage.length > 0,
     injuryWarnings,
     hasInjuryWarnings: injuryWarnings.length > 0,
     targets: targetSummary,
@@ -279,9 +283,20 @@ function buildCardContext({
       outcome: game.i18n.localize("YAUS.Chat.Outcome"),
       noSkill: game.i18n.localize("YAUS.Roll.NoSkill"),
       injury: game.i18n.localize("YAUS.Chat.Injury"),
+      applyDamage: game.i18n.localize("YAUS.Chat.ApplyDamage"),
+      damagePending: game.i18n.localize("YAUS.Chat.DamagePending"),
       reroll: game.i18n.localize("YAUS.Reroll.Button")
     }
   };
+}
+
+function normalizeAdditionalDamageFormula(value) {
+  const formula = normalizeDiceFormula(value);
+  if (!formula) return "";
+  if (formula.length > 120 || (typeof Roll !== "undefined" && !Roll.validate(formula))) {
+    throw new YausRuleError("invalidDamageFormula");
+  }
+  return formula;
 }
 
 async function renderRollCard(context) {
@@ -295,6 +310,11 @@ export function critType(outcome) {
   if (outcome === "criticalSuccess") return "crit";
   if (outcome === "criticalFailure") return "critFail";
   return null;
+}
+
+/** Unnamed NPCs are disposable actors and never gain critical EXP. */
+export function actorGrantsCritExp(actor) {
+  return actor?.type !== "unnamedNpc";
 }
 
 /** True when the same critical type is still inside its EXP cooldown. */
@@ -324,11 +344,12 @@ export function clearCritExpCooldown(flags, award) {
 /** Replace the stored crit-EXP flag object so a deleted cooldown key is actually removed. */
 export function critExpReplacement(flags, award) {
   const next = clearCritExpCooldown(flags, award);
-  const replace = globalThis.foundry?.utils?._replace;
+  const replace = globalThis.foundry?.utils?._replace ?? globalThis._replace;
   return typeof replace === "function" ? replace(next) : next;
 }
 
 async function awardCritExp(actor, resolved) {
+  if (!actorGrantsCritExp(actor)) return null;
   const type = critType(resolved.outcome);
   if (!type) return null;
   const amount = type === "crit" ? getCritExp() : getCritFailExp();
@@ -382,8 +403,26 @@ function attackEffectsFor(actor, category, attackKind) {
   return filterAttackEffects(effects, category, attackKind);
 }
 
-async function applyActorResourceDelta(actor, { hp = 0, stress = 0 } = {}, changes = null) {
-  if (!actor || (hp === 0 && stress === 0)) return false;
+async function assertCanRevertApplicationChanges(changes = []) {
+  if (game.user?.isGM) return;
+  const uuids = new Set(
+    (changes ?? []).map(change => change?.uuid).filter(Boolean)
+  );
+  for (const uuid of uuids) {
+    let actor = null;
+    try {
+      actor = await fromUuid(uuid);
+    } catch {
+      actor = null;
+    }
+    if (actor?.documentName === "Actor" && !actor.isOwner) {
+      throw new YausRuleError("rerollNeedsGm");
+    }
+  }
+}
+
+async function applyActorResourceDeltaDetailed(actor, { hp = 0, stress = 0 } = {}, changes = null) {
+  if (!actor || (hp === 0 && stress === 0)) return { changed: false };
   const update = {};
   const applied = [];
   const apply = (kind, delta, max, capPositive = false) => {
@@ -419,16 +458,112 @@ async function applyActorResourceDelta(actor, { hp = 0, stress = 0 } = {}, chang
     ?? null;
   apply("health", hp, healthMax, true);
   apply("stress", stress, stressMax);
-  if (!Object.keys(update).length) return false;
+  if (!Object.keys(update).length) return { changed: false };
   try {
     await actor.update(update);
     if (changes) {
       for (const change of applied) mergeAppliedChange(changes, change);
     }
-    return true;
-  } catch {
-    return false;
+    return { changed: true, applied };
+  } catch (error) {
+    return { changed: false, error };
   }
+}
+
+async function applyActorResourceDelta(actor, delta = {}, changes = null) {
+  const result = await applyActorResourceDeltaDetailed(actor, delta, changes);
+  return result.changed;
+}
+
+function canUpdateActor(actor) {
+  return Boolean(actor?.isOwner || game.user?.isGM);
+}
+
+function pendingDamageEntry(actor, hp, stress) {
+  const token = actor?.token ?? null;
+  return {
+    actorUuid: actor?.uuid ?? "",
+    tokenUuid: token?.uuid ?? "",
+    sceneId: token?.parent?.id ?? "",
+    tokenId: token?.id ?? "",
+    name: actor?.name ?? "",
+    hp: Number(hp) || 0,
+    stress: Number(stress) || 0
+  };
+}
+
+function collectPendingDamage(attackTargets = []) {
+  return attackTargets
+    .filter(target => target.damagePending && target.pendingDamage)
+    .map(target => ({ ...target.pendingDamage }));
+}
+
+async function resolvePendingDamageActor(entry) {
+  if (entry.actorUuid) {
+    try {
+      const actor = await fromUuid(entry.actorUuid);
+      if (actor?.documentName === "Actor") return actor;
+    } catch {
+      // Fall through to the token reference.
+    }
+  }
+  if (entry.tokenUuid) {
+    try {
+      const token = await fromUuid(entry.tokenUuid);
+      if (token?.actor) return token.actor;
+    } catch {
+      // Fall through to the scene lookup.
+    }
+  }
+  if (entry.sceneId && entry.tokenId) {
+    const token = game.scenes?.get?.(entry.sceneId)?.tokens?.get?.(entry.tokenId);
+    if (token?.actor) return token.actor;
+  }
+  return null;
+}
+
+/** Apply damage and on-hit effects that a player could not apply to an unowned target. */
+export async function applyPendingDamage(message) {
+  if (!game.user?.isGM) throw new YausRuleError("gmOnly");
+  const flags = message.flags?.[SYSTEM_ID]?.roll;
+  const pending = Array.isArray(flags?.pendingDamage) ? flags.pendingDamage : [];
+  if (!pending.length) return { applied: 0, changes: [], pending: [] };
+
+  const changes = [];
+  const remaining = [];
+  let applied = 0;
+  for (const entry of pending) {
+    const actor = await resolvePendingDamageActor(entry);
+    if (!actor) {
+      remaining.push(entry);
+      continue;
+    }
+    const result = await applyActorResourceDeltaDetailed(actor, {
+      hp: entry.hp,
+      stress: entry.stress
+    }, changes);
+    if (result.error) {
+      remaining.push(entry);
+      continue;
+    }
+    applied += 1;
+  }
+
+  const next = foundry.utils.deepClone(flags);
+  next.application ??= { changes: [], resourceCost: null };
+  const existingChanges = Array.isArray(next.application.changes)
+    ? next.application.changes
+    : [];
+  next.application.changes = [...existingChanges, ...changes];
+  next.pendingDamage = remaining;
+  await message.update({
+    flags: {
+      [SYSTEM_ID]: {
+        roll: next
+      }
+    }
+  });
+  return { applied, changes, pending: remaining };
 }
 
 /** Spend one custom resource and record the actual value change. */
@@ -610,6 +745,8 @@ export async function buildAttackTargets(targets, damage, resolved, {
     const total = targetAttackTotal(resolved, rangeModifier);
     const hit = !rangeDisabled && attackHitsTarget(total, defense, resolved);
     let damageApplied = false;
+    let damagePending = false;
+    let pendingDamage = null;
     let injury = false;
     let injuryThreshold = null;
     let damageAmount = null;
@@ -629,12 +766,34 @@ export async function buildAttackTargets(targets, damage, resolved, {
       } = deltas;
 
       if (target.actor && (targetHpDelta !== 0 || targetStressDelta !== 0)) {
-        damageApplied = await applyActorResourceDelta(target.actor, {
-          hp: targetHpDelta,
-          stress: targetStressDelta
-        }, changes);
+        const hasResources = Boolean(
+          target.actor.system?.resources?.health
+          || target.actor.system?.resources?.stress
+        );
+        if (!canUpdateActor(target.actor) && hasResources) {
+          pendingDamage = pendingDamageEntry(
+            target.actor,
+            targetHpDelta,
+            targetStressDelta
+          );
+          damagePending = true;
+        } else {
+          const result = await applyActorResourceDeltaDetailed(target.actor, {
+            hp: targetHpDelta,
+            stress: targetStressDelta
+          }, changes);
+          damageApplied = result.changed;
+          if (result.error && hasResources) {
+            pendingDamage = pendingDamageEntry(
+              target.actor,
+              targetHpDelta,
+              targetStressDelta
+            );
+            damagePending = true;
+          }
+        }
         injuryThreshold = actorInjuryThreshold(target.actor);
-        injury = damageApplied && targetHpDelta < 0
+        injury = (damageApplied || damagePending) && targetHpDelta < 0
           && Math.abs(targetHpDelta) >= injuryThreshold;
       }
       if (attacker && (attackerHpDelta !== 0 || attackerStressDelta !== 0)) {
@@ -664,6 +823,8 @@ export async function buildAttackTargets(targets, damage, resolved, {
       ),
       damage: hit && (damage || damageAmount > 0) ? damageAmount : null,
       damageApplied,
+      damagePending,
+      pendingDamage,
       injury,
       injuryThreshold
     });
@@ -680,6 +841,7 @@ export async function executeRoll(actor, {
   modifier = 0,
   difficulty = null,
   damageFormula = "",
+  additionalDamage = "",
   damageMode = "",
   isAttack = false,
   targets = [],
@@ -693,6 +855,7 @@ export async function executeRoll(actor, {
   attackName = ""
 } = {}) {
   assertCanEdit(actor);
+  const additionalDamageFormula = normalizeAdditionalDamageFormula(additionalDamage);
 
   const definitions = getParameterDefinitions();
   const definition = definitions.find(entry => entry.id === parameterId);
@@ -788,24 +951,28 @@ export async function executeRoll(actor, {
 
   let damage = null;
   let damageRoll = null;
-  if (damageMode === "fists") {
-    const formula = resolveFistsDamageFormula(
+  const baseDamageFormula = damageMode === "fists"
+    ? resolveFistsDamageFormula(
       getFistsDamageFormula(),
       parameterValue,
       skillLevel
-    ).trim();
-    if (formula && Roll.validate(formula)) {
-      damageRoll = new Roll(formula);
-      await damageRoll.evaluate();
-      damage = { formula, total: damageRoll.total };
-    }
-  } else if (String(damageFormula ?? "").trim()) {
-    const formula = String(damageFormula).trim();
-    if (Roll.validate(formula)) {
-      damageRoll = new Roll(formula);
-      await damageRoll.evaluate();
-      damage = { formula, total: damageRoll.total };
-    }
+    ).trim()
+    : String(damageFormula ?? "").trim();
+  const validBaseFormula = baseDamageFormula && Roll.validate(baseDamageFormula)
+    ? baseDamageFormula
+    : "";
+  const combinedDamageFormula = [validBaseFormula, additionalDamageFormula]
+    .filter(Boolean)
+    .join(" + ");
+  if (combinedDamageFormula && Roll.validate(combinedDamageFormula)) {
+    damageRoll = new Roll(combinedDamageFormula);
+    await damageRoll.evaluate();
+    damage = {
+      formula: combinedDamageFormula,
+      total: damageRoll.total,
+      baseFormula: validBaseFormula || null,
+      additionalFormula: additionalDamageFormula || null
+    };
   }
 
   // Dice So Nice intercepts messages with rolls and keeps the card hidden
@@ -823,6 +990,7 @@ export async function executeRoll(actor, {
       changes: application.changes
     })
     : [];
+  const pendingDamage = collectPendingDamage(attackTargets);
   const rangeDisabledWarning = isAttack
     ? attackTargets.some(target => target.rangeDisabled)
     : Boolean(distanceBand && isRangeDisabled(range, distanceBand));
@@ -859,6 +1027,7 @@ export async function executeRoll(actor, {
     rangeModifier,
     damage,
     attackTargets,
+    pendingDamage,
     targetSummary,
     resource,
     isAttack,
@@ -921,6 +1090,7 @@ export async function executeRoll(actor, {
           attackName: isAttack ? String(attackName ?? "").trim() : "",
           targets: attackTargets.map(target => ({ ...target })),
           targetSummary: targetSummary.map(target => ({ ...target })),
+          pendingDamage: pendingDamage.map(entry => ({ ...entry })),
           critExp: critExp ? { ...critExp } : null,
           rerolls: [],
           application: {
@@ -1029,6 +1199,7 @@ export async function rerollRollMessage(message, actor, {
 
   // Check the new re-roll cost before reverting anything.
   assertRerollResourceAvailable(actor, resourceId, amount);
+  await assertCanRevertApplicationChanges(previousApplication?.changes);
   await setRerollState(message, { status: "rolling", at: Date.now() });
 
   try {
@@ -1127,6 +1298,7 @@ export async function rerollRollMessage(message, actor, {
         }
       )
       : [];
+    const pendingDamage = collectPendingDamage(attackTargets);
     const targetSummary = flags.isAttack
       ? buildTargetSummary(attackTargets)
       : (flags.targetSummary ?? []);
@@ -1184,6 +1356,7 @@ export async function rerollRollMessage(message, actor, {
       rangeModifier,
       damage,
       attackTargets,
+      pendingDamage,
       targetSummary,
       resource: resourceDisplay,
       isAttack: Boolean(flags.isAttack),
@@ -1214,6 +1387,7 @@ export async function rerollRollMessage(message, actor, {
       damage: damage ? { ...damage } : null,
       targets: attackTargets,
       targetSummary,
+      pendingDamage: pendingDamage.map(entry => ({ ...entry })),
       rangeDisabled: rangeDisabledWarning,
       critExp: critExp ? { ...critExp } : null,
       rerolls,

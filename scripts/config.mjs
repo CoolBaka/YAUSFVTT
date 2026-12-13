@@ -4,6 +4,12 @@ export const SYSTEM_TITLE = "Yet Another Universal System";
 export const ACTOR_TYPES = Object.freeze(["character", "npc", "unnamedNpc"]);
 export const NPC_ACTOR_TYPES = Object.freeze(["npc", "unnamedNpc"]);
 export const LINKED_ACTOR_TYPES = Object.freeze(["character", "npc"]);
+export const OBSERVER_SHEET_TABS = Object.freeze([
+  "main",
+  "inventory",
+  "resources",
+  "biography"
+]);
 
 export function isYausActorType(type) {
   return ACTOR_TYPES.includes(type);

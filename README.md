@@ -20,17 +20,24 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Drag-handle ordering for skills, features, resources, equipped items, and custom attacks.
 - Bulk-add missing default skills to all player characters or NPCs without duplicates.
 - Custom 2d6 rolls with face mapping, critical results, modifiers, and optional difficulty.
+- Attack rolls accept an optional additional damage formula such as `d12+2`, `1d6+2`, or `4+2d6`.
 - Re-rolls revert the actual applied damage, healing, resources, critical EXP, and time changes before applying the new result; re-roll costs are kept.
 - Multi-range battlefield attacks share one dice result but calculate each target's own range modifier, total, hit/miss, and on-hit effects.
+- Damage against targets the player cannot update is queued on the chat card with a GM-only **Apply damage and effects** button.
 - Per-level skill and feature mechanical changes use stored levels; linked item/resource quantities stay in sync.
 - On-hit and on-being-hit mechanical changes for damage, HP, and Stress.
 - Skill maximum limits and effective-level changes with separate roll and advancement values.
 - Resource maximums can use fixed values, parameter values, or skill levels.
 - Battlefield with floating, fixed, and pinned modes plus Foundry Combat integration.
+- Players can move their own battlefield tokens between fields with the left/right arrow keys.
 - Character action overlay with resource fill bars, quick resource controls, and script-hotbar switching.
+- Action overlay quick-roll icon buttons: a two-die mapped 2d6 roll and a single-die raw 1d6 roll beside **Default roll**.
 - Temporary-feature icons, injury quick-create, and optional high-stress token markers.
 - Inventory transfer, world items, and item/resource conversion.
 - Unnamed NPC actor type with the same NPC features and unlinked tokens by default.
+- Unnamed NPCs never gain critical success or critical failure EXP.
+- GM-only actor type switching from the vanilla sheet configuration dialog (Player Character, NPC, Unnamed NPC).
+- Observer permissions can browse the Main, Inventory, Resources, and Biography tabs without edit controls.
 - NPC Weak/Normal/Strong random generation.
 - Native portrait and token artwork fields.
 - Token HUD Wildcard integration: cycle wildcard token images from the character sheet and action overlay, and apply the selected image to the character's tokens on the current scene.

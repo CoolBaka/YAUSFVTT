@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { buildAttackTargets } from "../scripts/services/rolls.mjs";
 
 globalThis.game = {
+  user: { isGM: true },
   i18n: {
     localize: key => key
   }

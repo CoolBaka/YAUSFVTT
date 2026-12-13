@@ -1,0 +1,30 @@
+<div class="yaus chat-card quick-roll-card">
+  <header class="chat-header">
+    <img class="chat-actor-img" src="{{actor.img}}" alt="{{actor.name}}" />
+    <div>
+      <h3>{{actor.name}}</h3>
+      <p>{{title}}</p>
+    </div>
+  </header>
+
+  <div class="dice-breakdown">
+    <div>
+      <span>{{labels.rawDice}}</span>
+      <strong>{{rawDiceText}}</strong>
+    </div>
+    {{#if mapped}}
+      <i class="fa-solid fa-arrow-right"></i>
+      <div>
+        <span>{{labels.mappedDice}}</span>
+        <strong>{{mappedDiceText}}</strong>
+      </div>
+    {{/if}}
+  </div>
+
+  <dl class="roll-calculation">
+    <div class="total-row">
+      <dt>{{labels.total}}</dt>
+      <dd>{{total}}</dd>
+    </div>
+  </dl>
+</div>

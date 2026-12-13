@@ -129,6 +129,19 @@
         <button type="button" class="action-attack-button" data-action="rollEquippedAttack" data-kind="{{attack.kind}}" data-id="{{attack.id}}">{{attack.name}}</button>
       {{/each}}
     </div>
+    <div class="action-quick-rolls">
+      <button type="button" class="action-quick-roll-button" data-action="clearRoll" title="{{labels.clearRoll}}" aria-label="{{labels.clearRoll}}">
+        <span class="action-quick-roll-dice pair" aria-hidden="true">
+          <i class="fa-solid fa-dice-d6"></i>
+          <i class="fa-solid fa-dice-d6"></i>
+        </span>
+      </button>
+      <button type="button" class="action-quick-roll-button" data-action="justD6" title="{{labels.justD6}}" aria-label="{{labels.justD6}}">
+        <span class="action-quick-roll-dice" aria-hidden="true">
+          <i class="fa-solid fa-dice-d6"></i>
+        </span>
+      </button>
+    </div>
     <button type="button" class="action-roll-button" data-action="defaultRoll" title="{{labels.defaultRoll}}" aria-label="{{labels.defaultRoll}}">
       <i class="fa-solid fa-dice-d20"></i>
     </button>
