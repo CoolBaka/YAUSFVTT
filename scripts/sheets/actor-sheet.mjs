@@ -82,6 +82,7 @@ import {
   increaseParameter,
   increaseSkill,
   reorderSkill,
+  renameDefaultSkill,
   updateSkill,
   addSkill
 } from "../services/actor-advancement.mjs";
@@ -116,7 +117,8 @@ import {
   openFeatureDialog,
   openItemDialog,
   openResourceDialog,
-  openSkillDialog
+  openSkillDialog,
+  openSkillRenameDialog
 } from "../apps/form-dialogs.mjs";
 import { openItemViewer } from "../apps/item-viewer.mjs";
 import { actionOverlay } from "../apps/action-overlay.mjs";
@@ -183,6 +185,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollParameter: YausActorSheet._onRollParameter,
       addSkill: YausActorSheet._onAddSkill,
       editSkill: YausActorSheet._onEditSkill,
+      renameDefaultSkill: YausActorSheet._onRenameDefaultSkill,
       showSkillDescription: YausActorSheet._onShowSkillDescription,
       deleteSkill: YausActorSheet._onDeleteSkill,
       increaseSkill: YausActorSheet._onIncreaseSkill,
@@ -473,6 +476,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       return {
         ...skill,
         isDefault: Boolean(skill.default),
+        canRenameDefault: Boolean(skill.default) && isEditable && game.user.isGM,
         hasEffects: (skill.effects?.length ?? 0) > 0,
         effectSummary: summarizeEffects(skill.effects, definitions, skill.level, skillList),
         effectiveLevel,
@@ -1040,6 +1044,19 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       });
       if (!data) return;
       await updateSkill(this.actor, skill.id, data);
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onRenameDefaultSkill(event, target) {
+    try {
+      if (!this.isEditable || !game.user.isGM) return;
+      const skill = this.actor.system.skills.find(entry => entry.id === target.dataset.skillId);
+      if (!skill || !skill.default) return;
+      const data = await openSkillRenameDialog(skill);
+      if (!data) return;
+      await renameDefaultSkill(this.actor, skill.id, data.name);
     } catch (error) {
       notifyError(error);
     }

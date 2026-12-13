@@ -14,6 +14,7 @@ import {
   addMissingDefaultSkillsToActors,
   createDefaultSkill,
   removeDefaultSkill,
+  renameDefaultSkillsOnActors,
   updateDefaultSkill,
   updateDefaultSkillWeaponDefault
 } from "../services/skill-admin.mjs";
@@ -54,6 +55,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       removeDefaultSkill: YausSettingsApp._onRemoveDefaultSkill,
       addMissingSkillsToNpcs: YausSettingsApp._onAddMissingSkillsToNpcs,
       addMissingSkillsToCharacters: YausSettingsApp._onAddMissingSkillsToCharacters,
+      renameDefaultSkillsOnActors: YausSettingsApp._onRenameDefaultSkillsOnActors,
       applyBaseNpcAttack: YausSettingsApp._onApplyBaseNpcAttack
     }
   };
@@ -293,6 +295,8 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         defaultSkillsWeaponDefault: game.i18n.localize("YAUS.Settings.DefaultSkills.WeaponDefault"),
         addMissingSkillsToNpcs: game.i18n.localize("YAUS.Settings.DefaultSkills.AddMissingNpcs"),
         addMissingSkillsToCharacters: game.i18n.localize("YAUS.Settings.DefaultSkills.AddMissingCharacters"),
+        renameDefaultSkillsOnActors: game.i18n.localize("YAUS.Settings.DefaultSkills.RenameOnActors"),
+        renameDefaultSkillsOnActorsHint: game.i18n.localize("YAUS.Settings.DefaultSkills.RenameOnActorsHint"),
         missingSkillsNone: game.i18n.localize("YAUS.Notifications.missingSkillsNone"),
         itemIcons: game.i18n.localize("YAUS.Settings.ItemIcons.Name"),
         itemIconsHint: game.i18n.localize("YAUS.Settings.ItemIcons.Hint"),
@@ -693,6 +697,23 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async _onAddMissingSkillsToCharacters() {
     await this._addMissingDefaultSkills("character");
+  }
+
+  static async _onRenameDefaultSkillsOnActors() {
+    try {
+      const result = await renameDefaultSkillsOnActors();
+      if (result.skills > 0) {
+        ui.notifications.info(game.i18n.format("YAUS.Notifications.skillsRenamed", {
+          actors: result.actors,
+          skills: result.skills
+        }));
+      } else {
+        ui.notifications.info(game.i18n.localize("YAUS.Notifications.skillsRenamedNone"));
+      }
+      await this.render();
+    } catch (error) {
+      notifyError(error);
+    }
   }
 
   _baseNpcAttackFormValues() {

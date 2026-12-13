@@ -59,11 +59,18 @@ export const SETTING_KEYS = Object.freeze({
   COLOR_THEME_PRESET: "colorThemePreset",
   BAR_BRAWL_DEFAULTS: "barBrawlDefaults",
   DEFAULT_SKILLS_PER_LEVEL_MIGRATED: "defaultSkillsPerLevelMigrated",
-  ACROBATICS_DODGE_MIGRATED: "acrobaticsDodgeMigrated"
+  ACROBATICS_DODGE_MIGRATED: "acrobaticsDodgeMigrated",
+  FISTS_DAMAGE_DEFAULT_MIGRATED: "fistsDamageDefaultMigrated",
+  HIGH_STRESS_ICON_DEFAULT_MIGRATED: "highStressIconDefaultMigrated"
 });
 
-export const DEFAULT_FISTS_DAMAGE_FORMULA = "{parameter} + {skill}";
-export const DEFAULT_HIGH_STRESS_ICON = "icons/svg/hazard.svg";
+export const DEFAULT_FISTS_DAMAGE_FORMULA = "1d2 + {skill}";
+const LEGACY_FISTS_DAMAGE_FORMULAS = new Set([
+  "{parameter}+{skill}",
+  "@parameter+@skill"
+]);
+export const DEFAULT_HIGH_STRESS_ICON = "icons/svg/terror.svg";
+const LEGACY_HIGH_STRESS_ICON = "icons/svg/hazard.svg";
 export const SKILLS_DISPLAY_MODES = Object.freeze(["default", "list"]);
 export const ACTOR_SKILLS_DISPLAY_MODES = Object.freeze(["global", ...SKILLS_DISPLAY_MODES]);
 export const DEFAULT_BASE_NPC_ATTACK = Object.freeze({
@@ -388,6 +395,22 @@ export function registerSettings() {
     type: Boolean,
     default: false
   });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.FISTS_DAMAGE_DEFAULT_MIGRATED, {
+    name: "Fists damage default migration",
+    scope: "world",
+    config: false,
+    type: Boolean,
+    default: false
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.HIGH_STRESS_ICON_DEFAULT_MIGRATED, {
+    name: "High-stress icon default migration",
+    scope: "world",
+    config: false,
+    type: Boolean,
+    default: false
+  });
 }
 
 function numberSetting(key, fallback, { min = 0, max = Number.MAX_SAFE_INTEGER } = {}) {
@@ -441,6 +464,14 @@ export function getFistsDamageFormula() {
     game.settings.get(SYSTEM_ID, SETTING_KEYS.FISTS_DAMAGE_FORMULA) ?? ""
   ).trim();
   return raw || DEFAULT_FISTS_DAMAGE_FORMULA;
+}
+
+/** Replacement for a saved legacy default fists formula, if any. */
+export function migratedFistsDamageFormula(raw) {
+  const compact = String(raw ?? "").replace(/\s+/g, "");
+  return LEGACY_FISTS_DAMAGE_FORMULAS.has(compact)
+    ? DEFAULT_FISTS_DAMAGE_FORMULA
+    : null;
 }
 
 /** Replace fists formula placeholders with the values used by the attack. */
@@ -625,6 +656,13 @@ export function getHighStressIcon() {
     game.settings.get(SYSTEM_ID, SETTING_KEYS.HIGH_STRESS_ICON) ?? ""
   ).trim();
   return raw || DEFAULT_HIGH_STRESS_ICON;
+}
+
+/** Replacement for a saved legacy high-stress icon, if any. */
+export function migratedHighStressIcon(raw) {
+  return String(raw ?? "").trim() === LEGACY_HIGH_STRESS_ICON
+    ? DEFAULT_HIGH_STRESS_ICON
+    : null;
 }
 
 /** @returns {"floating"|"fixed"} */

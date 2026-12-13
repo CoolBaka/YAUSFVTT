@@ -69,6 +69,11 @@ test("Acrobatics is the default skill for Dodge Defense", () => {
   );
 });
 
+test("renaming a base Dodge skill keeps its Defense bonus", () => {
+  const skills = [{ id: "default-dodge", name: "Gymnastics", level: 4 }];
+  assert.equal(dodgingDefenseBonus(true, skills, defaults), 4);
+});
+
 test("Dodge Defense uses effective levels, stored-level scaling, and limits", () => {
   const skills = [{
     id: "default-dodge",

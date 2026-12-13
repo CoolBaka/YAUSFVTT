@@ -1,4 +1,4 @@
-import { NPC_ACTOR_TYPES } from "../config.mjs";
+import { ACTOR_TYPES, NPC_ACTOR_TYPES } from "../config.mjs";
 import { normalizeEffects } from "../rules/effects.mjs";
 import {
   actorSkillsFromDefaults,
@@ -101,4 +101,33 @@ export async function addMissingDefaultSkillsToActors(actorType) {
   }
   if (updates.length) await Actor.updateDocuments(updates);
   return { actors: updates.length, skills: skillsAdded };
+}
+
+/**
+ * Rename every actor-side base skill to the current default skill name.
+ * Matching is by stable skill ID; levels, effects, and custom skills are kept.
+ */
+export async function renameDefaultSkillsOnActors() {
+  assertGM();
+  const names = new Map(
+    getDefaultSkills().map(skill => [skill.id, skill.name])
+  );
+  if (!names.size) return { actors: 0, skills: 0 };
+  const updates = [];
+  let renamed = 0;
+  for (const actor of game.actors ?? []) {
+    if (!ACTOR_TYPES.includes(actor.type)) continue;
+    const skills = actor.system.toObject().skills ?? [];
+    let changed = false;
+    const next = skills.map(skill => {
+      const name = names.get(skill.id);
+      if (!name || name === skill.name) return skill;
+      changed = true;
+      renamed += 1;
+      return { ...skill, name };
+    });
+    if (changed) updates.push({ _id: actor.id, "system.skills": next });
+  }
+  if (updates.length) await Actor.updateDocuments(updates);
+  return { actors: updates.length, skills: renamed };
 }

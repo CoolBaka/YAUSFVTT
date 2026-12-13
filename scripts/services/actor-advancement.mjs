@@ -256,6 +256,24 @@ export async function updateSkill(actor, skillId, patch = {}) {
 }
 
 /**
+ * Rename one base skill on a single actor. Only the display name changes, so
+ * IDs, levels, effects, and default-skill behavior stay intact.
+ */
+export async function renameDefaultSkill(actor, skillId, name) {
+  assertGM();
+  const skills = plainSkills(actor);
+  const index = skills.findIndex(skill => skill.id === skillId);
+  if (index < 0) throw new YausRuleError("unknownSkill");
+  const skill = skills[index];
+  if (!skill.default) throw new YausRuleError("notDefaultSkill");
+  const cleanName = ensureSkillName(name);
+  if (cleanName === skill.name) return false;
+  skills[index] = { ...skill, name: cleanName };
+  await actor.update({ "system.skills": skills });
+  return true;
+}
+
+/**
  * Delete a skill and refund its full current-phase value.
  */
 export async function deleteSkill(actor, skillId) {

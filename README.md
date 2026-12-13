@@ -21,6 +21,7 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Drag-handle ordering for skills, features, resources, equipped items, and custom attacks.
 - Skills can display as compact cards or a two-column inventory-style list, with per-actor overrides.
 - Bulk-add missing default skills to all player characters or NPCs without duplicates.
+- GMs can rename base skills on individual actor sheets and bulk-apply current default skill names to all characters and NPCs.
 - Custom 2d6 rolls with face mapping, critical results, modifiers, and optional difficulty.
 - Critical hits on weapons and natural attacks can add on-hit effects, double damage, or add a crit-only damage formula; re-rolls update critical damage and effects.
 - Attack rolls accept an optional additional damage formula such as `d12+2`, `1d6+2`, or `4+2d6`.

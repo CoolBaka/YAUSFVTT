@@ -20,7 +20,9 @@ import {
   getDefaultTheme,
   getParameterDefinitions,
   getStartingParameterPoints,
-  getStartingSkillPoints
+  getStartingSkillPoints,
+  migratedFistsDamageFormula,
+  migratedHighStressIcon
 } from "./settings.mjs";
 import {
   baseParameterCount,
@@ -198,6 +200,32 @@ async function migrateAcrobaticsDodge() {
     await game.settings.set(SYSTEM_ID, SETTING_KEYS.DEFAULT_SKILLS, nextDefaults);
   }
   await game.settings.set(SYSTEM_ID, SETTING_KEYS.ACROBATICS_DODGE_MIGRATED, true);
+}
+
+/** Upgrade the saved old-default fists formula once per world. */
+async function migrateFistsDamageFormula() {
+  if (!game.user.isGM) return;
+  if (game.settings.get(SYSTEM_ID, SETTING_KEYS.FISTS_DAMAGE_DEFAULT_MIGRATED)) return;
+
+  const current = game.settings.get(SYSTEM_ID, SETTING_KEYS.FISTS_DAMAGE_FORMULA);
+  const replacement = migratedFistsDamageFormula(current);
+  if (replacement) {
+    await game.settings.set(SYSTEM_ID, SETTING_KEYS.FISTS_DAMAGE_FORMULA, replacement);
+  }
+  await game.settings.set(SYSTEM_ID, SETTING_KEYS.FISTS_DAMAGE_DEFAULT_MIGRATED, true);
+}
+
+/** Upgrade the saved old-default high-stress icon once per world. */
+async function migrateHighStressIcon() {
+  if (!game.user.isGM) return;
+  if (game.settings.get(SYSTEM_ID, SETTING_KEYS.HIGH_STRESS_ICON_DEFAULT_MIGRATED)) return;
+
+  const current = game.settings.get(SYSTEM_ID, SETTING_KEYS.HIGH_STRESS_ICON);
+  const replacement = migratedHighStressIcon(current);
+  if (replacement) {
+    await game.settings.set(SYSTEM_ID, SETTING_KEYS.HIGH_STRESS_ICON, replacement);
+  }
+  await game.settings.set(SYSTEM_ID, SETTING_KEYS.HIGH_STRESS_ICON_DEFAULT_MIGRATED, true);
 }
 
 Hooks.on("renderActorDirectory", (app, element) => {
@@ -510,6 +538,16 @@ Hooks.once("ready", async () => {
     await migrateAcrobaticsDodge();
   } catch (error) {
     console.error("YAUS | Failed to migrate the Acrobatics Dodge default", error);
+  }
+  try {
+    await migrateFistsDamageFormula();
+  } catch (error) {
+    console.error("YAUS | Failed to migrate the fists damage formula", error);
+  }
+  try {
+    await migrateHighStressIcon();
+  } catch (error) {
+    console.error("YAUS | Failed to migrate the high-stress icon", error);
   }
   if (game.modules.get("barbrawl")?.active) {
     game.settings.registerMenu(SYSTEM_ID, BAR_BRAWL_MENU_ID, {

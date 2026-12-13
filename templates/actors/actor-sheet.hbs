@@ -371,11 +371,17 @@
                       {{/if}}
                     </div>
                     <div class="skill-controls">
-                      {{#unless skill.isDefault}}
-                        <button type="button" class="icon-button" data-action="editSkill" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                      {{#if skill.canRenameDefault}}
+                        <button type="button" class="icon-button" data-action="renameDefaultSkill" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Skill.Rename'}}">
                           <i class="fa-solid fa-pen"></i>
                         </button>
-                      {{/unless}}
+                      {{else}}
+                        {{#unless skill.isDefault}}
+                          <button type="button" class="icon-button" data-action="editSkill" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Common.Edit'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
+                            <i class="fa-solid fa-pen"></i>
+                          </button>
+                        {{/unless}}
+                      {{/if}}
                       <button type="button" class="level-button decrease-button" data-action="decreaseSkill" data-skill-id="{{skill.id}}" title="{{skill.decreaseHint}}" {{#unless skill.canDecrease}}disabled{{/unless}}>
                         <i class="fa-solid fa-minus"></i>
                       </button>

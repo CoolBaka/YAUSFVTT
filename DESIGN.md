@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.14.1 beta |
+| Current release | 0.14.2 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -533,6 +533,28 @@ Fixed in 0.14.1:
   stale-completion tests, critical formula normalization tests, effective Dodge
   Defense tests, and NPC regeneration tests. 279 tests pass.
 
+## 0.14.2 Release
+
+Added and fixed in 0.14.2:
+
+- **Per-sheet base skill renaming.** GMs can rename base skills on individual
+  actor sheets. Only the display name changes; stable IDs, levels, effects,
+  weapon/Dodge defaults, resource and attack references, and other behavior stay
+  intact. Players still cannot rename or remove base skills.
+- **Bulk base skill name sync.** Base Skills customization adds **Rename base
+  skills on all actors**, applying current default-skill names by stable ID to
+  characters, NPCs, and Unnamed NPCs. It preserves levels, effects, and custom
+  skills while intentionally overwriting per-sheet names.
+- **Fists default damage.** The built-in Fists attack now defaults to
+  `1d2 + {skill}` for Hand-to-Hand instead of parameter plus skill. Global
+  settings show the new default, and worlds still using the old default are
+  migrated once while custom formulas are preserved.
+- **High-stress icon default.** The default high-stress token icon is now
+  `icons/svg/terror.svg`. Existing worlds still using the old hazard default are
+  migrated once while custom icons are preserved.
+- **Regression coverage.** Added per-sheet rename, bulk rename, default
+  formula/icon, and legacy migration tests. 290 tests pass.
+
 ## 1.0 Remaining Work
 
 The beta feature set is complete. Only the following work remains before 1.0:
@@ -633,9 +655,9 @@ Base parameters are always present and have stable internal IDs:
 - **SKILL-001:** Skills are actor-owned, free-form records with exactly these core fields: stable ID, name, level, professional flag, and description.
 - **SKILL-002:** A skill is not linked to a parameter. Any skill can be rolled with any parameter.
 - **SKILL-003:** Both ordinary and professional skills have level range `0–6` under normal controls. Newly added skills begin at level `0` and cost `0` points/EXP at that level.
-- **SKILL-004:** User-created skills can be added, renamed, edited, leveled up, leveled down, and deleted. Default/setting skills are locked against renaming and deletion, but their levels can still change.
+- **SKILL-004:** User-created skills can be added, renamed, edited, leveled up, leveled down, and deleted. Base/setting skills cannot be removed and their effects and other mechanical fields stay locked, but their levels can change. A GM may rename a base skill on one actor sheet; the stable skill ID and all behavior remain unchanged.
 - **SKILL-005:** Clicking a skill's name opens the roll dialog with that skill preselected.
-- **SKILL-006:** Clicking a user-created skill's edit button opens its name, professional flag, level, and description for editing. Default/setting skills expose only their level. Descriptions are free-form multiline text.
+- **SKILL-006:** Clicking a user-created skill's edit button opens its name, professional flag, level, and description for editing. Base/setting skills expose only their level to players; a GM gets a rename action that changes only the display name on that actor. Descriptions are free-form multiline text.
 - **SKILL-007:** During unconfirmed character creation, the number of professional skills with a positive level MUST NOT exceed the world **Maximum professional skills on start** setting (`professionalSkillLimit`, default `2`, range `0–99`). This restriction is not automatically enforced after creation; the GM adjudicates mentor/practice requirements narratively.
 - **SKILL-008:** Duplicate skill names are permitted in storage, but the UI SHOULD warn before creating a duplicate on the same actor.
 
@@ -761,6 +783,11 @@ global settings or parameter definitions.
   ID and case-insensitive name; only absent defaults are appended as level-`0`
   default skills, and no duplicates are created. The operation reports how many
   actors and skills were changed.
+- **SETTINGS-016:** The default-skill settings include **Rename base skills on
+  all actors**. It applies the current default-skill names to matching actor
+  skills by stable ID across characters, NPCs, and Unnamed NPCs. Levels, effects,
+  default flags, and custom skills are preserved. Per-sheet custom names are
+  intentionally overwritten.
 
 ## 6. Actor data model
 
@@ -786,7 +813,7 @@ Do not store parameter values as hard-coded named properties such as
     name: "Free-form skill",
     level: 0,
     professional: false,
-    default: false,                       // default skills cannot be renamed or removed
+    default: false,                       // base skills keep stable IDs; the GM may rename them per sheet
     description: "",
     effects: [{ category: "stat", target: "stat.healthMax", value: 1, perLevel: false, attackType: "any", mode: "changeLevel" }]
   }],
@@ -1670,9 +1697,10 @@ change the existing advancement, roll, or settings contracts except where stated
   cannot be increased until it is lowered; character-creation confirmation also
   rejects over-limit skills.
 - **SKILL-012:** Default-skill settings expose a **Fists** weapon-default slot
-  alongside Melee and Ranged. The built-in Fists attack uses the configured
-  Fists skill; if none is configured it falls back to the built-in
-  Hand-to-Hand skill. Only one default skill may own each slot.
+  alongside Melee and Ranged. The built-in Fists attack defaults to
+  `1d2 + {skill}` and uses the configured Fists skill; if none is configured it
+  falls back to the built-in Hand-to-Hand skill. Only one default skill may own
+  each slot.
 - **LINK-001:** Converting an item to a resource offers **Linked** in addition to
   the existing delete/keep choices. Linked conversion creates or updates an
   ordinary resource with `linkedItemId` set to the equipment item id and does not
@@ -1795,9 +1823,10 @@ change the existing advancement, roll, or settings contracts except where stated
   icons render on map load and update after feature or Stress changes. This MUST
   NOT write icon data to token documents or alter Token HUD Wildcard settings.
 - **STATUS-002:** The global high-stress option has an enabled checkbox and a
-  selectable icon. When enabled and an actor's Stress is above its warning
-  threshold, the marker is present; otherwise it is removed. The marker follows
-  the normal damage/resource/token updates and is refreshed on world load.
+  selectable icon. The default icon is `icons/svg/terror.svg`. When enabled and
+  an actor's Stress is above its warning threshold, the marker is present;
+  otherwise it is removed. The marker follows the normal
+  damage/resource/token updates and is refreshed on world load.
 - **CHAT-002:** An injury warning on an attack chat card includes a **Make Temp
   Feat** button. The button opens the temporary-feature creation dialog for the
   injured actor in Add mode, prefilled with the localized Injury name.

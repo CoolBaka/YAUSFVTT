@@ -553,6 +553,23 @@ export async function openSkillDialog(skill = null, {
   };
 }
 
+export async function openSkillRenameDialog(skill = null) {
+  const raw = await inputDialog({
+    title: game.i18n.localize("YAUS.SkillDialog.RenameTitle"),
+    template: "skill-rename.hbs",
+    context: {
+      name: skill?.name ?? "",
+      labels: {
+        name: game.i18n.localize("YAUS.SkillDialog.Name"),
+        hint: game.i18n.localize("YAUS.SkillDialog.RenameHint")
+      }
+    },
+    width: 460
+  });
+  if (!raw) return null;
+  return { name: String(raw.name ?? "").trim() };
+}
+
 export async function openFeatureDialog(feature = null, { isNew = !feature, skills = [] } = {}) {
   const raw = await inputDialog({
     title: game.i18n.localize(isNew ? "YAUS.FeatureDialog.AddTitle" : "YAUS.FeatureDialog.EditTitle"),

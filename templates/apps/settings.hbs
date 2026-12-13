@@ -114,6 +114,12 @@
         <i class="fa-solid fa-user"></i> {{labels.addMissingSkillsToCharacters}}
       </button>
     </div>
+    <div class="settings-button-row">
+      <button type="button" class="secondary-button" data-action="renameDefaultSkillsOnActors">
+        <i class="fa-solid fa-pen"></i> {{labels.renameDefaultSkillsOnActors}}
+      </button>
+    </div>
+    <p class="hint-line">{{labels.renameDefaultSkillsOnActorsHint}}</p>
   </section>
 
   <section class="settings-section">
@@ -319,7 +325,7 @@
 
       <label class="settings-field">
         <span>{{labels.fistsDamageFormula}}</span>
-        <input type="text" name="fistsDamageFormula" value="{{fistsDamageFormula}}" placeholder="{parameter} + {skill}" />
+        <input type="text" name="fistsDamageFormula" value="{{fistsDamageFormula}}" placeholder="1d2 + {skill}" />
         <small>{{labels.fistsDamageFormulaHint}}</small>
       </label>
 
