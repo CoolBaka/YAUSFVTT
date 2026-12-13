@@ -1,4 +1,10 @@
-import { SYSTEM_ID, SYSTEM_TITLE } from "./config.mjs";
+import {
+  ACTOR_TYPES,
+  SYSTEM_ID,
+  SYSTEM_TITLE,
+  actorTokensAreLinked,
+  isYausActorType
+} from "./config.mjs";
 import {
   CharacterDataModel,
   NpcDataModel
@@ -46,6 +52,7 @@ import {
   syncActorTokenIcons,
   syncAllActorTokenIcons
 } from "./services/token-icons.mjs";
+import { initializePhaseClockIntegration } from "./services/phase-clock.mjs";
 
 const actorDirectoryDropTargets = new WeakSet();
 const BAR_BRAWL_MENU_ID = "barBrawlIntegration";
@@ -95,7 +102,7 @@ function patchTokenResourceAttributes() {
   proto._prepareResourcesTab = async function (...args) {
     const context = await original.apply(this, args);
     const actor = this.actor ?? this.token?.actor;
-    if (actor && ["character", "npc"].includes(actor.type)) {
+    if (actor && isYausActorType(actor.type)) {
       appendCustomResourceAttributes(context, actor);
     }
     return context;
@@ -107,7 +114,7 @@ function patchTokenResourceAttributes() {
 async function ensureLinkedPrototypeTokens() {
   if (!game.user.isGM) return;
   const updates = game.actors
-    .filter(actor => ["character", "npc"].includes(actor.type))
+    .filter(actor => actorTokensAreLinked(actor.type))
     .filter(actor => actor.prototypeToken?.actorLink !== true)
     .map(actor => ({ _id: actor.id, "prototypeToken.actorLink": true }));
   if (!updates.length) return;
@@ -149,7 +156,7 @@ async function migrateEndurancePerLevel() {
 
   const updates = [];
   for (const actor of game.actors) {
-    if (!["character", "npc"].includes(actor.type)) continue;
+    if (!isYausActorType(actor.type)) continue;
     const skills = actor.system.toObject().skills ?? [];
     let changed = false;
     const next = skills.map(skill => {
@@ -174,6 +181,10 @@ Hooks.on("renderActorDirectory", (app, element) => {
   installActorDirectoryDropTarget(app, element);
 });
 
+Hooks.on("phaseClockReady", () => {
+  initializePhaseClockIntegration();
+});
+
 Hooks.on("dropCanvasData", (canvasBoard, data) => {
   if (data?.type !== "YausInventoryItem") return;
   const token = tokenAtCanvasPosition(
@@ -191,6 +202,9 @@ Hooks.once("init", () => {
 
   CONFIG.Actor.dataModels.character = CharacterDataModel;
   CONFIG.Actor.dataModels.npc = NpcDataModel;
+  CONFIG.Actor.dataModels.unnamedNpc = NpcDataModel;
+  CONFIG.Actor.typeLabels ??= {};
+  CONFIG.Actor.typeLabels.unnamedNpc = "TYPES.Actor.unnamedNpc";
   for (const type of ["weapon", "armor", "clothing", "misc"]) {
     CONFIG.Item.dataModels[type] = ItemDataModel;
   }
@@ -202,19 +216,19 @@ Hooks.once("init", () => {
   registerChatActions();
 
   Hooks.on("preCreateToken", (token, data) => {
-    if (!["character", "npc"].includes(token.actor?.type)) return;
+    if (!isYausActorType(token.actor?.type)) return;
     if (foundry.utils.getProperty(data, "actorLink") === undefined) {
-      token.updateSource({ actorLink: true });
+      token.updateSource({ actorLink: actorTokensAreLinked(token.actor.type) });
     }
   });
 
   Hooks.on("preUpdateActor", (actor, changes) => {
-    if (!["character", "npc"].includes(actor?.type)) return;
+    if (!isYausActorType(actor?.type)) return;
     synchronizeLinkedResourceQuantities(actor, changes);
   });
 
   Hooks.on("modifyTokenAttribute", ({ attribute, value, isDelta, isBar }, updates, actor) => {
-    if (!["character", "npc"].includes(actor?.type)) return;
+    if (!isYausActorType(actor?.type)) return;
     const match = /^customResources\.(\d+)(?:\.value)?$/.exec(String(attribute ?? ""));
     if (!match) return;
     const index = Number(match[1]);
@@ -237,7 +251,7 @@ Hooks.once("init", () => {
   });
 
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, YausActorSheet, {
-    types: ["character", "npc"],
+    types: [...ACTOR_TYPES],
     makeDefault: true,
     label: "YAUS.ActorSheet"
   });
@@ -337,13 +351,13 @@ Hooks.on("deleteToken", async token => {
 });
 
 Hooks.on("createActor", actor => {
-  if (!["character", "npc"].includes(actor?.type)) return;
+  if (!isYausActorType(actor?.type)) return;
   if (!game.user.isGM && !actor.isOwner) return;
   void syncActorTokenIcons(actor);
 });
 
 Hooks.on("updateActor", actor => {
-  if (!["character", "npc"].includes(actor?.type)) return;
+  if (!isYausActorType(actor?.type)) return;
   if (!game.user.isGM && !actor.isOwner) return;
   void syncActorTokenIcons(actor);
 });
@@ -371,7 +385,7 @@ Hooks.on("preCreateScene", (scene, data) => {
 });
 
 Hooks.on("preCreateActor", (actor, data) => {
-  if (!["character", "npc"].includes(actor.type)) return;
+  if (!isYausActorType(actor.type)) return;
 
   const definitions = getParameterDefinitions();
   const sourceParameters = actor.system?.parameters ?? {};
@@ -379,7 +393,7 @@ Hooks.on("preCreateActor", (actor, data) => {
   const isCharacter = actor.type === "character";
   const update = { "system.parameters": parameters };
   if (foundry.utils.getProperty(data, "prototypeToken.actorLink") === undefined) {
-    update["prototypeToken.actorLink"] = true;
+    update["prototypeToken.actorLink"] = actorTokensAreLinked(actor.type);
   }
   const providedSkills = foundry.utils.getProperty(data, "system.skills") !== undefined;
   const defaultSkills = !providedSkills && !(actor.system.skills?.length)
@@ -440,7 +454,7 @@ Hooks.on("updateSetting", setting => {
       void syncAllActorTokenIcons();
     }
     for (const actor of game.actors) {
-      if (!["character", "npc"].includes(actor.type)) continue;
+      if (!isYausActorType(actor.type)) continue;
       actor.prepareData();
       if (actor.sheet?.rendered) actor.sheet.render();
     }
@@ -467,8 +481,8 @@ Hooks.once("ready", async () => {
 
     Hooks.on("preCreateActor", (actor, data) => {
       if (actor._stats?.createdTime) return;
-      if (!["character", "npc"].includes(actor.type)) return;
-      const preset = getBarBrawlDefaults()[actor.type];
+      if (!isYausActorType(actor.type)) return;
+      const preset = getBarBrawlDefaults()[actor.type === "unnamedNpc" ? "npc" : actor.type];
       if (!preset) return;
       const normalized = normalizePreset(preset);
       const update = {
@@ -500,7 +514,7 @@ Hooks.once("ready", async () => {
   if (game.user.isGM) void syncAllActorTokenIcons();
   const definitions = getParameterDefinitions();
   const missing = [...game.actors].filter(actor => {
-    if (!["character", "npc"].includes(actor.type)) return false;
+    if (!isYausActorType(actor.type)) return false;
     return definitions.some(definition => {
       return actor.system.parameters?.[definition.id] === undefined;
     });
@@ -516,6 +530,7 @@ Hooks.once("ready", async () => {
     parameterMinimum
   });
 
+  initializePhaseClockIntegration();
   console.log(`${SYSTEM_TITLE} | Ready`);
 });
 

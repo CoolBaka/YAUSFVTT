@@ -20,7 +20,9 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Drag-handle ordering for skills, features, resources, equipped items, and custom attacks.
 - Bulk-add missing default skills to all player characters or NPCs without duplicates.
 - Custom 2d6 rolls with face mapping, critical results, modifiers, and optional difficulty.
-- Per-level skill mechanical changes and linked item/resource quantities.
+- Re-rolls revert the actual applied damage, healing, resources, critical EXP, and time changes before applying the new result; re-roll costs are kept.
+- Multi-range battlefield attacks share one dice result but calculate each target's own range modifier, total, hit/miss, and on-hit effects.
+- Per-level skill and feature mechanical changes use stored levels; linked item/resource quantities stay in sync.
 - On-hit and on-being-hit mechanical changes for damage, HP, and Stress.
 - Skill maximum limits and effective-level changes with separate roll and advancement values.
 - Resource maximums can use fixed values, parameter values, or skill levels.
@@ -28,9 +30,11 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Character action overlay with resource fill bars, quick resource controls, and script-hotbar switching.
 - Temporary-feature icons, injury quick-create, and optional high-stress token markers.
 - Inventory transfer, world items, and item/resource conversion.
+- Unnamed NPC actor type with the same NPC features and unlinked tokens by default.
 - NPC Weak/Normal/Strong random generation.
 - Native portrait and token artwork fields.
 - Token HUD Wildcard integration: cycle wildcard token images from the character sheet and action overlay, and apply the selected image to the character's tokens on the current scene.
+- Optional Phase Clock integration: time-changing non-attack rolls, time-based natural resource replenishment, and YAUS color presets in the Phase Clock theme list.
 - Optional Bar Brawl token resource integration.
 - Per-actor and global appearance settings.
 - English and Russian localization.

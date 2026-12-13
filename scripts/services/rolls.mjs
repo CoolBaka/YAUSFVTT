@@ -33,9 +33,25 @@ import {
   rangeBandLabel,
   rangeModifierFor
 } from "../helpers/range.mjs";
+import { resourceMaxValue } from "../helpers/resources.mjs";
+import {
+  baseAttackTotal,
+  groupAttackTargets,
+  mergeAppliedChange,
+  revertedValue,
+  targetAttackTotal
+} from "../helpers/roll-application.mjs";
 import { assertCanEdit } from "./actor-state.mjs";
 import { animateDiceSoNiceRolls, orderDiceSoNiceRolls } from "./dice-so-nice.mjs";
-import { spendActorResource } from "./resources.mjs";
+import { actorResourceOptions, spendActorResource } from "./resources.mjs";
+import {
+  normalizeTimeChange,
+  shouldApplyTimeChange
+} from "../helpers/phase-clock.mjs";
+import {
+  applyRollTimeChange,
+  timeChangeText
+} from "./phase-clock.mjs";
 
 function signed(value) {
   if (value > 0) return `+${value}`;
@@ -124,6 +140,7 @@ function buildCardContext({
   rangeDisabledWarning = false,
   critExp,
   rerolls,
+  timeChange = null,
   tokenImages = []
 }) {
   const label = parameterLabel(definition);
@@ -147,6 +164,17 @@ function buildCardContext({
       text: game.i18n.format("YAUS.Chat.CritExp", { amount: critExp.amount })
     }
     : null;
+  const rangeGroups = groupAttackTargets(attackTargets).map(group => ({
+    ...group,
+    label: group.label
+      ? game.i18n.format("YAUS.Chat.AttackAtRange", { range: group.label })
+      : game.i18n.localize("YAUS.Chat.AttackAtRangeUnknown")
+  }));
+  const rangeKeys = new Set(
+    attackTargets.map(target => target.range).filter(Boolean)
+  );
+  const multiRange = Boolean(isAttack && rangeKeys.size > 1);
+  const baseTotal = baseAttackTotal(resolved);
 
   return {
     actor: {
@@ -178,7 +206,14 @@ function buildCardContext({
     effectModifier,
     effectModifierText: signed(effectModifier),
     hasEffectModifier: effectModifier !== 0,
-    total: resolved.total,
+    total: multiRange ? baseTotal : resolved.total,
+    totalLabel: multiRange
+      ? game.i18n.localize("YAUS.Chat.BaseTotal")
+      : game.i18n.localize("YAUS.Chat.Total"),
+    baseTotal,
+    multiRange,
+    hasRangeGroups: rangeGroups.length > 0,
+    rangeGroups,
     difficulty: resolved.difficulty,
     hasDifficulty: resolved.difficulty !== null,
     damage,
@@ -192,7 +227,7 @@ function buildCardContext({
         modifier: rangeModifier
       }
       : null,
-    hasRange: Boolean(distanceBand),
+    hasRange: Boolean(distanceBand) && !multiRange,
     rangeModifierText: signed(rangeModifier),
     isAttack: Boolean(isAttack),
     attackName: isAttack ? String(attackName ?? "").trim() : "",
@@ -212,6 +247,8 @@ function buildCardContext({
     critExpSuppressed: Boolean(critExp?.suppressed),
     rerolls: rerollRows,
     hasRerolls: rerollRows.length > 0,
+    timeChange,
+    hasTimeChange: Boolean(timeChange),
     labels: {
       title: game.i18n.localize("YAUS.Chat.Title"),
       skill: game.i18n.localize("YAUS.Chat.Skill"),
@@ -230,6 +267,7 @@ function buildCardContext({
       range: game.i18n.localize("YAUS.Roll.Range"),
       rangeModifier: game.i18n.localize("YAUS.Roll.RangeModifier"),
       rangeDisabled: game.i18n.localize("YAUS.Roll.RangeDisabled"),
+      perTargetRange: game.i18n.localize("YAUS.Chat.PerTargetRange"),
       notInCqbWarning: game.i18n.localize("YAUS.Roll.NotInCqbWarning"),
       targets: targetSummary.length === 1
         ? game.i18n.localize("YAUS.Chat.Target")
@@ -346,13 +384,14 @@ function attackEffectsFor(actor, category, attackKind) {
   return filterAttackEffects(effects, category, attackKind);
 }
 
-async function applyActorResourceDelta(actor, { hp = 0, stress = 0 } = {}) {
+async function applyActorResourceDelta(actor, { hp = 0, stress = 0 } = {}, changes = null) {
   if (!actor || (hp === 0 && stress === 0)) return false;
   const update = {};
-  const apply = (key, delta, max, capPositive = false) => {
+  const applied = [];
+  const apply = (kind, delta, max, capPositive = false) => {
     if (delta === 0) return;
-    const resourcePath = `system.resources.${key}.value`;
-    const resource = actor.system?.resources?.[key];
+    const resourcePath = `system.resources.${kind}.value`;
+    const resource = actor.system?.resources?.[kind];
     if (!resource) return;
     const current = Math.max(0, Math.trunc(Number(resource.value) || 0));
     const limit = max === null || max === undefined
@@ -364,7 +403,15 @@ async function applyActorResourceDelta(actor, { hp = 0, stress = 0 } = {}) {
     } else if (capPositive && limit !== null) {
       next = Math.max(current, Math.min(limit, next));
     }
-    if (next !== current) update[resourcePath] = next;
+    if (next !== current) {
+      update[resourcePath] = next;
+      applied.push({
+        uuid: actor.uuid,
+        kind,
+        before: current,
+        after: next
+      });
+    }
   };
   const healthMax = actor.system?.derived?.healthMax
     ?? actor.system?.resources?.health?.max
@@ -377,22 +424,193 @@ async function applyActorResourceDelta(actor, { hp = 0, stress = 0 } = {}) {
   if (!Object.keys(update).length) return false;
   try {
     await actor.update(update);
+    if (changes) {
+      for (const change of applied) mergeAppliedChange(changes, change);
+    }
     return true;
   } catch {
     return false;
   }
 }
 
-async function buildAttackTargets(targets, damage, resolved, {
+/** Spend one custom resource and record the actual value change. */
+async function spendCustomResourceForRoll(actor, resourceId, cost, changes = null, {
+  strict = true
+} = {}) {
+  const resources = actor.system.toObject().customResources ?? [];
+  const index = resources.findIndex(entry => entry.id === resourceId);
+  if (index < 0) {
+    if (strict) throw new YausRuleError("invalidResource");
+    return null;
+  }
+  const resource = resources[index];
+  const amount = Number(cost);
+  if (!Number.isInteger(amount) || amount < 1) {
+    if (strict) throw new YausRuleError("invalidResourceAmount");
+    return null;
+  }
+  const before = Math.max(0, Number(resource.value) || 0);
+  if (before < amount) {
+    if (strict) {
+      throw new YausRuleError("insufficientResource", {
+        resource: resource.name,
+        cost: amount,
+        available: before
+      });
+    }
+    return null;
+  }
+  const after = before - amount;
+  resources[index] = { ...resource, value: after };
+  await actor.update({ "system.customResources": resources });
+  if (changes) {
+    mergeAppliedChange(changes, {
+      uuid: actor.uuid,
+      kind: "custom",
+      resourceId,
+      before,
+      after
+    });
+  }
+  return {
+    id: resource.id,
+    name: resource.name,
+    cost: amount,
+    remaining: after
+  };
+}
+
+async function hydrateTargetActors(targets = []) {
+  const hydrated = [];
+  for (const target of targets ?? []) {
+    if (target?.actor || !target?.actorUuid) {
+      hydrated.push(target);
+      continue;
+    }
+    let actor = null;
+    try {
+      actor = await fromUuid(target.actorUuid);
+    } catch {
+      actor = null;
+    }
+    hydrated.push(actor?.documentName === "Actor" ? { ...target, actor } : target);
+  }
+  return hydrated;
+}
+
+function targetRangeModifier(target, range, fallbackRangeModifier, fallbackRangeId = null) {
+  const stored = target?.rangeModifier;
+  if (stored !== null && stored !== undefined && Number.isInteger(Number(stored))) {
+    return Number(stored);
+  }
+  const distance = target?.distance ?? target?.range ?? null;
+  if (distance) {
+    if (range?.enabled) return rangeModifierFor(range, distance);
+    if (fallbackRangeId && distance === fallbackRangeId) return fallbackRangeModifier;
+    return 0;
+  }
+  const fallback = Number(fallbackRangeModifier);
+  return Number.isInteger(fallback) ? fallback : 0;
+}
+
+/** Restore only the resource/HP changes actually written by a previous result. */
+export async function revertApplicationChanges(changes = []) {
+  const byActor = new Map();
+  for (const change of changes ?? []) {
+    if (!change?.uuid) continue;
+    if (!byActor.has(change.uuid)) byActor.set(change.uuid, []);
+    byActor.get(change.uuid).push(change);
+  }
+
+  for (const [uuid, actorChanges] of byActor) {
+    let actor = null;
+    try {
+      actor = await fromUuid(uuid);
+    } catch {
+      actor = null;
+    }
+    if (!actor || actor.documentName !== "Actor") continue;
+    const update = {};
+    let resources = null;
+    for (const change of actorChanges) {
+      if (change.kind === "custom") {
+        resources ??= actor.system.toObject().customResources ?? [];
+        const index = resources.findIndex(resource => resource.id === change.resourceId);
+        if (index < 0) continue;
+        const current = Math.max(0, Number(resources[index].value) || 0);
+        const max = resourceMaxValue(resources[index], actor);
+        const next = revertedValue(change, current, { max, clampMax: true });
+        if (next !== current) {
+          resources[index] = { ...resources[index], value: next };
+        }
+        continue;
+      }
+      const key = change.kind === "stress" ? "stress" : "health";
+      const resource = actor.system?.resources?.[key];
+      if (!resource) continue;
+      const current = Math.max(0, Number(resource.value) || 0);
+      const max = key === "health"
+        ? (actor.system?.derived?.healthMax ?? resource.max ?? null)
+        : null;
+      const next = revertedValue(change, current, {
+        max,
+        clampMax: key === "health"
+      });
+      if (next !== current) update[`system.resources.${key}.value`] = next;
+    }
+    if (resources) update["system.customResources"] = resources;
+    if (!Object.keys(update).length) continue;
+    try {
+      await actor.update(update);
+    } catch (error) {
+      console.warn("YAUS | Failed to revert a roll consequence", error);
+    }
+  }
+}
+
+async function revertAppliedTimeChange(change) {
+  const normalized = normalizeTimeChange(change);
+  if (!normalized || change?.applied !== true) return false;
+  try {
+    await applyRollTimeChange({
+      trigger: normalized.trigger,
+      direction: normalized.direction === "revert" ? "advance" : "revert",
+      phases: normalized.phases
+    });
+    return true;
+  } catch (error) {
+    console.error("YAUS | Failed to revert Phase Clock time", error);
+    ui.notifications?.warn(game.i18n.format("YAUS.Errors.phaseClockTimeFailed", {
+      error: error?.message ?? String(error)
+    }));
+    return false;
+  }
+}
+
+export async function buildAttackTargets(targets, damage, resolved, {
   attacker = null,
-  attackKind = "ranged"
+  attackKind = "ranged",
+  range = null,
+  fallbackRangeModifier = 0,
+  fallbackRangeId = null,
+  changes = null
 } = {}) {
   const attackTargets = [];
   const attackerEffects = attackEffectsFor(attacker, "onHit", attackKind);
-  for (const target of targets ?? []) {
+  for (const target of await hydrateTargetActors(targets)) {
     const defense = Number(target.defense);
     if (!Number.isFinite(defense)) continue;
-    const hit = attackHitsTarget(resolved.total, defense, resolved);
+    const rangeModifier = targetRangeModifier(
+      target,
+      range,
+      fallbackRangeModifier,
+      fallbackRangeId
+    );
+    const distance = target.distance ?? target.range ?? null;
+    const rangeDisabled = target.rangeDisabled === true
+      || Boolean(distance && range && isRangeDisabled(range, distance));
+    const total = targetAttackTotal(resolved, rangeModifier);
+    const hit = !rangeDisabled && attackHitsTarget(total, defense, resolved);
     let damageApplied = false;
     let injury = false;
     let injuryThreshold = null;
@@ -416,7 +634,7 @@ async function buildAttackTargets(targets, damage, resolved, {
         damageApplied = await applyActorResourceDelta(target.actor, {
           hp: targetHpDelta,
           stress: targetStressDelta
-        });
+        }, changes);
         injuryThreshold = actorInjuryThreshold(target.actor);
         injury = damageApplied && targetHpDelta < 0
           && Math.abs(targetHpDelta) >= injuryThreshold;
@@ -425,19 +643,27 @@ async function buildAttackTargets(targets, damage, resolved, {
         await applyActorResourceDelta(attacker, {
           hp: attackerHpDelta,
           stress: attackerStressDelta
-        });
+        }, changes);
       }
     }
     attackTargets.push({
       name: target.name,
       img: target.img ?? "",
-      actorUuid: target.actor?.uuid ?? "",
+      actorUuid: target.actor?.uuid ?? target.actorUuid ?? "",
       defense,
-      range: target.range ?? null,
-      rangeLabel: target.rangeLabel ?? "",
+      range: target.distance ?? target.range ?? null,
+      rangeLabel: target.rangeLabel
+        ?? (target.distance ? rangeBandLabel(target.distance) : ""),
+      rangeModifier,
+      rangeDisabled,
+      total,
       hit,
-      result: hit ? "hit" : "miss",
-      resultLabel: game.i18n.localize(hit ? "YAUS.Equipped.Hit" : "YAUS.Equipped.Miss"),
+      result: rangeDisabled ? "disabled" : hit ? "hit" : "miss",
+      resultLabel: game.i18n.localize(
+        rangeDisabled
+          ? "YAUS.Equipped.Disabled"
+          : hit ? "YAUS.Equipped.Hit" : "YAUS.Equipped.Miss"
+      ),
       damage: hit && (damage || damageAmount > 0) ? damageAmount : null,
       damageApplied,
       injury,
@@ -461,6 +687,7 @@ export async function executeRoll(actor, {
   targets = [],
   resourceId = null,
   resourceCost = 0,
+  timeChange = null,
   distance = null,
   range = null,
   meleeWarning = false,
@@ -519,7 +746,6 @@ export async function executeRoll(actor, {
   if (distanceBand && !RANGE_BAND_IDS.includes(distanceBand)) {
     throw new YausRuleError("invalidRange");
   }
-  const rangeDisabledWarning = Boolean(distanceBand && isRangeDisabled(range, distanceBand));
   const rangeModifier = rangeModifierFor(range, distanceBand);
   const penalties = rollPenalties(actor);
   const totalModifier = numericModifier
@@ -537,16 +763,28 @@ export async function executeRoll(actor, {
     difficulty: isAttack ? null : difficulty
   });
 
+  const application = {
+    changes: [],
+    resourceCost: null
+  };
   let resource = null;
   if (resourceEntry && spentResource) {
-    const remaining = spentResource.available - spentResource.cost;
-    resources[resourceIndex] = { ...resourceEntry, value: remaining };
-    await actor.update({ "system.customResources": resources });
+    const spent = await spendCustomResourceForRoll(
+      actor,
+      resourceId,
+      spentResource.cost,
+      application.changes
+    );
     resource = {
-      id: resourceEntry.id,
-      name: resourceEntry.name,
-      cost: spentResource.cost,
-      remaining
+      id: spent.id,
+      name: spent.name,
+      cost: spent.cost,
+      remaining: spent.remaining
+    };
+    application.resourceCost = {
+      id: spent.id,
+      name: spent.name,
+      cost: spent.cost
     };
   }
 
@@ -580,13 +818,32 @@ export async function executeRoll(actor, {
   const attackTargets = isAttack
     ? await buildAttackTargets(targets, damage, resolved, {
       attacker: actor,
-      attackKind: melee ? "melee" : "ranged"
+      attackKind: melee ? "melee" : "ranged",
+      range,
+      fallbackRangeModifier: rangeModifier,
+      fallbackRangeId: distanceBand,
+      changes: application.changes
     })
     : [];
+  const rangeDisabledWarning = isAttack
+    ? attackTargets.some(target => target.rangeDisabled)
+    : Boolean(distanceBand && isRangeDisabled(range, distanceBand));
   const targetSummary = isAttack
     ? buildTargetSummary(attackTargets)
     : buildTargetSummary(targets);
   const critExp = await awardCritExp(actor, resolved);
+  const requestedTimeChange = isAttack ? null : normalizeTimeChange(timeChange);
+  let appliedTimeChange = null;
+  if (requestedTimeChange && shouldApplyTimeChange(requestedTimeChange, resolved.outcome)) {
+    try {
+      appliedTimeChange = await applyRollTimeChange(requestedTimeChange);
+    } catch (error) {
+      console.error("YAUS | Failed to change Phase Clock time", error);
+      ui.notifications?.warn(game.i18n.format("YAUS.Errors.phaseClockTimeFailed", {
+        error: error?.message ?? String(error)
+      }));
+    }
+  }
   const rerolls = [];
   const tokenImages = await getWildcardTokenImages(actor);
 
@@ -612,6 +869,9 @@ export async function executeRoll(actor, {
     rangeDisabledWarning,
     critExp,
     rerolls,
+    timeChange: appliedTimeChange
+      ? { ...appliedTimeChange, text: timeChangeText(appliedTimeChange) }
+      : null,
     tokenImages
   });
   const content = await renderRollCard(context);
@@ -659,11 +919,19 @@ export async function executeRoll(actor, {
           rangeDisabled: rangeDisabledWarning,
           damage: damage ? { ...damage } : null,
           isAttack: Boolean(isAttack),
+          melee: Boolean(melee),
           attackName: isAttack ? String(attackName ?? "").trim() : "",
           targets: attackTargets.map(target => ({ ...target })),
           targetSummary: targetSummary.map(target => ({ ...target })),
           critExp: critExp ? { ...critExp } : null,
           rerolls: [],
+          application: {
+            changes: application.changes.map(change => ({ ...change })),
+            resourceCost: application.resourceCost ? { ...application.resourceCost } : null
+          },
+          timeChange: requestedTimeChange
+            ? { ...requestedTimeChange, applied: Boolean(appliedTimeChange) }
+            : null,
           rolledAt: Date.now()
         }
       }
@@ -671,6 +939,19 @@ export async function executeRoll(actor, {
   });
 
   return { resolved, message, roll };
+}
+
+function assertRerollResourceAvailable(actor, resourceId, amount) {
+  const cost = Math.max(1, Math.trunc(Number(amount) || 1));
+  const resource = actorResourceOptions(actor).find(entry => entry.id === resourceId);
+  if (!resource) throw new YausRuleError("invalidResource");
+  if (resource.value < cost) {
+    throw new YausRuleError("insufficientResource", {
+      resource: resource.name,
+      cost,
+      available: resource.value
+    });
+  }
 }
 
 /**
@@ -688,11 +969,62 @@ export async function rerollRollMessage(message, actor, {
   const definition = getParameterDefinitions().find(entry => entry.id === flags.parameterId);
   if (!definition) throw new YausRuleError("unknownParameter");
 
-  // Penalties are based on the state before spending the re-roll resource,
-  // so the first re-roll does not suffer a Fate penalty caused by its own cost.
+  const previousApplication = flags.application ?? null;
+  const recordedCost = previousApplication?.resourceCost;
+  const costWasRecorded = Boolean(recordedCost
+    && previousApplication?.changes?.some(change =>
+      change.kind === "custom" && change.resourceId === recordedCost.id));
+  const nextApplication = {
+    changes: [],
+    resourceCost: costWasRecorded ? { ...recordedCost } : null
+  };
+
+  // Check the new re-roll cost before reverting anything.
+  assertRerollResourceAvailable(actor, resourceId, amount);
+
+  // Each reroll reverts the latest applied result, never the original result
+  // repeatedly. Reroll costs are stored separately and are never refunded.
+  if (previousApplication?.changes?.length) {
+    await revertApplicationChanges(previousApplication.changes);
+  }
+
+  let timeChange = normalizeTimeChange(flags.timeChange)
+    ? { ...flags.timeChange }
+    : null;
+  let timeRevertFailed = false;
+  if (timeChange?.applied) {
+    const reverted = await revertAppliedTimeChange(timeChange);
+    if (reverted) timeChange.applied = false;
+    else timeRevertFailed = true;
+  }
+
+  if (flags.critExp?.amount) await refundCritExp(actor, flags.critExp);
+
+  // The original roll's resource cost is restored so the new result can record
+  // and apply it again.
+  if (nextApplication.resourceCost) {
+    let restored = false;
+    try {
+      const result = await spendCustomResourceForRoll(
+        actor,
+        nextApplication.resourceCost.id,
+        nextApplication.resourceCost.cost,
+        nextApplication.changes,
+        { strict: false }
+      );
+      restored = Boolean(result);
+      if (!restored) {
+        console.warn("YAUS | Could not restore the original roll resource cost");
+      }
+    } catch (error) {
+      console.warn("YAUS | Failed to restore the original roll resource cost", error);
+    }
+    if (!restored) nextApplication.resourceCost = null;
+  }
+
+  // Penalties use the reverted state, but not the re-roll cost itself.
   const penalties = rollPenalties(actor);
   const spent = await spendActorResource(actor, resourceId, amount);
-  if (flags.critExp?.amount) await refundCritExp(actor, flags.critExp);
 
   const { roll: rerolledRoll, rawDice: rolledDice } = await rollDice();
   const previous = Array.isArray(flags.rawDice) ? flags.rawDice : [1, 1];
@@ -737,21 +1069,46 @@ export async function rerollRollMessage(message, actor, {
     speaker: message.speaker ?? null
   });
 
+  const attackTargets = flags.isAttack
+    ? await buildAttackTargets(
+      foundry.utils.deepClone(flags.targets ?? []),
+      damage,
+      resolved,
+      {
+        attacker: actor,
+        attackKind: flags.melee ? "melee" : "ranged",
+        range: null,
+        fallbackRangeModifier: rangeModifier,
+        fallbackRangeId: flags.range?.id ?? null,
+        changes: nextApplication.changes
+      }
+    )
+    : [];
+  const targetSummary = flags.isAttack
+    ? buildTargetSummary(attackTargets)
+    : (flags.targetSummary ?? []);
+  const rangeDisabledWarning = flags.isAttack
+    ? attackTargets.some(target => target.rangeDisabled)
+    : Boolean(flags.rangeDisabled);
   const critExp = await awardCritExp(actor, resolved);
-  const damageTotal = damage ? Number(damage.total ?? 0) : null;
-  const attackTargets = (flags.targets ?? []).map(target => {
-    const defense = Number(target.defense);
-    const hit = Number.isFinite(defense)
-      ? attackHitsTarget(resolved.total, defense, resolved)
-      : Boolean(target.hit);
-    return {
-      ...target,
-      hit,
-      result: hit ? "hit" : "miss",
-      resultLabel: game.i18n.localize(hit ? "YAUS.Equipped.Hit" : "YAUS.Equipped.Miss"),
-      damage: hit && damageTotal !== null ? damageTotal : null
-    };
-  });
+
+  if (timeChange && !timeRevertFailed) {
+    if (shouldApplyTimeChange(timeChange, resolved.outcome)) {
+      try {
+        await applyRollTimeChange(timeChange);
+        timeChange.applied = true;
+      } catch (error) {
+        console.error("YAUS | Failed to change Phase Clock time", error);
+        ui.notifications?.warn(game.i18n.format("YAUS.Errors.phaseClockTimeFailed", {
+          error: error?.message ?? String(error)
+        }));
+        timeChange.applied = false;
+      }
+    } else {
+      timeChange.applied = false;
+    }
+  }
+
   const newDice = dice === "first"
     ? [rawDice[0]]
     : dice === "second"
@@ -768,6 +1125,14 @@ export async function rerollRollMessage(message, actor, {
       at: Date.now()
     }
   ];
+  const resourceDisplay = flags.resource ? { ...flags.resource } : null;
+  if (resourceDisplay?.id) {
+    const current = (actor.system.customResources ?? [])
+      .find(resource => resource.id === resourceDisplay.id);
+    if (current) {
+      resourceDisplay.remaining = Math.max(0, Number(current.value) || 0);
+    }
+  }
   const tokenImages = await getWildcardTokenImages(actor);
 
   const context = buildCardContext({
@@ -784,14 +1149,17 @@ export async function rerollRollMessage(message, actor, {
     rangeModifier,
     damage,
     attackTargets,
-    targetSummary: flags.targetSummary ?? [],
-    resource: flags.resource,
+    targetSummary,
+    resource: resourceDisplay,
     isAttack: Boolean(flags.isAttack),
     attackName: flags.attackName ?? "",
     meleeWarning: Boolean(flags.meleeWarning),
-    rangeDisabledWarning: Boolean(flags.rangeDisabled),
+    rangeDisabledWarning,
     critExp,
     rerolls,
+    timeChange: timeChange?.applied
+      ? { ...timeChange, text: timeChangeText(timeChange) }
+      : null,
     tokenImages
   });
   const content = await renderRollCard(context);
@@ -810,8 +1178,17 @@ export async function rerollRollMessage(message, actor, {
     effectModifier: penalties.effectModifier,
     damage: damage ? { ...damage } : null,
     targets: attackTargets,
+    targetSummary,
+    rangeDisabled: rangeDisabledWarning,
     critExp: critExp ? { ...critExp } : null,
     rerolls,
+    application: {
+      changes: nextApplication.changes.map(change => ({ ...change })),
+      resourceCost: nextApplication.resourceCost ? { ...nextApplication.resourceCost } : null
+    },
+    resource: resourceDisplay,
+    timeChange,
+    melee: Boolean(flags.melee),
     rerolledAt: Date.now()
   };
 

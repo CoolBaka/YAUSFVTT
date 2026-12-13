@@ -51,6 +51,24 @@ test("missing default skills are added only where absent", async () => {
   assert.equal(updates[0]["system.skills"][2].default, true);
 });
 
+test("NPC bulk default skills include unnamed NPCs", async () => {
+  const npc = actor("npc", []);
+  const unnamed = actor("unnamedNpc", []);
+  const updates = [];
+  globalThis.game = {
+    user: { isGM: true },
+    settings: { get: () => defaults },
+    actors: [npc, unnamed]
+  };
+  globalThis.Actor = {
+    updateDocuments: async entries => updates.push(...entries)
+  };
+
+  const result = await addMissingDefaultSkillsToActors("npc");
+  assert.deepEqual(result, { actors: 2, skills: defaults.length * 2 });
+  assert.deepEqual(updates.map(entry => entry._id).sort(), [npc.id, unnamed.id].sort());
+});
+
 test("no update is made when every default skill is present", async () => {
   const npc = actor("npc", defaults.map(skill => ({
     id: skill.id,

@@ -1,3 +1,4 @@
+import { ACTOR_TYPES } from "../config.mjs";
 import {
   getHighStressIcon,
   getHighStressIconEnabled
@@ -99,7 +100,7 @@ async function syncActorTokenIconsNow(actor) {
  * every token on every scene without storing anything on the token documents.
  */
 export function syncActorTokenIcons(actor) {
-  if (!actor || !["character", "npc"].includes(actor.type)) return Promise.resolve();
+  if (!actor || !ACTOR_TYPES.includes(actor.type)) return Promise.resolve();
   if (!game.user?.isGM && !actor.isOwner) return Promise.resolve();
   const previous = pendingSyncs.get(actor.id) ?? Promise.resolve();
   const next = previous
@@ -117,7 +118,7 @@ export function syncActorTokenIcons(actor) {
 /** Synchronize every YAUS actor after load or after a global icon change. */
 export async function syncAllActorTokenIcons() {
   for (const actor of game.actors ?? []) {
-    if (!["character", "npc"].includes(actor.type)) continue;
+    if (!ACTOR_TYPES.includes(actor.type)) continue;
     await syncActorTokenIcons(actor);
   }
 }

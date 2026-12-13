@@ -16,6 +16,12 @@ import {
 } from "../helpers/effects.mjs";
 import { parameterAbbreviation, parameterLabel } from "../helpers/parameters.mjs";
 import { resourceOptions } from "../helpers/resources.mjs";
+import { isPhaseClockActive } from "../helpers/phase-clock.mjs";
+import {
+  TIME_REPLENISH_MODES,
+  TIME_REPLENISH_UNITS,
+  normalizeTimeReplenish
+} from "../helpers/time-replenish.mjs";
 
 async function inputDialog({
   title,
@@ -310,6 +316,21 @@ function bindResourceMaxEditor(root) {
   update();
 }
 
+function bindResourceTimeEditor(root) {
+  const type = root.querySelector("[name='type']");
+  const section = root.querySelector("[data-resource-time-section]");
+  const checkbox = root.querySelector("[name='timeReplenishEnabled']");
+  const options = root.querySelector("[data-resource-time-options]");
+  if (!section) return;
+  const update = () => {
+    section.hidden = type?.value !== "natural";
+    if (options) options.hidden = !checkbox?.checked;
+  };
+  type?.addEventListener("change", update);
+  checkbox?.addEventListener("change", update);
+  update();
+}
+
 export async function openResourceDialog(resource = null, {
   parameters = getParameterDefinitions(),
   skills = []
@@ -319,6 +340,8 @@ export async function openResourceDialog(resource = null, {
     ? resource.maxMode
     : "fixed";
   const selectedMaxSource = String(resource?.maxSource ?? "");
+  const phaseClockActive = isPhaseClockActive();
+  const timeReplenish = normalizeTimeReplenish(resource?.timeReplenish);
   const raw = await inputDialog({
     title: game.i18n.localize(resource ? "YAUS.ResourceDialog.EditTitle" : "YAUS.ResourceDialog.AddTitle"),
     template: "resource-edit.hbs",
@@ -327,13 +350,26 @@ export async function openResourceDialog(resource = null, {
       name: resource?.name ?? "",
       description: resource?.description ?? "",
       type: selectedType,
+      isNatural: selectedType === "natural",
       value: resource?.value ?? 0,
       max: resource?.max ?? "",
       maxMode: selectedMaxMode,
+      phaseClockActive,
+      timeReplenish,
       maxModeOptions: RESOURCE_MAX_MODES.map(mode => ({
         id: mode,
         label: game.i18n.localize(`YAUS.ResourceMaxMode.${mode}`),
         selected: mode === selectedMaxMode
+      })),
+      timeModeOptions: TIME_REPLENISH_MODES.map(mode => ({
+        id: mode,
+        label: game.i18n.localize(`YAUS.ResourceTime.Mode.${mode}`),
+        selected: mode === timeReplenish.mode
+      })),
+      timeUnitOptions: TIME_REPLENISH_UNITS.map(unit => ({
+        id: unit,
+        label: game.i18n.localize(`YAUS.ResourceTime.Unit.${unit}`),
+        selected: unit === timeReplenish.unit
       })),
       parameterOptions: parameters.map(definition => ({
         id: definition.id,
@@ -358,15 +394,31 @@ export async function openResourceDialog(resource = null, {
         max: game.i18n.localize("YAUS.ResourceDialog.Max"),
         maxMode: game.i18n.localize("YAUS.ResourceDialog.MaxMode"),
         maxHint: game.i18n.localize("YAUS.ResourceDialog.MaxHint"),
-        maxSource: game.i18n.localize("YAUS.ResourceDialog.MaxSource")
+        maxSource: game.i18n.localize("YAUS.ResourceDialog.MaxSource"),
+        timeReplenish: game.i18n.localize("YAUS.ResourceDialog.TimeReplenish"),
+        timeReplenishHint: game.i18n.localize("YAUS.ResourceDialog.TimeReplenishHint"),
+        timeMode: game.i18n.localize("YAUS.ResourceDialog.TimeMode"),
+        timeEvery: game.i18n.localize("YAUS.ResourceDialog.TimeEvery"),
+        timeUnit: game.i18n.localize("YAUS.ResourceDialog.TimeUnit")
       }
     },
     width: 460,
-    render: root => bindResourceMaxEditor(root)
+    render: root => {
+      bindResourceMaxEditor(root);
+      bindResourceTimeEditor(root);
+    }
   });
   if (!raw) return null;
   const maxText = String(raw.max ?? "").trim();
   const maxMode = RESOURCE_MAX_MODES.includes(raw.maxMode) ? raw.maxMode : "fixed";
+  const timeReplenishData = phaseClockActive
+    ? normalizeTimeReplenish({
+      enabled: checked(raw.timeReplenishEnabled),
+      mode: raw.timeReplenishMode,
+      interval: raw.timeReplenishInterval,
+      unit: raw.timeReplenishUnit
+    }, timeReplenish)
+    : resource?.timeReplenish;
   return {
     name: String(raw.name ?? "").trim(),
     description: String(raw.description ?? ""),
@@ -378,7 +430,8 @@ export async function openResourceDialog(resource = null, {
       ? String(raw.parameterMaxSource ?? "")
       : maxMode === "skill"
         ? String(raw.skillMaxSource ?? "")
-        : ""
+        : "",
+    ...(timeReplenishData ? { timeReplenish: timeReplenishData } : {})
   };
 }
 

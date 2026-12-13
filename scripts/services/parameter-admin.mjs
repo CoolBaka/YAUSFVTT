@@ -1,4 +1,5 @@
 import {
+  ACTOR_TYPES,
   DEFAULT_ITEM_TYPE_ICONS,
   ITEM_TYPES,
   MAX_BORDER_WIDTH,
@@ -115,7 +116,7 @@ export async function createParameter({ label, abbreviation = "", max = null, ex
   await persistDefinitions([...definitions, definition]);
 
   for (const actor of game.actors) {
-    if (!["character", "npc"].includes(actor.type)) continue;
+    if (!ACTOR_TYPES.includes(actor.type)) continue;
     if (actor.system.parameters?.[id] !== undefined) continue;
     const parameters = plainParameters(actor);
     parameters[id] = 0;
@@ -143,7 +144,7 @@ export async function updateParameter(id, patch = {}) {
     if (patch.max !== undefined) {
       const max = clampInt(patch.max, 1, getParameterLimit(), "invalidMax");
       for (const actor of game.actors) {
-        if (!["character", "npc"].includes(actor.type)) continue;
+        if (!ACTOR_TYPES.includes(actor.type)) continue;
         if (readParameterValue(actor.system.parameters, current) > max) {
           throw new YausRuleError("maxBelowActorValue", { actor: actor.name, max });
         }
@@ -175,7 +176,7 @@ export async function removeParameter(id) {
   if (definition.kind === "base") throw new YausRuleError("cannotRemoveBase");
 
   for (const actor of game.actors) {
-    if (!["character", "npc"].includes(actor.type)) continue;
+    if (!ACTOR_TYPES.includes(actor.type)) continue;
     const value = readParameterValue(actor.system.parameters, definition);
     const parameters = plainParameters(actor);
     parameters[id] = new foundry.data.operators.ForcedDeletion();

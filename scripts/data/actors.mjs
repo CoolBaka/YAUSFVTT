@@ -15,6 +15,10 @@ import {
   EFFECT_SKILL_MODES
 } from "../rules/effects.mjs";
 import { parameterMinimum } from "../rules/parameters.mjs";
+import {
+  TIME_REPLENISH_MODES,
+  TIME_REPLENISH_UNITS
+} from "../helpers/time-replenish.mjs";
 import { getDefenseBase, getParameterDefinitions } from "../settings.mjs";
 
 const fields = foundry.data.fields;
@@ -73,6 +77,54 @@ const featureSchema = () => new fields.SchemaField({
   effects: new fields.ArrayField(effectSchema(), { required: true, initial: [] })
 });
 
+const timeReplenishSchema = () => new fields.SchemaField({
+  enabled: new fields.BooleanField({ required: true, initial: false }),
+  mode: new fields.StringField({
+    required: true,
+    blank: false,
+    choices: TIME_REPLENISH_MODES,
+    initial: "add"
+  }),
+  interval: new fields.NumberField({
+    required: true,
+    integer: true,
+    min: 1,
+    initial: 1
+  }),
+  unit: new fields.StringField({
+    required: true,
+    blank: false,
+    choices: TIME_REPLENISH_UNITS,
+    initial: "days"
+  }),
+  anchorDay: new fields.NumberField({
+    required: false,
+    nullable: true,
+    integer: true,
+    initial: null
+  }),
+  anchorPhase: new fields.NumberField({
+    required: false,
+    nullable: true,
+    integer: true,
+    min: 0,
+    initial: null
+  }),
+  processedDay: new fields.NumberField({
+    required: false,
+    nullable: true,
+    integer: true,
+    initial: null
+  }),
+  processedPhase: new fields.NumberField({
+    required: false,
+    nullable: true,
+    integer: true,
+    min: 0,
+    initial: null
+  })
+});
+
 const resourceSchema = () => new fields.SchemaField({
   id: new fields.StringField({ required: true, blank: false }),
   name: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -98,7 +150,8 @@ const resourceSchema = () => new fields.SchemaField({
     initial: "fixed"
   }),
   maxSource: new fields.StringField({ required: true, blank: true, initial: "" }),
-  linkedItemId: new fields.StringField({ required: true, blank: true, initial: "" })
+  linkedItemId: new fields.StringField({ required: true, blank: true, initial: "" }),
+  timeReplenish: timeReplenishSchema()
 });
 
 export const rangeModifiersSchema = () => new fields.SchemaField(

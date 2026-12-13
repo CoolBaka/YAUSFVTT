@@ -1,4 +1,4 @@
-import { MAX_SKILL_LEVEL } from "../config.mjs";
+import { MAX_SKILL_LEVEL, isNpcActorType } from "../config.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
 import { collectSkillEffectTotals, normalizeEffects } from "../rules/effects.mjs";
 import { swapEntriesById } from "../helpers/sortable.mjs";
@@ -385,7 +385,7 @@ export async function gmEditActor(actor, data) {
 
 export async function applyNpcRandomization(actor, preset, values, { boss = false } = {}) {
   assertCanEdit(actor);
-  if (actor.type !== "npc") throw new YausRuleError("notNpc");
+  if (!isNpcActorType(actor.type)) throw new YausRuleError("notNpc");
   const parameters = plainParameters(actor);
   for (const [id, value] of Object.entries(values)) parameters[id] = value;
   await actor.update({

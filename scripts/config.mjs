@@ -1,7 +1,21 @@
 export const SYSTEM_ID = "yaus";
 export const SYSTEM_TITLE = "Yet Another Universal System";
 
-export const ACTOR_TYPES = Object.freeze(["character", "npc"]);
+export const ACTOR_TYPES = Object.freeze(["character", "npc", "unnamedNpc"]);
+export const NPC_ACTOR_TYPES = Object.freeze(["npc", "unnamedNpc"]);
+export const LINKED_ACTOR_TYPES = Object.freeze(["character", "npc"]);
+
+export function isYausActorType(type) {
+  return ACTOR_TYPES.includes(type);
+}
+
+export function isNpcActorType(type) {
+  return NPC_ACTOR_TYPES.includes(type);
+}
+
+export function actorTokensAreLinked(type) {
+  return LINKED_ACTOR_TYPES.includes(type);
+}
 export const MAX_SKILL_LEVEL = 6;
 export const PROFESSIONAL_CREATION_LIMIT = 2;
 export const MAX_PARAMETER_VALUE = 6;

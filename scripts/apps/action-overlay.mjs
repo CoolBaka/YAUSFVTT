@@ -1,4 +1,4 @@
-import { SYSTEM_ID } from "../config.mjs";
+import { ACTOR_TYPES, SYSTEM_ID } from "../config.mjs";
 import { resourceMaxValue, sortedResourceEntries } from "../helpers/resources.mjs";
 import { equippedAttackRows } from "../helpers/equipment-order.mjs";
 import {
@@ -58,7 +58,7 @@ class ActionOverlay {
     if (!this.initialized) return;
     if (this.actorId) {
       const actor = game.actors.get(this.actorId);
-      if (actor && ["character", "npc"].includes(actor.type)
+      if (actor && ACTOR_TYPES.includes(actor.type)
         && (game.user.isGM || actor.isOwner)) {
         this.actor = actor;
       } else {
@@ -75,7 +75,7 @@ class ActionOverlay {
   getSelectableActors() {
     return game.actors
       .filter(actor => {
-        if (!["character", "npc"].includes(actor.type)) return false;
+        if (!ACTOR_TYPES.includes(actor.type)) return false;
         return game.user.isGM || actor.isOwner;
       })
       .sort((left, right) => left.name.localeCompare(right.name));
@@ -83,13 +83,13 @@ class ActionOverlay {
 
   resolveActor() {
     let actor = this.actorId ? game.actors.get(this.actorId) : null;
-    if (!actor || !["character", "npc"].includes(actor.type)) actor = null;
+    if (!actor || !ACTOR_TYPES.includes(actor.type)) actor = null;
     if (actor && !game.user.isGM && !actor.isOwner) actor = null;
 
     if (!actor && game.user.isGM) {
       actor = canvas?.tokens?.controlled
         ?.map(token => token.actor)
-        .find(entry => entry && ["character", "npc"].includes(entry.type)) ?? null;
+        .find(entry => entry && ACTOR_TYPES.includes(entry.type)) ?? null;
     }
     if (!actor && !game.user.isGM) {
       const owned = this.getSelectableActors();
@@ -119,7 +119,7 @@ class ActionOverlay {
   }
 
   setActor(actor) {
-    const next = actor && ["character", "npc"].includes(actor.type) ? actor : null;
+    const next = actor && ACTOR_TYPES.includes(actor.type) ? actor : null;
     if (!next && !game.user.isGM) return;
     this.actor = next;
     this.actorId = next?.id ?? null;
@@ -128,7 +128,7 @@ class ActionOverlay {
   }
 
   noteActor(actor) {
-    if (!actor || !["character", "npc"].includes(actor.type)) return;
+    if (!actor || !ACTOR_TYPES.includes(actor.type)) return;
     if (!game.user.isGM && !actor.isOwner) return;
     if (this.actorId === actor.id) return;
     this.setActor(actor);
@@ -137,7 +137,7 @@ class ActionOverlay {
   noteToken(token, controlled) {
     if (!controlled) return;
     const actor = token?.actor;
-    if (!actor || !["character", "npc"].includes(actor.type)) return;
+    if (!actor || !ACTOR_TYPES.includes(actor.type)) return;
     if (!game.user.isGM && !actor.isOwner) return;
     this.setActor(actor);
   }

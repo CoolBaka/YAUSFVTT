@@ -12,6 +12,15 @@ import {
   swapEquippedOrder
 } from "../helpers/equipment-order.mjs";
 import { swapEntriesById } from "../helpers/sortable.mjs";
+import { resourceMaxValue } from "../helpers/resources.mjs";
+import { currentPhaseClockPoint } from "../helpers/phase-clock.mjs";
+import {
+  clearTimeReplenishClock,
+  normalizeTimeReplenish,
+  startTimeReplenishClock,
+  timeReplenishConfigChanged
+} from "../helpers/time-replenish.mjs";
+import { syncBarBrawlResourceIndices } from "./bar-brawl-resources.mjs";
 import {
   assertCanEdit,
   ensureSkillName,
@@ -82,7 +91,7 @@ export async function reorderFeature(actor, featureId, targetId) {
   return true;
 }
 
-function normalizeResourceData(data, current = {}) {
+function normalizeResourceData(data, current = {}, actor = null) {
   const pick = key => data[key] === undefined ? current[key] : data[key];
   const rawMax = pick("max");
   const max = rawMax === null || rawMax === undefined || String(rawMax).trim() === ""
@@ -97,6 +106,29 @@ function normalizeResourceData(data, current = {}) {
   const maxMode = RESOURCE_MAX_MODES.includes(pick("maxMode"))
     ? pick("maxMode")
     : "fixed";
+  const maxSource = maxMode === "fixed" ? "" : String(pick("maxSource") ?? "");
+  const currentTime = normalizeTimeReplenish(current.timeReplenish);
+  let timeReplenish = normalizeTimeReplenish(
+    data.timeReplenish ?? current.timeReplenish,
+    currentTime
+  );
+  if (type !== "natural") {
+    timeReplenish = clearTimeReplenishClock({
+      ...timeReplenish,
+      enabled: false
+    });
+  } else if (timeReplenish.enabled) {
+    const configChanged = timeReplenishConfigChanged(timeReplenish, currentTime)
+      || current.type !== "natural";
+    if (configChanged) {
+      const candidate = { ...current, type, value, max, maxMode, maxSource };
+      const maxValue = resourceMaxValue(candidate, actor);
+      const now = currentPhaseClockPoint();
+      timeReplenish = maxValue !== null && value < maxValue && now
+        ? startTimeReplenishClock(timeReplenish, now)
+        : clearTimeReplenishClock(timeReplenish);
+    }
+  }
   return {
     id: current.id ?? newId("resource"),
     name: ensureSkillName(pick("name")),
@@ -105,16 +137,21 @@ function normalizeResourceData(data, current = {}) {
     value,
     max,
     maxMode,
-    maxSource: maxMode === "fixed" ? "" : String(pick("maxSource") ?? ""),
-    linkedItemId: String(pick("linkedItemId") ?? "")
+    maxSource,
+    linkedItemId: String(pick("linkedItemId") ?? ""),
+    timeReplenish
   };
 }
 
 export async function addResource(actor, data = {}) {
   assertCanEdit(actor);
   const resources = actor.system.toObject().customResources ?? [];
-  resources.push(normalizeResourceData(data));
+  const previous = resources.map(resource => ({ ...resource }));
+  resources.push(normalizeResourceData(data, {}, actor));
   await actor.update({ "system.customResources": resources });
+  await syncBarBrawlResourceIndices(actor, previous).catch(error => {
+    console.warn("YAUS | Failed to synchronize Bar Brawl resource indexes", error);
+  });
   return resources.at(-1).id;
 }
 
@@ -123,7 +160,7 @@ export async function updateResource(actor, resourceId, patch = {}) {
   const resources = actor.system.toObject().customResources ?? [];
   const index = resources.findIndex(entry => entry.id === resourceId);
   if (index < 0) throw new YausRuleError("unknownResource");
-  resources[index] = normalizeResourceData(patch, resources[index]);
+  resources[index] = normalizeResourceData(patch, resources[index], actor);
   await actor.update({ "system.customResources": resources });
 }
 
@@ -131,6 +168,7 @@ export async function updateResource(actor, resourceId, patch = {}) {
 export async function reorderResource(actor, resourceId, targetId) {
   assertCanEdit(actor);
   const resources = actor.system.toObject().customResources ?? [];
+  const previous = resources.map(resource => ({ ...resource }));
   const source = resources.find(entry => entry.id === resourceId);
   const target = resources.find(entry => entry.id === targetId);
   const kind = resource => (resource?.type === "natural" ? "natural" : "ordinary");
@@ -138,6 +176,9 @@ export async function reorderResource(actor, resourceId, targetId) {
   const next = swapEntriesById(resources, resourceId, targetId);
   if (!next) return false;
   await actor.update({ "system.customResources": next });
+  await syncBarBrawlResourceIndices(actor, previous).catch(error => {
+    console.warn("YAUS | Failed to synchronize Bar Brawl resource indexes", error);
+  });
   return true;
 }
 
@@ -147,6 +188,7 @@ export async function deleteResource(actor, resourceId) {
   if (!resources.some(entry => entry.id === resourceId)) {
     throw new YausRuleError("unknownResource");
   }
+  const previous = resources.map(resource => ({ ...resource }));
   const unlink = entry => {
     if (entry.resourceId !== resourceId) return entry;
     return { ...entry, resourceId: "", resourceCost: 0 };
@@ -157,6 +199,9 @@ export async function deleteResource(actor, resourceId) {
     "system.customResources": resources.filter(entry => entry.id !== resourceId),
     "system.attacks": attacks,
     "system.equipment": equipment
+  });
+  await syncBarBrawlResourceIndices(actor, previous).catch(error => {
+    console.warn("YAUS | Failed to synchronize Bar Brawl resource indexes", error);
   });
 }
 

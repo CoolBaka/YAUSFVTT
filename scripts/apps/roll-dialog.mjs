@@ -24,11 +24,16 @@ import {
 import {
   defaultRangeBand,
   isRangeDisabled,
+  rangeBandLabel,
   rangeModifierFor,
   rangeOptions,
   signedNumber
 } from "../helpers/range.mjs";
 import { userTargets } from "../helpers/targets.mjs";
+import {
+  isPhaseClockActive,
+  normalizeTimeChange
+} from "../helpers/phase-clock.mjs";
 import { executeRoll } from "../services/rolls.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 
@@ -150,23 +155,39 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       : "";
     const selectedDistance = autoRange || this.initialDistance || configuredDefault || defaultRangeBand(this.range);
     const rangeLocked = Boolean(autoRange);
-    const rangeConflict = new Set(
-      attackTargets.map(target => target.distance).filter(Boolean)
-    ).size > 1;
+    const attackTargetsWithRanges = attackTargets.map(target => {
+      const distance = target.distance || selectedDistance;
+      return {
+        ...target,
+        distance,
+        rangeLabel: target.rangeLabel || rangeBandLabel(distance)
+      };
+    });
+    const effectiveDistances = attackTargetsWithRanges
+      .map(target => target.distance)
+      .filter(Boolean);
+    const multiRange = new Set(effectiveDistances).size > 1;
     const distanceOptions = rangeOptions(this.range, selectedDistance);
     const selectedRangeOption = distanceOptions.find(option => option.selected);
-    const rangeModifier = rangeModifierFor(this.range, selectedDistance);
-    const rangeDisabled = isRangeDisabled(this.range, selectedDistance);
+    const rangeModifier = multiRange ? 0 : rangeModifierFor(this.range, selectedDistance);
+    const checkedDistances = effectiveDistances.length ? effectiveDistances : [selectedDistance];
+    const disabledRanges = checkedDistances.filter(distance => isRangeDisabled(this.range, distance));
+    const rangeDisabledWarning = disabledRanges.length > 0;
+    const rangeDisabled = disabledRanges.length > 0
+      && disabledRanges.length === checkedDistances.length;
+    const disabledRange = disabledRanges[0] ?? null;
     let rangeHint = "";
-    if (rangeLocked) {
-      rangeHint = rangeConflict
-        ? game.i18n.localize("YAUS.Roll.RangeConflictHint")
-        : game.i18n.format("YAUS.Roll.RangeBattlefieldHint", {
-          range: selectedRangeOption?.label ?? ""
-        });
+    if (multiRange) {
+      rangeHint = game.i18n.localize("YAUS.Roll.MultiRangeHint");
+    } else if (rangeLocked) {
+      rangeHint = game.i18n.format("YAUS.Roll.RangeBattlefieldHint", {
+        range: selectedRangeOption?.label ?? ""
+      });
     }
+    const multiRangeLabel = game.i18n.localize("YAUS.Roll.MultiRange");
     const meleeWarning = this.isMelee
       && attackTargets.some(target => target.distance && target.distance !== "cqb");
+    const canChangeTime = !this.isAttack && isPhaseClockActive();
     const difficultyValues = getDifficultyPresets();
     const difficultyButtons = [
       {
@@ -199,23 +220,33 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       hasResources: resources.length > 0,
       useResource,
       resourceCost: this.initialResourceCost > 0 ? this.initialResourceCost : 1,
+      canChangeTime,
+      changeTime: false,
+      timeTrigger: "any",
+      timeDirection: "advance",
+      timePhases: 1,
       modifier: this.initialModifier,
       difficultyButtons,
       hasDamage: Boolean(this.damageFormula) || this.damageMode === "fists",
       damageFormula: this.damageFormula,
       damageMode: this.damageMode,
       isAttack: this.isAttack,
-      attackTargets,
-      hasAttackTargets: attackTargets.length > 0,
+      attackTargets: attackTargetsWithRanges,
+      hasAttackTargets: attackTargetsWithRanges.length > 0,
       range: this.range,
       distanceOptions,
       selectedDistance,
       selectedRangeLabel: selectedRangeOption?.label ?? "",
       rangeLocked,
+      rangeLockedLabel: multiRange ? multiRangeLabel : (selectedRangeOption?.label ?? ""),
+      multiRange,
+      multiRangeLabel,
+      disabledRangeLabel: disabledRange ? rangeBandLabel(disabledRange) : "",
       rangeHint,
       rangeModifier,
-      rangeModifierText: signedNumber(rangeModifier),
+      rangeModifierText: multiRange ? "—" : signedNumber(rangeModifier),
       rangeDisabled,
+      rangeDisabledWarning,
       meleeWarning,
       labels: {
         title: game.i18n.localize("YAUS.Roll.Title"),
@@ -231,6 +262,17 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         formula: game.i18n.localize("YAUS.Roll.Formula"),
         damage: game.i18n.localize("YAUS.Roll.Damage"),
         useResource: game.i18n.localize("YAUS.Roll.UseResource"),
+        changeTime: game.i18n.localize("YAUS.Roll.ChangeTime"),
+        timeOnResult: game.i18n.localize("YAUS.Roll.TimeOnResult"),
+        timeAny: game.i18n.localize("YAUS.Roll.TimeAny"),
+        timeFail: game.i18n.localize("YAUS.Roll.TimeFail"),
+        timeSuccess: game.i18n.localize("YAUS.Roll.TimeSuccess"),
+        timeAdvance: game.i18n.localize("YAUS.Roll.TimeAdvance"),
+        timeRevert: game.i18n.localize("YAUS.Roll.TimeRevert"),
+        timeDirection: game.i18n.localize("YAUS.Roll.TimeDirection"),
+        timeBy: game.i18n.localize("YAUS.Roll.TimeBy"),
+        timePhases: game.i18n.localize("YAUS.Roll.TimePhases"),
+        timeHint: game.i18n.localize("YAUS.Roll.TimeHint"),
         resource: game.i18n.localize("YAUS.Roll.Resource"),
         resourceCost: game.i18n.localize("YAUS.Roll.ResourceCost"),
         resourceHint: game.i18n.localize("YAUS.Roll.ResourceHint"),
@@ -238,6 +280,8 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         range: game.i18n.localize("YAUS.Roll.Range"),
         rangeModifier: game.i18n.localize("YAUS.Roll.RangeModifier"),
         rangeDisabled: game.i18n.localize("YAUS.Roll.RangeDisabled"),
+        multiRange: game.i18n.localize("YAUS.Roll.MultiRange"),
+        multiRangeHint: game.i18n.localize("YAUS.Roll.MultiRangeHint"),
         notInCqbWarning: game.i18n.localize("YAUS.Roll.NotInCqbWarning"),
         targets: game.i18n.localize("YAUS.Roll.Targets"),
         noTargets: game.i18n.localize("YAUS.Roll.NoTargets"),
@@ -268,23 +312,35 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     this.form.addEventListener("change", this._updatePreview.bind(this));
     this.form.addEventListener("change", this._updateDifficultyVisibility.bind(this));
     this.form.addEventListener("change", this._updateResourceVisibility.bind(this));
+    this.form.addEventListener("change", this._updateTimeVisibility.bind(this));
     this.form.addEventListener("change", this._updateRangeState.bind(this));
     this._updatePreview();
     this._updateDifficultyVisibility();
     this._updateResourceVisibility();
+    this._updateTimeVisibility();
     this._updateRangeState();
   }
 
   _updateRangeState() {
     if (!this.form || !this.isAttack) return;
     const distance = this.form.elements.namedItem("distance")?.value;
-    const disabled = isRangeDisabled(this.range, distance);
+    const targets = this._attackTargets();
+    const distances = targets.length
+      ? targets.map(target => target.distance || distance)
+      : [distance];
+    const multiRange = new Set(distances.filter(Boolean)).size > 1;
+    const disabledRanges = distances.filter(entry => isRangeDisabled(this.range, entry));
+    const disabled = disabledRanges.length > 0 && disabledRanges.length === distances.length;
     const warning = this.element?.querySelector("[data-range-warning]");
-    if (warning) warning.hidden = !disabled;
+    if (warning) warning.hidden = disabledRanges.length === 0;
     const submit = this.form.querySelector("button[type='submit']");
     if (submit) submit.disabled = disabled;
     const modifier = this.element?.querySelector(".range-modifier-value");
-    if (modifier) modifier.textContent = signedNumber(rangeModifierFor(this.range, distance));
+    if (modifier) {
+      modifier.textContent = multiRange
+        ? "—"
+        : signedNumber(rangeModifierFor(this.range, distances[0] ?? distance));
+    }
     this._updatePreview();
   }
 
@@ -292,6 +348,13 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!this.form) return;
     const checkbox = this.form.elements.namedItem("useResource");
     const details = this.element?.querySelector("[data-resource-details]");
+    if (checkbox && details) details.hidden = !checkbox.checked;
+  }
+
+  _updateTimeVisibility() {
+    if (!this.form) return;
+    const checkbox = this.form.elements.namedItem("changeTime");
+    const details = this.element?.querySelector("[data-time-details]");
     if (checkbox && details) details.hidden = !checkbox.checked;
   }
 
@@ -322,8 +385,15 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     });
     const skillLevel = skill ? effectiveSkillLevel(skill, skillEffects) : 0;
     const skillName = skill?.name ?? game.i18n.localize("YAUS.Roll.NoSkill");
-    const distance = this.form.elements.namedItem("distance")?.value;
-    const rangeModifier = this.isAttack ? rangeModifierFor(this.range, distance) : 0;
+    const fallbackDistance = this.form.elements.namedItem("distance")?.value;
+    const targets = this.isAttack ? this._attackTargets() : [];
+    const distances = targets.length
+      ? targets.map(target => target.distance || fallbackDistance)
+      : [fallbackDistance];
+    const multiRange = new Set(distances.filter(Boolean)).size > 1;
+    const rangeModifier = this.isAttack && !multiRange
+      ? rangeModifierFor(this.range, fallbackDistance)
+      : 0;
     const fatePenalty = actorFatePenalty(this.actor);
     const stress = actorStressState(this.actor);
     const stressPenalty = stress.warning.level === "none" ? 0 : stress.warning.penalty;
@@ -382,6 +452,18 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       || data.useResource === "on";
     const resourceId = useResource ? String(data.resourceId ?? "") : "";
     const resourceCost = useResource ? Number(data.resourceCost ?? 0) : 0;
+    const changeTime = !this.isAttack && isPhaseClockActive() && (
+      data.changeTime === true
+      || data.changeTime === "true"
+      || data.changeTime === "on"
+    );
+    const timeChange = changeTime
+      ? normalizeTimeChange({
+        trigger: data.timeTrigger,
+        direction: data.timeDirection,
+        phases: data.timePhases
+      })
+      : null;
     const distance = this.isAttack
       ? String(data.distance ?? (
         this.range?.enabled
@@ -389,7 +471,18 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
           : defaultRangeBand(this.range)
       ))
       : null;
-    const targets = this.isAttack ? this._attackTargets() : userTargets();
+    const targets = this.isAttack
+      ? this._attackTargets().map(target => {
+        const targetDistance = target.distance || distance;
+        return {
+          ...target,
+          distance: targetDistance,
+          rangeLabel: target.rangeLabel || rangeBandLabel(targetDistance),
+          rangeModifier: rangeModifierFor(this.range, targetDistance),
+          rangeDisabled: isRangeDisabled(this.range, targetDistance)
+        };
+      })
+      : userTargets();
     const meleeWarning = this.isMelee
       && this.isAttack
       && targets.some(target => target.distance && target.distance !== "cqb");
@@ -404,6 +497,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         damageMode: this.damageMode,
         resourceId,
         resourceCost,
+        timeChange,
         distance,
         range: this.range,
         meleeWarning,

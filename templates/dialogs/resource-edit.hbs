@@ -15,6 +15,39 @@
       {{/each}}
     </select>
   </label>
+  {{#if phaseClockActive}}
+    <section class="resource-time-section" data-resource-time-section {{#unless isNatural}}hidden{{/unless}}>
+      <label class="checkbox-field">
+        <input type="checkbox" name="timeReplenishEnabled" {{#if timeReplenish.enabled}}checked{{/if}} />
+        <span>{{labels.timeReplenish}}</span>
+      </label>
+      <small>{{labels.timeReplenishHint}}</small>
+      <div class="resource-time-options" data-resource-time-options {{#unless timeReplenish.enabled}}hidden{{/unless}}>
+        <div class="resource-time-line">
+          <label class="form-field">
+            <span>{{labels.timeMode}}</span>
+            <select name="timeReplenishMode">
+              {{#each timeModeOptions as |option|}}
+                <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="form-field resource-time-interval">
+            <span>{{labels.timeEvery}}</span>
+            <input type="number" name="timeReplenishInterval" value="{{timeReplenish.interval}}" min="1" step="1" />
+          </label>
+          <label class="form-field">
+            <span>{{labels.timeUnit}}</span>
+            <select name="timeReplenishUnit">
+              {{#each timeUnitOptions as |option|}}
+                <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+        </div>
+      </div>
+    </section>
+  {{/if}}
   <div class="form-row">
     <label class="form-field">
       <span>{{labels.value}}</span>

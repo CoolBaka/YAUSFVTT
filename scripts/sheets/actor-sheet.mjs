@@ -1,7 +1,8 @@
 import {
   MAX_BORDER_WIDTH,
   MAX_SKILL_LEVEL,
-  SYSTEM_ID
+  SYSTEM_ID,
+  isNpcActorType
 } from "../config.mjs";
 import {
   BASE_PARAMETER_MAX,
@@ -252,7 +253,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const definitions = getParameterDefinitions();
     const multiplier = getAdvancementMultiplier();
     const phase = currentPhase(actor);
-    const isNpc = actor.type === "npc";
+    const isNpc = isNpcActorType(actor.type);
     const biographyHTML = await foundry.applications.ux.TextEditor.implementation.enrichHTML(
       resolveBiographyPlaceholders(system.biography, system),
       {

@@ -1,3 +1,4 @@
+import { NPC_ACTOR_TYPES } from "../config.mjs";
 import { normalizeEffects } from "../rules/effects.mjs";
 import {
   actorSkillsFromDefaults,
@@ -82,13 +83,13 @@ export async function removeDefaultSkill(skillId) {
  */
 export async function addMissingDefaultSkillsToActors(actorType) {
   assertGM();
-  const type = actorType === "npc" ? "npc" : "character";
+  const types = actorType === "character" ? ["character"] : NPC_ACTOR_TYPES;
   const defaults = getDefaultSkills();
   if (!defaults.length) return { actors: 0, skills: 0 };
   const updates = [];
   let skillsAdded = 0;
   for (const actor of game.actors ?? []) {
-    if (actor.type !== type) continue;
+    if (!types.includes(actor.type)) continue;
     const skills = actor.system.toObject().skills ?? [];
     const missing = missingDefaultSkills(skills, defaults);
     if (!missing.length) continue;

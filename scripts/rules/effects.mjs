@@ -89,11 +89,19 @@ export function normalizeEffects(source) {
   return source.map(normalizeEffect).filter(Boolean);
 }
 
+function storedSkillLevel(skill) {
+  return Math.max(0, Math.trunc(Number(skill?.level) || 0));
+}
+
 /**
  * Sum every active mechanical change.
  *
  * Skill and feature changes are always active. Item changes and armor/clothing
  * Defense values only apply while the item is equipped.
+ *
+ * Per-level skill effects always use the stored skill level, never an effective
+ * level calculated from skill effects, so level-changing effects cannot feed
+ * back into their own multiplier.
  *
  * @param {{skills?: object[], features?: object[], equipment?: object[]}} [source]
  * @returns {{parameters: Record<string, number>, stats: Record<string, number>, variables: Record<string, number>}}
@@ -114,7 +122,7 @@ export function collectEffectTotals({ skills = [], features = [], equipment = []
     }
   };
 
-  for (const skill of skills ?? []) add(skill?.effects, skill?.level ?? 0);
+  for (const skill of skills ?? []) add(skill?.effects, storedSkillLevel(skill));
   for (const feature of features ?? []) add(feature?.effects);
 
   for (const item of equipment ?? []) {
@@ -154,7 +162,7 @@ export function collectSkillEffectTotals({ skills = [], features = [], equipment
     }
   };
 
-  for (const skill of skills ?? []) add(skill?.effects, skill?.level ?? 0);
+  for (const skill of skills ?? []) add(skill?.effects, storedSkillLevel(skill));
   for (const feature of features ?? []) add(feature?.effects);
   for (const item of equipment ?? []) {
     if (item?.equipped) add(item.effects);
@@ -191,7 +199,7 @@ export function collectAttackEffects({ skills = [], features = [], equipment = [
     }
   };
 
-  for (const skill of skills ?? []) add(skill?.effects, skill?.level ?? 0);
+  for (const skill of skills ?? []) add(skill?.effects, storedSkillLevel(skill));
   for (const feature of features ?? []) add(feature?.effects);
   for (const item of equipment ?? []) {
     if (item?.equipped) add(item.effects);
@@ -277,7 +285,12 @@ export function collectEffectSources({ skills = [], features = [], equipment = [
   };
 
   for (const skill of skills ?? []) {
-    add(skill?.effects, { id: skill?.id ?? "", name: skill?.name ?? "", kind: "skill", level: skill?.level ?? 0 });
+    add(skill?.effects, {
+      id: skill?.id ?? "",
+      name: skill?.name ?? "",
+      kind: "skill",
+      level: storedSkillLevel(skill)
+    });
   }
   for (const feature of features ?? []) {
     add(feature?.effects, { id: feature?.id ?? "", name: feature?.name ?? "", kind: "feature" });

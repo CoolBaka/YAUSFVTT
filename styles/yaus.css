@@ -2765,11 +2765,22 @@
 }
 
 [data-custom-difficulty][hidden],
-[data-resource-details][hidden] {
+[data-resource-details][hidden],
+[data-time-details][hidden],
+[data-resource-time-section][hidden],
+[data-resource-time-options][hidden] {
   display: none !important;
 }
 
-.resource-use-fields {
+.roll-option-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
+.resource-use-fields,
+.time-change-fields {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2777,6 +2788,42 @@
   border: 1px solid var(--color-border-light-tertiary, #bbb);
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.035);
+}
+
+.time-change-amount {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.time-change-unit {
+  padding-bottom: 8px;
+  color: color-mix(in srgb, var(--yaus-dialog-text, #191813) 70%, transparent);
+  font-size: 12px;
+}
+
+.resource-time-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 10px;
+  border: 1px solid var(--color-border-light-tertiary, #bbb);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.035);
+}
+
+.resource-time-section > small {
+  color: color-mix(in srgb, var(--yaus-dialog-text, #191813) 65%, transparent);
+  font-size: 11px;
+}
+
+.resource-time-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) 76px minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+  margin-top: 4px;
 }
 
 .range-fieldset {
@@ -3371,6 +3418,11 @@
   color: var(--yaus-chat-negative, #8b2727);
 }
 
+.attack-result.disabled {
+  color: var(--yaus-chat-muted, #765c51);
+  font-style: italic;
+}
+
 .attack-target-name {
   color: var(--yaus-chat-muted, #765c51);
 }
@@ -3380,6 +3432,38 @@
   color: var(--yaus-chat-text, #201b18);
   font-size: 15px;
   font-weight: 700;
+}
+
+.attack-range-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.attack-range-group + .attack-range-group {
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--yaus-chat-border-soft);
+}
+
+.attack-range-header {
+  color: var(--yaus-chat-accent, #8b3434);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.attack-target-total {
+  color: var(--yaus-chat-muted, #765c51);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.roll-range-note {
+  padding: 5px 10px 0;
+  color: var(--yaus-chat-muted, #765c51);
+  font-size: 11px;
+  font-style: italic;
 }
 
 .roll-outcome {
@@ -4645,6 +4729,15 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   border-radius: 5px;
   color: var(--yaus-chat-positive, #2f6a45);
   font-weight: 700;
+}
+
+.roll-time-change {
+  margin-top: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--yaus-chat-border-strong);
+  border-radius: 5px;
+  color: var(--yaus-chat-accent, #8b3434);
+  font-weight: 600;
 }
 
 .roll-crit-exp.suppressed {

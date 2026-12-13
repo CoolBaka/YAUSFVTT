@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.12.0 beta |
+| Current release | 0.12.1 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -357,11 +357,47 @@ Implemented in 0.12.0:
 - **Equipped drag fix.** Attack and item rows now expose the identifiers needed
   for drops, restoring drag reordering in the Equipped items & attacks panel.
 
+## 0.12.1 Release
+
+Implemented in 0.12.1:
+
+- **Phase Clock integration.** Non-attack rolls can change time on any result,
+  failure, or success, advancing or reverting by a chosen number of phases.
+  Natural custom resources can recover by time using Add +1 or Max out every N
+  Days, Phases, or Weeks. YAUS color themes are registered in Phase Clock's theme
+  list, and Phase Clock exposes per-day phase counts for weekly and special-day
+  schedules.
+- **Reroll rollback.** Re-rolls now revert the latest actually applied result
+  before resolving and applying the new one. The message records actual
+  before/after HP, Stress, and custom-resource changes, so overkill is not
+  restored and clamping is respected. Damage, healing, on-hit effects, original
+  roll resource costs, critical EXP, cooldowns, and time changes are reverted and
+  reapplied. Fate/custom resources spent on re-rolls and previous re-roll costs
+  remain spent.
+- **Multi-range battlefield attacks.** Multi-target attacks share one dice
+  result but calculate each target's own battlefield range modifier, total, and
+  hit/miss result. Attack costs are paid once, on-hit effects resolve per hit
+  target, disabled-range targets are marked Disabled, and the chat card groups
+  results by range with damage shown at the end.
+- **Unnamed NPC actor type.** Added an **Unnamed NPC** type that reuses the NPC
+  data model and sheet, defaults its tokens to unlinked, and participates in NPC
+  bulk operations and Bar Brawl defaults.
+- **Bar Brawl resource indexes.** Bar Brawl and native token-bar resource
+  attributes are remapped by stable resource ID when resources are added,
+  deleted, or reordered. Deleted-resource bars are cleared instead of
+  retargeting another resource.
+- **Stored-level per-level effects.** Per-level mechanical changes use stored
+  skill levels only, preventing effective levels from feeding back into their
+  own multipliers.
+- **Documentation cleanup.** Corrected the No Difficulty default, base-parameter
+  creation/advancement limits, feature/equipment mechanical changes, skill
+  edit/delete rules, and duplicate requirement IDs.
+
 ## 1.0 Remaining Work
 
 The beta feature set is complete. Only the following work remains before 1.0:
 
-- SimpleCalendar or similar module integration.
+- SimpleCalendar integration (Phase Clock integration is implemented; see section 30).
 - Live QA.
 
 
@@ -417,7 +453,7 @@ The beta includes:
 
 Only the following work remains before 1.0:
 
-- SimpleCalendar or similar module integration.
+- SimpleCalendar integration (Phase Clock integration is implemented; see section 30).
 - Live QA.
 
 ## 3. Technical constraints
@@ -435,7 +471,7 @@ Only the following work remains before 1.0:
 
 Base parameters are always present and have stable internal IDs:
 
-| ID | English fallback | Russian fallback | Abbreviation EN/RU | Minimum | Normal maximum |
+| ID | English fallback | Russian fallback | Abbreviation EN/RU | Minimum | Creation maximum |
 | --- | --- | --- | --- | --- | --- |
 | `str` | Strength | Грубость | STR / ГРУ | 1 | 6 |
 | `agi` | Agility | Изворотливость | AGI / ВОР | 1 | 6 |
@@ -445,22 +481,23 @@ Base parameters are always present and have stable internal IDs:
 - **PARAM-001:** There are exactly four base parameters. They MUST NOT be removable.
 - **PARAM-002:** Every new player character starts with every base parameter at level `1`.
 - **PARAM-003:** A character has `12` starting parameter points by default. These are spent one point per parameter level above the base value of 1. The default creates a total base-parameter value of `16` (`4 × 1 + 12`).
-- **PARAM-004:** GM-defined additional parameters start at `0` on every actor, have a configurable normal maximum of `1–6` (default `6`), and may not be removed from a character individually. They are removed globally by the GM.
+- **PARAM-004:** GM-defined additional parameters start at `0` on every actor, have a configurable normal maximum of `1–99` (default `6`) capped by the world Parameter Limit, and may not be removed from a character individually. They are removed globally by the GM.
 - **PARAM-005:** Renaming a base parameter changes only its display label/abbreviation. It MUST NOT change its ID, formula role, minimum, or other behavior.
 - **PARAM-006:** Additional parameters are informational and free-form with respect to formulas. They do not automatically affect Health, Stress, Defense, or Initiative.
 - **PARAM-007:** The Abyss is not built into the system. A GM can create it as an additional parameter named “Abyss”, set its maximum to `1`, and optionally exclude it from NPC generation. This is the canonical way to support setting-specific parameters.
 - **PARAM-008:** Additional parameters have a GM-only `excludeFromNpc` flag. When true, the NPC randomizer MUST NOT allocate points to that parameter and MUST preserve its existing value. It remains visible and manually editable on NPC sheets.
 - **PARAM-009:** Normal controls enforce the configured minimum and maximum. A GM override may set nonnegative integer values outside these limits; the NPC randomizer never exceeds configured limits.
 - **PARAM-010:** The four base parameters have a normal minimum of `1`. GM-defined additional parameters have a normal minimum of `0` and may remain at `0`. Normal sheet controls, creation confirmation, and NPC randomization MUST enforce these minima.
+- **PARAM-011:** Character creation caps base parameters at `6`. After confirmation, normal EXP advancement may raise them to the world Parameter Limit (default `8`). A GM override may set values outside the normal limits.
 
 ### 4.2 Skills
 
 - **SKILL-001:** Skills are actor-owned, free-form records with exactly these core fields: stable ID, name, level, professional flag, and description.
 - **SKILL-002:** A skill is not linked to a parameter. Any skill can be rolled with any parameter.
 - **SKILL-003:** Both ordinary and professional skills have level range `0–6` under normal controls. Newly added skills begin at level `0` and cost `0` points/EXP at that level.
-- **SKILL-004:** Skills can be added, renamed, edited, leveled up, leveled down, and deleted. No skill names are hard-coded.
+- **SKILL-004:** User-created skills can be added, renamed, edited, leveled up, leveled down, and deleted. Default/setting skills are locked against renaming and deletion, but their levels can still change.
 - **SKILL-005:** Clicking a skill's name opens the roll dialog with that skill preselected.
-- **SKILL-006:** Clicking a skill's edit button opens its name, professional flag, level, and description for editing. Descriptions are free-form multiline text.
+- **SKILL-006:** Clicking a user-created skill's edit button opens its name, professional flag, level, and description for editing. Default/setting skills expose only their level. Descriptions are free-form multiline text.
 - **SKILL-007:** During unconfirmed character creation, the number of professional skills with a positive level MUST NOT exceed the world **Maximum professional skills on start** setting (`professionalSkillLimit`, default `2`, range `0–99`). This restriction is not automatically enforced after creation; the GM adjudicates mentor/practice requirements narratively.
 - **SKILL-008:** Duplicate skill names are permitted in storage, but the UI SHOULD warn before creating a duplicate on the same actor.
 
@@ -530,7 +567,7 @@ manual modifier, and an optional difficulty.
 - **ROLL-006:** If no difficulty is supplied, the card reports the total and any critical outcome but MUST NOT declare ordinary success or failure.
 - **ROLL-007:** If a difficulty is supplied and no critical applies, total `>=` difficulty is success and total `<` difficulty is failure. Equality succeeds.
 - **ROLL-008:** The standard difficulty buttons are Easy, Medium, Hard, Very Hard, and Impossible. Their target numbers are GM-configurable global settings with defaults `9`, `14`, `18`, `21`, and `23`. The dialog also offers No Difficulty and Custom.
-- **ROLL-009:** Difficulty selection uses a button/radio group rather than a dropdown. Custom is selected by default, and the custom numeric field is visible only while Custom is selected.
+- **ROLL-009:** Difficulty selection uses a button/radio group rather than a dropdown. **No Difficulty** is selected by default, and the custom numeric field is visible only while Custom is selected.
 - **ROLL-010:** The manual modifier is a finite integer and may be negative. Do not evaluate user text as a roll expression.
 - **ROLL-011:** Clicking a skill opens a roll dialog with that skill fixed and a parameter selector. A skill can be rolled with any parameter.
 - **ROLL-012:** Clicking a parameter SHOULD open the same dialog with that parameter preselected and no skill. The user can optionally select a skill.
@@ -705,7 +742,7 @@ NPCs extend/add:
 - **DATA-003:** Store parameter and skill levels as nonnegative integers. Normal UI controls enforce configured ranges; GM override and NPC manual edits may exceed normal maxima.
 - **DATA-004:** Store point balances and EXP as nonnegative integers under normal operations. EXP and point fields are source data; derived maxima are computed, not persisted.
 - **DATA-005:** Deleting a skill or feature requires confirmation and a single actor update. Deleting a skill performs the required refund transaction atomically with removal.
-- **DATA-006:** Skills, features, and equipment use a free-form textarea/dialog for descriptions. Escape all user text in sheets; enrich biography only with Foundry's safe text enrichment.
+- **DATA-006:** Skills, features, and equipment use a free-form textarea/dialog for descriptions. Skills, features, and equipped items may also carry mechanical changes. Escape all user text in sheets; enrich biography only with Foundry's safe text enrichment.
 - **DATA-007:** `creation.phase` and `confirmation` must agree. If confirmation is non-null, phase is `advancement`. A GM override may force either state.
 - **DATA-008:** NPCs do not use creation points or EXP for normal editing. Their parameter/skill edits are direct edits by an owner/GM, bounded by normal controls unless GM override is used. NPC `experience` remains visible but is not spent by NPC controls.
 - **DATA-009:** Use one shared actor sheet class and templates with type conditionals, or two registered sheet classes sharing partials. Either is acceptable if behavior and appearance remain consistent.
@@ -748,7 +785,7 @@ from UI and call a single `actor.update()`.
 - **NPC-007:** Eligible parameters are all base parameters plus additional parameters whose `excludeFromNpc` is false.
 - **NPC-008:** Each eligible base parameter receives an integer from `1` through its configured maximum. Each eligible additional parameter receives an integer from `0` through its configured maximum.
 - **NPC-009:** The sum of eligible parameter values MUST equal `pool` exactly. Excluded parameters are preserved unchanged and are not counted toward the generated total.
-- **NPC-010:** No individual generated value may exceed its configured maximum. Default generation therefore never exceeds 6.
+- **NPC-010:** No individual generated value may exceed its configured maximum. Default generation therefore never exceeds 6; boss NPC randomization may use the world Parameter Limit.
 - **NPC-011:** If `pool < sum of eligible minima` or `pool > sum of eligible maxima`, abort without mutation and report a localized error.
 - **NPC-012:** Use a deterministic, bounded distribution algorithm with an injectable RNG (default `Math.random`) for tests. It must not use an unbounded retry loop. Starting from minima, distribute remaining points among parameters below maximum, selecting eligible indices randomly. Uniform distribution is not required.
 - **NPC-013:** Apply all generated values in one actor update. Recalculate derived values after the update.
@@ -761,7 +798,7 @@ from UI and call a single `actor.update()`.
 - **UI-001:** Header: actor name, player name, main artwork on the right, a compact row of Health, Stress, Defense, Initiative, and EXP, followed by a compact parameter strip directly under the stats. Parameters display only their abbreviations and values. EXP uses a small editable value with `−1`/`+1` buttons.
 - **UI-002:** The main page is a dashboard. Features occupy two columns, the token artwork sits in the right column, and skills span the full width in four columns. Character creation/NPC quick-generation controls appear as a compact status strip above the dashboard.
 - **UI-003:** Skills: add skill, level controls, professional marker, roll-by-name, edit action, and delete action. While character creation is unconfirmed, the remaining skill-point balance is displayed in the Skills section. Skill level `0` displays an invested cost of `0`.
-- **UI-004:** Inventory tab: free-form equipment name and description entries; add/edit/delete.
+- **UI-004:** Inventory tab: free-form equipment entries with descriptions and mechanical changes; add/edit/delete.
 - **UI-005:** Settings tab: actor tools for GMs, Fate, manual attribute modifiers, appearance controls, and biography.
 - **UI-006:** Navigation has three buttons: Main, Inventory, and Settings, with Settings aligned to the right. EXP uses the compact header control without explanatory copy.
 - **UI-007:** Apply disabled state and explanatory tooltips to normal purchase/downgrade controls. GM users have a separate override/direct-edit action.
@@ -1002,7 +1039,7 @@ This section records the milestone order used to build the beta.
 - Global theme changes affect uncustomized sheets but not customized ones; reset restores defaults.
 - Set portrait and token art through native FilePicker; verify both appear correctly in sheet and token configuration.
 - Roll from a skill with each parameter in turn; verify dialog fields, mapping, criticals, difficulty equality, chat breakdown, and flags.
-- Open the roll dialog: Custom is selected by default and the custom number field is visible. Choosing a preset difficulty hides the custom field; choosing Custom shows it again.
+- Open the roll dialog: No Difficulty is selected by default and the custom number field is hidden. Choosing a preset difficulty changes the selection; choosing Custom shows the custom field.
 - Change each difficulty preset's target number in GM settings and verify the roll-dialog button labels and calculated outcomes use the configured values.
 - Switch Foundry UI to Russian: all system UI is Russian; custom content is untouched.
 - NPC Weak/Normal/Strong display computed totals 13/16/19 by default; Random assigns exact eligible total without exceeding caps.
@@ -1037,7 +1074,7 @@ This section records the milestone order used to build the beta.
 - Defense always rounds down and its base is globally configurable.
 - NPCs are edited directly and do not spend creation points or EXP.
 - Starting pools are defaults, not retroactive migrations.
-- Features and equipment remain descriptive only.
+- Features and equipment may carry mechanical changes; their descriptions remain free-form.
 
 No design questions remain open for the beta. Preserve the requirement IDs above
 and add tests before wiring UI where practical.
@@ -1251,13 +1288,14 @@ change the existing advancement, roll, or settings contracts except where stated
   in large text directly below the actor header and re-roll button. The name is
   preserved when the card is re-rolled.
 - **ROLL-023:** Attack re-roll dialogs with damage include a separate
-  **Re-roll damage** checkbox. Re-rolled damage updates the card and hit-target
-  damage display.
+  **Re-roll damage** checkbox. Re-rolled damage updates the card and is applied
+  through the same actual-change rollback/reapply flow as the original result.
 - **ROLL-024:** Re-roll history lists the new result of each die that was
   re-rolled after the resource description.
-- **ROLL-025:** Re-roll penalties are calculated before spending the re-roll
-  resource. A re-roll therefore does not create its own Fate penalty; a later
-  re-roll uses the Fate value present before that later resource spend.
+- **ROLL-025:** Re-roll penalties are calculated after reverting the previous
+  result and before spending the re-roll resource. A re-roll therefore does not
+  create its own Fate penalty; a later re-roll uses the Fate value present before
+  that later resource spend.
 - **FEATURE-003:** Feature cards place small edit/delete buttons to the left of
   the far-right type icon. Feature descriptions remain clamped to three lines.
 - **FEATURE-004:** Temporary features store optional `addedOn` and `removedOn`
@@ -1354,7 +1392,7 @@ change the existing advancement, roll, or settings contracts except where stated
 - **SCENE-001:** New scenes default to Token Vision off, Fog of War disabled,
   Gridless mode, and Global Illumination enabled unless the creation data
   explicitly provides those settings.
-- **ROLL-001:** Difficulty buttons and the resource checkbox use the dialog
+- **ROLL-028:** Difficulty buttons and the resource checkbox use the dialog
   field/text colors. The Roll button text color is configurable in global
   settings.
 
@@ -1613,3 +1651,71 @@ change the existing advancement, roll, or settings contracts except where stated
   injured actor in Add mode, prefilled with the localized Injury name.
 - **SETTINGS-014:** The high-stress marker settings are world-scoped and
   GM-only. Changing them refreshes all YAUS actor status markers.
+
+## 30. Phase Clock integration
+
+- **PHASE-001:** Every Phase Clock feature is optional and activates only while
+  the `phase-clock` module is active and its API is available. With the module
+  inactive, YAUS behaves exactly as before and does not register time hooks or
+  expose time-change controls.
+- **PHASE-002:** Non-attack roll dialogs show a **Change time** checkbox in the
+  same row as **Use a resource**. When enabled, the dialog expands to an
+  **On result** choice (Any, On fail, On success), an **Advance/Revert** choice,
+  and a phase-count field. Defaults are Any, Advance, 1. A critical success
+  counts as success and a critical failure counts as failure; a roll without a
+  difficulty only satisfies Any. Attack rolls never show the checkbox.
+- **PHASE-003:** A matching roll applies the time change after the roll outcome
+  is known. The change uses Phase Clock's public `advanceTime`/`reduceTime` API,
+  so player requests are relayed through a GM. Advancing by N phases always
+  steps N phase indices; a phase's visual length never changes the count.
+- **PHASE-004:** Natural custom resources may store a `timeReplenish` setting:
+  enabled, mode, interval, and unit. The default when enabled is **Add +1** every
+  **1 Day**. Modes are Add +1 and Max out; units are Phases, Days, and Weeks.
+  A natural resource records the world day and phase when its value decreases.
+  Recovery occurs at the same phase after each interval. If the target day has
+  fewer phases, recovery occurs on its last phase. A stored processed point
+  prevents duplicate awards after reloads or time rewinds. Recovery never
+  exceeds the resource's effective maximum and only runs on the primary active
+  GM client.
+- **PHASE-005:** YAUS registers its global color themes in Phase Clock's theme
+  preset list through `registerThemePreset`: Dark, White, Transparent White,
+  and the default dark-transparent palette. Phase Clock's built-in Cream preset
+  is the existing YAUS cream palette. Themes are suggestions only; users may
+  still select any preset or edit every color manually.
+- **PHASE-006:** Phase Clock exposes `getPhaseCountForDay(absoluteDay)` so YAUS
+  can resolve per-day phase counts for weekly schedules and special days without
+  duplicating calendar logic.
+
+## 31. Reroll rollback, multi-range attacks, and unnamed NPCs
+
+- **ROLL-029:** A re-roll reverts the latest applied result before resolving and
+  applying the new one. The message stores the actual before/after values for
+  each changed HP, Stress, and custom-resource path. Rollback applies the inverse
+  of the actual applied delta using the same minimum/maximum rules as the
+  original application, so overkill is
+  never restored and consecutive re-rolls never revert the original result
+  repeatedly. Original roll resource costs are reverted and reapplied; Fate and
+  custom resources spent on re-rolls are never refunded, and accumulated re-roll
+  costs remain in the message. Critical EXP and its cooldown are refunded before
+  the new award, and Phase Clock time changes are reverted and reapplied from
+  the original requested settings.
+- **ROLL-030:** Multi-target attacks use one shared 2d6 result. Each target
+  calculates its own battlefield range modifier, total, and Defense comparison.
+  Attack and re-roll costs are paid once. On-hit and on-being-hit effects still
+  resolve per successfully hit target. Targets at a disabled range are reported
+  as **Disabled** and never take damage, but they do not block other targets.
+  The chat card groups hit/miss results by range and shows the damage result
+  after the attack results.
+- **ACTOR-001:** The `unnamedNpc` actor type reuses the NPC data model and sheet
+  behavior, is labeled **Unnamed NPC**, and defaults its prototype token to an
+  unlinked actor. Character-only economy and linked-token defaults do not apply
+  to it.
+- **ACTOR-002:** Unnamed NPCs use the NPC Bar Brawl preset and are included in
+  NPC bulk operations such as adding missing default skills.
+- **BARB-001:** Custom-resource indexes used by Bar Brawl bars and native token
+  bars are remapped by stable resource ID whenever resources are added, deleted,
+  or reordered. Bars for deleted resources are cleared rather than retargeted.
+  Renaming a resource does not change indexes.
+- **EFFECT-007:** Per-level mechanical changes for skills always use the stored
+  skill level. Effective levels, which include skill-level effects, only apply
+  to rolls and skill checks; they never feed back into effect multipliers.

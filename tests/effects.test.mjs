@@ -155,6 +155,23 @@ test("per-level skill effects multiply by skill level", () => {
   assert.equal(totals.stats.healthMax, 7);
 });
 
+test("per-level mechanical changes use stored levels only", () => {
+  const skill = {
+    id: "focused",
+    name: "Focused",
+    level: 2,
+    effects: [
+      { target: "skill.focused", value: 2, mode: "changeLevel" },
+      { target: "stat.healthMax", value: 1, perLevel: true },
+      { category: "onHit", target: "event.damage", value: 1, perLevel: true }
+    ]
+  };
+  const skillTotals = collectSkillEffectTotals({ skills: [skill] });
+  assert.equal(effectiveSkillLevel(skill, skillTotals), 4);
+  assert.equal(collectEffectTotals({ skills: [skill] }).stats.healthMax, 2);
+  assert.equal(collectAttackEffects({ skills: [skill] })[0].value, 2);
+});
+
 test("effect sources list effective skill, feature, and item values", () => {
   const sources = collectEffectSources({
     skills: [{

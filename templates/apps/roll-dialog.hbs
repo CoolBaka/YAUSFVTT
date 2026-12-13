@@ -22,10 +22,18 @@
     <small>{{labels.modifierHint}}</small>
   </label>
   {{#if hasResources}}
-    <label class="checkbox-field resource-use-toggle">
-      <input type="checkbox" name="useResource" {{#if useResource}}checked{{/if}} />
-      <span>{{labels.useResource}}</span>
-    </label>
+    <div class="roll-option-row">
+      <label class="checkbox-field resource-use-toggle">
+        <input type="checkbox" name="useResource" {{#if useResource}}checked{{/if}} />
+        <span>{{labels.useResource}}</span>
+      </label>
+      {{#if canChangeTime}}
+        <label class="checkbox-field time-use-toggle">
+          <input type="checkbox" name="changeTime" {{#if changeTime}}checked{{/if}} />
+          <span>{{labels.changeTime}}</span>
+        </label>
+      {{/if}}
+    </div>
     <div class="resource-use-fields" data-resource-details {{#unless useResource}}hidden{{/unless}}>
       <label class="form-field">
         <span>{{labels.resource}}</span>
@@ -41,16 +49,54 @@
         <small>{{labels.resourceHint}}</small>
       </label>
     </div>
+  {{else}}
+    {{#if canChangeTime}}
+      <div class="roll-option-row">
+        <label class="checkbox-field time-use-toggle">
+          <input type="checkbox" name="changeTime" {{#if changeTime}}checked{{/if}} />
+          <span>{{labels.changeTime}}</span>
+        </label>
+      </div>
+    {{/if}}
+  {{/if}}
+  {{#if canChangeTime}}
+    <div class="time-change-fields" data-time-details {{#unless changeTime}}hidden{{/unless}}>
+      <label class="form-field">
+        <span>{{labels.timeOnResult}}</span>
+        <select name="timeTrigger">
+          <option value="any" selected>{{labels.timeAny}}</option>
+          <option value="fail">{{labels.timeFail}}</option>
+          <option value="success">{{labels.timeSuccess}}</option>
+        </select>
+      </label>
+      <div class="time-change-amount">
+        <label class="form-field">
+          <span>{{labels.timeDirection}}</span>
+          <select name="timeDirection">
+            <option value="advance" selected>{{labels.timeAdvance}}</option>
+            <option value="revert">{{labels.timeRevert}}</option>
+          </select>
+        </label>
+        <label class="form-field time-change-count">
+          <span>{{labels.timeBy}}</span>
+          <input type="number" name="timePhases" value="1" min="1" max="9999" step="1" />
+        </label>
+        <span class="time-change-unit">{{labels.timePhases}}</span>
+      </div>
+      <small>{{labels.timeHint}}</small>
+    </div>
   {{/if}}
   {{#if isAttack}}
     <fieldset class="form-field range-fieldset">
       <legend>{{labels.range}}</legend>
       {{#if rangeLocked}}
         <div class="readonly-field range-readonly">
-          <span>{{selectedRangeLabel}}</span>
+          <span>{{rangeLockedLabel}}</span>
           <input type="hidden" name="distance" value="{{selectedDistance}}" />
         </div>
-        <small>{{rangeHint}}</small>
+        {{#unless multiRange}}
+          <small>{{rangeHint}}</small>
+        {{/unless}}
       {{else}}
         <select name="distance">
           {{#each distanceOptions as |option|}}
@@ -58,14 +104,19 @@
           {{/each}}
         </select>
       {{/if}}
-      <div class="range-modifier-line">
-        <span>{{labels.rangeModifier}}</span>
-        <strong class="range-modifier-value">{{rangeModifierText}}</strong>
-      </div>
+      {{#if multiRange}}
+        <small>{{labels.multiRangeHint}}</small>
+      {{/if}}
+      {{#unless multiRange}}
+        <div class="range-modifier-line">
+          <span>{{labels.rangeModifier}}</span>
+          <strong class="range-modifier-value">{{rangeModifierText}}</strong>
+        </div>
+      {{/unless}}
       {{#if meleeWarning}}
         <p class="range-warning melee-warning"><i class="fa-solid fa-circle-exclamation"></i> {{labels.notInCqbWarning}}</p>
       {{/if}}
-      <p class="range-warning" data-range-warning {{#unless rangeDisabled}}hidden{{/unless}}>{{labels.rangeDisabled}}</p>
+      <p class="range-warning" data-range-warning {{#unless rangeDisabledWarning}}hidden{{/unless}}>{{labels.rangeDisabled}}</p>
     </fieldset>
     <div class="attack-targets">
       <span>{{labels.targets}}</span>

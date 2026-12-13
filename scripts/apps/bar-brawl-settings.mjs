@@ -1,4 +1,4 @@
-import { SYSTEM_ID } from "../config.mjs";
+import { NPC_ACTOR_TYPES, SYSTEM_ID } from "../config.mjs";
 import {
   BAR_BRAWL_ACTOR_TYPES,
   DEFAULT_DISPLAY_BARS,
@@ -36,7 +36,11 @@ function unique(values) {
 }
 
 function customResourceChoices(actorType, barGroup, valueGroup) {
-  const actors = game.actors.filter(actor => actor.type === actorType);
+  const actors = game.actors.filter(actor => {
+    return actorType === "npc"
+      ? NPC_ACTOR_TYPES.includes(actor.type)
+      : actor.type === actorType;
+  });
   const resourceCount = actors.reduce(
     (maximum, actor) => Math.max(maximum, actor.system.customResources?.length ?? 0),
     0
@@ -470,7 +474,11 @@ export class YausBarBrawlSettingsApp extends HandlebarsApplicationMixin(Applicat
       const section = this._sections[target.dataset.section];
       if (!section) return;
       const preset = this._presetForSection(section);
-      const actors = game.actors.filter(actor => actor.type === section.type);
+      const actors = game.actors.filter(actor => {
+        return section.type === "npc"
+          ? NPC_ACTOR_TYPES.includes(actor.type)
+          : actor.type === section.type;
+      });
       if (!actors.length) {
         ui.notifications.warn(game.i18n.format("YAUS.BarBrawl.NoActors", { type: section.label }));
         return;
