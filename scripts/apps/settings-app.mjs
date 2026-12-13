@@ -19,6 +19,7 @@ import {
   updateDefaultSkillWeaponDefault
 } from "../services/skill-admin.mjs";
 import { notifyError } from "../services/actor-state.mjs";
+import { forceInheritTokenNames } from "../services/token-names.mjs";
 import { fontOptionsContext, applyGlobalAppearance } from "../helpers/theme.mjs";
 import { actionOverlay } from "./action-overlay.mjs";
 import {
@@ -56,6 +57,8 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       addMissingSkillsToNpcs: YausSettingsApp._onAddMissingSkillsToNpcs,
       addMissingSkillsToCharacters: YausSettingsApp._onAddMissingSkillsToCharacters,
       renameDefaultSkillsOnActors: YausSettingsApp._onRenameDefaultSkillsOnActors,
+      forceInheritNpcTokenNames: YausSettingsApp._onForceInheritNpcTokenNames,
+      forceInheritCharacterTokenNames: YausSettingsApp._onForceInheritCharacterTokenNames,
       applyBaseNpcAttack: YausSettingsApp._onApplyBaseNpcAttack
     }
   };
@@ -297,6 +300,10 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         addMissingSkillsToCharacters: game.i18n.localize("YAUS.Settings.DefaultSkills.AddMissingCharacters"),
         renameDefaultSkillsOnActors: game.i18n.localize("YAUS.Settings.DefaultSkills.RenameOnActors"),
         renameDefaultSkillsOnActorsHint: game.i18n.localize("YAUS.Settings.DefaultSkills.RenameOnActorsHint"),
+        tokenNames: game.i18n.localize("YAUS.Settings.TokenNames.Name"),
+        tokenNamesHint: game.i18n.localize("YAUS.Settings.TokenNames.Hint"),
+        forceInheritNpcTokenNames: game.i18n.localize("YAUS.Settings.TokenNames.ForceNpcs"),
+        forceInheritCharacterTokenNames: game.i18n.localize("YAUS.Settings.TokenNames.ForceCharacters"),
         missingSkillsNone: game.i18n.localize("YAUS.Notifications.missingSkillsNone"),
         itemIcons: game.i18n.localize("YAUS.Settings.ItemIcons.Name"),
         itemIconsHint: game.i18n.localize("YAUS.Settings.ItemIcons.Hint"),
@@ -709,6 +716,31 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         }));
       } else {
         ui.notifications.info(game.i18n.localize("YAUS.Notifications.skillsRenamedNone"));
+      }
+      await this.render();
+    } catch (error) {
+      notifyError(error);
+    }
+  }
+
+  static async _onForceInheritNpcTokenNames() {
+    await this._forceInheritTokenNames("npc");
+  }
+
+  static async _onForceInheritCharacterTokenNames() {
+    await this._forceInheritTokenNames("character");
+  }
+
+  async _forceInheritTokenNames(group) {
+    try {
+      const result = await forceInheritTokenNames(group);
+      if (!result.actors) {
+        ui.notifications.warn(game.i18n.localize("YAUS.Notifications.tokenNamesNoActors"));
+      } else {
+        ui.notifications.info(game.i18n.format("YAUS.Notifications.tokenNamesInherited", {
+          actors: result.actors,
+          tokens: result.tokens
+        }));
       }
       await this.render();
     } catch (error) {

@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.14.3 beta |
+| Current release | 0.14.4 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -570,6 +570,17 @@ Fixed in 0.14.3:
   checked state and focus outline.
 - **Regression coverage.** Added NPC parameter/skill advancement tests,
   including both NPC types and creation-phase behavior. 295 tests pass.
+
+## 0.14.4 Release
+
+Added in 0.14.4:
+
+- **Token name inheritance.** New actors default their prototype token name to
+  the actor sheet name. Global settings add GM-only force actions for all NPCs
+  and Unnamed NPCs and for all Player Characters, updating prototype tokens and
+  placed tokens on every scene.
+- **Regression coverage.** Added token-name inheritance and bulk-force tests.
+  300 tests pass.
 
 ## 1.0 Remaining Work
 
@@ -1672,6 +1683,11 @@ change the existing advancement, roll, or settings contracts except where stated
   synchronized with the Bar Brawl `bar1` and `bar2` entries. When a native bar
   attribute is set without a matching Bar Brawl entry, a default entry is
   created.
+- **BRAWL-010:** New YAUS actors default their prototype token name to the actor
+  sheet name. The main global settings include GM-only **Force inherit names
+  for all NPCs and Unnamed NPCs** and **Force inherit names for all Player
+  Characters** actions, which copy current sheet names to prototype tokens and
+  placed tokens on every scene.
 
 ## 26. Skill readability, per-level effects, and linked resources
 

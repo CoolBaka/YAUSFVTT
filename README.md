@@ -50,6 +50,7 @@ The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md
 - Token HUD Wildcard integration: cycle wildcard token images from the character sheet and action overlay, and apply the selected image to the character's tokens on the current scene.
 - Optional Phase Clock integration: time-changing non-attack rolls, time-based natural resource replenishment, and YAUS color presets in the Phase Clock theme list.
 - Optional Bar Brawl token resource integration.
+- Token names default to actor sheet names, with GM bulk-force controls for player characters and NPCs.
 - Per-actor and global appearance settings.
 - English and Russian localization.
 

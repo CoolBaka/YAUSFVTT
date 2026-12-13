@@ -123,6 +123,19 @@
   </section>
 
   <section class="settings-section">
+    <h2>{{labels.tokenNames}}</h2>
+    <p class="hint-line">{{labels.tokenNamesHint}}</p>
+    <div class="settings-button-row">
+      <button type="button" class="secondary-button" data-action="forceInheritNpcTokenNames">
+        <i class="fa-solid fa-users"></i> {{labels.forceInheritNpcTokenNames}}
+      </button>
+      <button type="button" class="secondary-button" data-action="forceInheritCharacterTokenNames">
+        <i class="fa-solid fa-user"></i> {{labels.forceInheritCharacterTokenNames}}
+      </button>
+    </div>
+  </section>
+
+  <section class="settings-section">
     <h2>{{labels.baseNpcAttack}}</h2>
     <p class="hint-line">{{labels.baseNpcAttackHint}}</p>
     <div class="settings-grid">

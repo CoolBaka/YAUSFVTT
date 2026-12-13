@@ -65,6 +65,7 @@ import {
   handleTimeReplenishmentSequenceQuery,
   initializePhaseClockIntegration
 } from "./services/phase-clock.mjs";
+import { inheritedTokenName } from "./services/token-names.mjs";
 
 const actorDirectoryDropTargets = new WeakSet();
 const BAR_BRAWL_MENU_ID = "barBrawlIntegration";
@@ -450,6 +451,10 @@ Hooks.on("preCreateActor", (actor, data) => {
   const update = { "system.parameters": parameters };
   if (foundry.utils.getProperty(data, "prototypeToken.actorLink") === undefined) {
     update["prototypeToken.actorLink"] = actorTokensAreLinked(actor.type);
+  }
+  const providedTokenName = foundry.utils.getProperty(data, "prototypeToken.name");
+  if (providedTokenName === undefined || String(providedTokenName).trim() === "") {
+    update["prototypeToken.name"] = inheritedTokenName(actor);
   }
   const providedSkills = foundry.utils.getProperty(data, "system.skills") !== undefined;
   const defaultSkills = !providedSkills && !(actor.system.skills?.length)
