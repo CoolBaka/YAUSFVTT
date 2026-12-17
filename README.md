@@ -2,6 +2,10 @@
 
 A beta-stage 2d6 system for Foundry VTT 14.371.
 
+## YAUS 0.15.1
+
+Fixes Foundry's FILE_ENDED error during installation of 0.15.0. Gameplay is unchanged.
+
 ## YAUS 0.15.0
 
 - Ordinary attacks matching Defense deal half damage, rounded down per target after damage modifiers. Separate effects still apply. Critical results keep priority.
@@ -18,6 +22,8 @@ Foundry VTT 14. Install using the existing system manifest. Back up your world b
 ```powershell
 npm test
 ```
+
+Run `node tools/package.mjs` after committing the version bump to build the ZIP and manifest from HEAD. A plain Git commit archive can include a comment too long for Foundry to read.
 
 The implementation contract and acceptance criteria are in [DESIGN.md](DESIGN.md).
 
