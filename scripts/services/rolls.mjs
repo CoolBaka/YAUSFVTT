@@ -21,6 +21,7 @@ import {
 } from "../settings.mjs";
 import {
   actorFatePenalty,
+  actorInjuryCheck,
   actorInjuryThreshold,
   actorStressState
 } from "../helpers/actor-conditions.mjs";
@@ -190,11 +191,13 @@ function buildCardContext({
   const outcomeKey = `YAUS.Outcomes.${resolved.outcome}`;
   const outcomeLabel = game.i18n.localize(outcomeKey);
   const injuryWarnings = attackTargets
-    .filter(target => target.injury)
+    .filter(target => target.injury || target.injuryCheckDC)
     .map(target => ({
       name: target.name,
       actorUuid: target.actorUuid ?? "",
-      text: game.i18n.format("YAUS.Chat.Injury", { name: target.name })
+      text: game.i18n.format(target.injury ? "YAUS.Chat.InjuryAuto" : "YAUS.Chat.InjuryCheck", {
+        name: target.name, loss: target.injuryLoss, dc: target.injuryCheckDC
+      })
     }));
   const rerollRows = (rerolls ?? []).map(reroll => ({
     ...reroll,
@@ -236,7 +239,7 @@ function buildCardContext({
     rawDice: resolved.rawDice,
     mappedDice: resolved.mappedDice,
     rawDiceText: resolved.rawDice.join(", "),
-    mappedDiceText: resolved.mappedDice.join(" + "),
+    mappedDiceText: resolved.mappedDice.join(" + ") + " = " + resolved.diceTotal,
     modifier,
     modifierText: signed(modifier),
     fatePenalty,
@@ -977,6 +980,10 @@ export async function buildAttackTargets(targets, damage, resolved, {
       || Boolean(distance && range && isRangeDisabled(range, distance));
     const total = targetAttackTotal(resolved, rangeModifier);
     const hit = !rangeDisabled && attackHitsTarget(total, defense, resolved);
+    const halfDamage = hit && !resolved.criticalSuccess && total === defense;
+    let fullDamage = null;
+    let injuryCheckDC = null;
+    let injuryLoss = 0;
     let damageApplied = false;
     let damagePending = false;
     let pendingDamage = null;
@@ -988,9 +995,11 @@ export async function buildAttackTargets(targets, damage, resolved, {
       const deltas = resolveHitEffectDeltas({
         attackerEffects,
         defenderEffects,
+        halfDamage,
         damage: Number(damage?.total ?? 0)
       });
       damageAmount = deltas.damage;
+      fullDamage = deltas.fullDamage ?? damageAmount;
       const {
         targetHpDelta,
         targetStressDelta,
@@ -1026,8 +1035,13 @@ export async function buildAttackTargets(targets, damage, resolved, {
           }
         }
         injuryThreshold = actorInjuryThreshold(target.actor);
-        injury = (damageApplied || damagePending) && targetHpDelta < 0
-          && Math.abs(targetHpDelta) >= injuryThreshold;
+        if ((damageApplied || damagePending) && targetHpDelta < 0) {
+          injuryLoss = -targetHpDelta;
+          injury = injuryLoss >= injuryThreshold;
+          if (!injury && injuryLoss >= actorInjuryCheck(target.actor)) {
+            injuryCheckDC = 8 + injuryLoss;
+          }
+        }
       }
       if (attacker && (attackerHpDelta !== 0 || attackerStressDelta !== 0)) {
         await applyActorResourceDelta(attacker, {
@@ -1054,7 +1068,14 @@ export async function buildAttackTargets(targets, damage, resolved, {
           ? "YAUS.Equipped.Disabled"
           : hit ? "YAUS.Equipped.Hit" : "YAUS.Equipped.Miss"
       ),
-      damage: hit && (damage || damageAmount > 0) ? damageAmount : null,
+      halfDamage,
+      fullDamage,
+      injuryCheckDC,
+      injuryLoss,
+      damageModifierText: hit && fullDamage !== Number(damage?.total ?? 0)
+        ? signed(fullDamage - Number(damage?.total ?? 0)) : "",
+      showDamage: hit && (Boolean(damage) || fullDamage > 0),
+      damage: hit && (damage || fullDamage > 0) ? damageAmount : null,
       damageApplied,
       damagePending,
       pendingDamage,

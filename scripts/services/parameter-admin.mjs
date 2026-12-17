@@ -46,6 +46,8 @@ import {
   getSkillsDisplay,
   getStartingParameterPoints,
   getStartingSkillPoints,
+  getInjuryCheckMode,
+  getInjuryCheckStatic,
   getInjuryThresholdMode,
   getInjuryThresholdStatic,
   getStressThresholdMode,
@@ -271,6 +273,14 @@ export async function saveGeneralSettings(values) {
     0,
     99
   );
+  const injuryCheckMode = ["half", "quarter", "static"].includes(values.injuryCheckMode)
+    ? values.injuryCheckMode
+    : getInjuryCheckMode();
+  const injuryCheckStatic = clampInt(
+    values.injuryCheckStatic ?? getInjuryCheckStatic(),
+    0,
+    9999
+  );
   const injuryThresholdMode = ["half", "quarter", "static"].includes(values.injuryThresholdMode)
     ? values.injuryThresholdMode
     : getInjuryThresholdMode();
@@ -456,6 +466,8 @@ export async function saveGeneralSettings(values) {
     SETTING_KEYS.PROFESSIONAL_SKILL_LIMIT,
     professionalSkillLimit
   );
+  await game.settings.set("yaus", SETTING_KEYS.INJURY_CHECK_MODE, injuryCheckMode);
+  await game.settings.set("yaus", SETTING_KEYS.INJURY_CHECK_STATIC, injuryCheckStatic);
   await game.settings.set("yaus", SETTING_KEYS.INJURY_THRESHOLD_MODE, injuryThresholdMode);
   await game.settings.set("yaus", SETTING_KEYS.INJURY_THRESHOLD_STATIC, injuryThresholdStatic);
   await game.settings.set("yaus", SETTING_KEYS.STRESS_THRESHOLD_MODE, stressThresholdMode);
@@ -513,6 +525,8 @@ export function settingsSnapshot() {
     maxEquippedArmor: getMaxEquippedArmor(),
     parameterLimit: getParameterLimit(),
     professionalSkillLimit: getProfessionalSkillLimit(),
+    injuryCheckMode: getInjuryCheckMode(),
+    injuryCheckStatic: getInjuryCheckStatic(),
     injuryThresholdMode: getInjuryThresholdMode(),
     injuryThresholdStatic: getInjuryThresholdStatic(),
     stressThresholdMode: getStressThresholdMode(),

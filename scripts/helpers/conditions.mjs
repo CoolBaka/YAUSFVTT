@@ -4,15 +4,15 @@
 
 export function injuryThresholdFor(healthMax, mode = "half", staticValue = 0) {
   const max = Math.max(0, Number(healthMax) || 0);
-  if (mode === "quarter") return Math.ceil(max / 4);
+  if (mode === "quarter") return Math.floor(max / 4) + 1;
   if (mode === "static") return Math.max(0, Math.trunc(Number(staticValue) || 0));
-  return Math.ceil(max / 2);
+  return Math.floor(max / 2) + 1;
 }
 
 export function stressThresholdFor(stressMax, mode = "half") {
   const max = Math.max(0, Number(stressMax) || 0);
   const ratio = mode === "threeQuarters" ? 3 / 4 : 1 / 2;
-  return Math.ceil(max * ratio);
+  return Math.floor(max * ratio);
 }
 
 /**

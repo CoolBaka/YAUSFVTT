@@ -12,15 +12,15 @@ import {
 } from "../scripts/rules/parameters.mjs";
 import { randomizeNpcParameters } from "../scripts/rules/npc-random.mjs";
 
-test("injury thresholds round up for half and quarter health", () => {
+test("injury thresholds start above half and quarter health", () => {
   assert.equal(injuryThresholdFor(17, "half"), 9);
   assert.equal(injuryThresholdFor(17, "quarter"), 5);
   assert.equal(injuryThresholdFor(17, "static", 7), 7);
 });
 
-test("stress thresholds round up for half and three quarters", () => {
-  assert.equal(stressThresholdFor(17, "half"), 9);
-  assert.equal(stressThresholdFor(17, "threeQuarters"), 13);
+test("stress thresholds round down for half and three quarters", () => {
+  assert.equal(stressThresholdFor(17, "half"), 8);
+  assert.equal(stressThresholdFor(17, "threeQuarters"), 12);
 });
 
 test("stress warning escalates to red over maximum stress", () => {

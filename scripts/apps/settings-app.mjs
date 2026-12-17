@@ -177,6 +177,14 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       fonts: fontOptionsContext(snapshot.font),
       chatFonts: fontOptionsContext(snapshot.chatTheme.font),
       colorThemePresetOptions: colorThemePresetOptions(snapshot.colorThemePreset),
+      injuryCheckModeOptions: [
+        { id: "half", label: game.i18n.localize("YAUS.Settings.InjuryThreshold.Half") },
+        { id: "quarter", label: game.i18n.localize("YAUS.Settings.InjuryThreshold.Quarter") },
+        { id: "static", label: game.i18n.localize("YAUS.Settings.InjuryThreshold.StaticMode") }
+      ].map(option => ({
+        ...option,
+        selected: snapshot.injuryCheckMode === option.id
+      })),
       injuryThresholdModeOptions: [
         { id: "half", label: game.i18n.localize("YAUS.Settings.InjuryThreshold.Half") },
         { id: "quarter", label: game.i18n.localize("YAUS.Settings.InjuryThreshold.Quarter") },
@@ -251,6 +259,8 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         parameterLimitHint: game.i18n.localize("YAUS.Settings.ParameterLimit.Hint"),
         professionalSkillLimit: game.i18n.localize("YAUS.Settings.ProfessionalSkillLimit.Name"),
         professionalSkillLimitHint: game.i18n.localize("YAUS.Settings.ProfessionalSkillLimit.Hint"),
+        injuryCheck: game.i18n.localize("YAUS.Settings.InjuryCheck.Name"),
+        injuryCheckHint: game.i18n.localize("YAUS.Settings.InjuryCheck.Hint"),
         injuryThreshold: game.i18n.localize("YAUS.Settings.InjuryThreshold.Name"),
         injuryThresholdHint: game.i18n.localize("YAUS.Settings.InjuryThreshold.Hint"),
         injuryThresholdMode: game.i18n.localize("YAUS.Settings.InjuryThreshold.Mode"),
@@ -487,6 +497,8 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
         maxEquippedArmor: raw.maxEquippedArmor,
         parameterLimit: raw.parameterLimit,
         professionalSkillLimit: raw.professionalSkillLimit,
+        injuryCheckMode: raw.injuryCheckMode,
+        injuryCheckStatic: raw.injuryCheckStatic,
         injuryThresholdMode: raw.injuryThresholdMode,
         injuryThresholdStatic: raw.injuryThresholdStatic,
         stressThresholdMode: raw.stressThresholdMode,

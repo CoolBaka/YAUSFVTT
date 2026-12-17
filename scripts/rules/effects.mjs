@@ -234,7 +234,8 @@ export function filterAttackEffects(effects, category, attackType = "any") {
 export function resolveHitEffectDeltas({
   attackerEffects = [],
   defenderEffects = [],
-  damage = 0
+  damage = 0,
+  halfDamage = false
 } = {}) {
   const total = (effects, target) => {
     return (effects ?? [])
@@ -243,8 +244,10 @@ export function resolveHitEffectDeltas({
   };
   const damageModifier = total(attackerEffects, "damage")
     + total(defenderEffects, "damage");
-  const damageAmount = Math.max(0, Math.trunc(Number(damage) || 0) + damageModifier);
+  const fullDamage = Math.max(0, Math.trunc(Number(damage) || 0) + damageModifier);
+  const damageAmount = halfDamage ? Math.floor(fullDamage / 2) : fullDamage;
   return {
+    ...(halfDamage ? { fullDamage } : {}),
     damage: damageAmount,
     targetHpDelta: -damageAmount
       + total(attackerEffects, "targetHp")

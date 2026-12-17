@@ -47,6 +47,9 @@
     {{#if hasDifficulty}}<div><dt>{{labels.difficulty}}</dt><dd>{{difficulty}}</dd></div>{{/if}}
   </dl>
 
+  {{#if critical}}
+    <div class="roll-range-note">{{localize "YAUS.Chat.CriticalRule"}}</div>
+  {{/if}}
   {{#if multiRange}}
     <div class="roll-range-note">{{labels.perTargetRange}}</div>
   {{/if}}
@@ -99,9 +102,9 @@
                 <div class="attack-result {{target.result}}">
                   <span class="attack-target-name">{{target.name}} — {{../../labels.defense}} {{target.defense}}{{#if target.rangeLabel}} — {{../../labels.range}} {{target.rangeLabel}}{{/if}}</span>
                   <span class="attack-target-total">{{../../labels.total}} {{target.total}}</span>
-                  <strong>{{target.resultLabel}}</strong>
-                  {{#if target.damage}}
-                    <span class="attack-damage">{{../../labels.damage}}: {{target.damage}}</span>
+                  <strong>{{target.resultLabel}}{{#if target.halfDamage}} · {{localize "YAUS.Chat.Half"}}{{/if}}</strong>
+                  {{#if target.showDamage}}
+                    <span class="attack-damage">{{../../labels.damage}}: {{#if target.damageModifierText}}({{localize "YAUS.Chat.Modifier"}} {{target.damageModifierText}}) {{/if}}{{#if target.halfDamage}}{{target.fullDamage}} ÷ 2 → {{/if}}{{target.damage}}</span>
                   {{/if}}
                 </div>
               {{/each}}
@@ -112,9 +115,9 @@
             <div class="attack-result {{target.result}}">
               <span class="attack-target-name">{{target.name}} — {{../labels.defense}} {{target.defense}}{{#if target.rangeLabel}} — {{../labels.range}} {{target.rangeLabel}}{{/if}}</span>
               <span class="attack-target-total">{{../labels.total}} {{target.total}}</span>
-              <strong>{{target.resultLabel}}</strong>
-              {{#if target.damage}}
-                <span class="attack-damage">{{../labels.damage}}: {{target.damage}}</span>
+              <strong>{{target.resultLabel}}{{#if target.halfDamage}} · {{localize "YAUS.Chat.Half"}}{{/if}}</strong>
+              {{#if target.showDamage}}
+                <span class="attack-damage">{{../labels.damage}}: {{#if target.damageModifierText}}({{localize "YAUS.Chat.Modifier"}} {{target.damageModifierText}}) {{/if}}{{#if target.halfDamage}}{{target.fullDamage}} ÷ 2 → {{/if}}{{target.damage}}</span>
               {{/if}}
             </div>
           {{/each}}
@@ -139,7 +142,7 @@
 
   {{#if hasDamage}}
     <dl class="roll-damage">
-      <div><dt>{{labels.damage}}</dt><dd>{{damage.formula}} = {{damage.total}}{{#if damage.criticalText}} <span class="damage-crit-note">{{damage.criticalText}}</span>{{/if}}</dd></div>
+      <div><dt>{{localize "YAUS.Chat.RolledDamage"}}</dt><dd>{{damage.formula}} = {{damage.total}}{{#if damage.criticalText}} <span class="damage-crit-note">{{damage.criticalText}}</span>{{/if}}</dd></div>
     </dl>
   {{/if}}
 

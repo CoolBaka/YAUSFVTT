@@ -300,3 +300,16 @@ test("deferred consequences merge into changes from an earlier application", asy
   }]);
   assert.equal(revertedValue(changes[0], 15, { max: 20, clampMax: true }), 20);
 });
+
+test("owned tied hit applies half once and records the actual rollback delta", async () => {
+  targetState.health = 10;
+  targetState.stress = 0;
+  game.user.isGM = true;
+  const changes = [];
+  const [row] = await buildAttackTargets([{ actor: target, defense: 12 }],
+    { total: 7 }, { total: 12 }, { changes });
+  assert.equal(targetState.health, 7);
+  assert.equal(row.injuryCheckDC, 11);
+  assert.equal(row.damageApplied, true);
+  assert.deepEqual(changes, [{ uuid: target.uuid, kind: "health", before: 10, after: 7 }]);
+});

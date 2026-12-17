@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.14.4 beta |
+| Current release | 0.15.0 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -41,12 +41,11 @@ Implemented in 0.9.9:
   current Fate is below `3`, rolls take `-1` or the missing-Fate penalty
   respectively. Only the first three Fate points count, so extra maximum Fate
   above `3` never increases the penalty.
-- **Injury warnings.** World settings for injury threshold: `1/2 HP`, `1/4 HP`,
-  or a static value, rounded up. The character sheet parameters row shows
-  `Injury: N`. When a targeted attack applies damage at or above the target's
-  injury threshold, the roll card reports `[Name] sustained injury!`.
+- **Injury warnings.** Separate check and automatic thresholds use strict
+  fractional comparisons or inclusive fixed values. The sheet displays the
+  first triggering damage values. Automatic injury takes priority.
 - **Stress warnings and penalty.** World settings for stress threshold (`1/2`
-  or `3/4`, rounded up) and stress penalty (default `2`). Current Stress over
+  or `3/4`, rounded down) and stress penalty (default `2`). Current Stress over
   the threshold applies the penalty to rolls. The character sheet shows a
   yellow warning icon after Stress with the threshold/penalty message; over
   `100%` shows a red icon and GM-control message. The action overlay uses the
@@ -570,6 +569,17 @@ Fixed in 0.14.3:
   checked state and focus outline.
 - **Regression coverage.** Added NPC parameter/skill advancement tests,
   including both NPC types and creation-phase behavior. 295 tests pass.
+
+## YAUS 0.15.0
+
+- Ordinary attacks matching Defense deal half damage, rounded down per target after damage modifiers. Separate effects still apply. Critical results keep priority.
+- Initiative ties favor PCs, then higher effective AGI between PCs. Equal PCs use their randomly assigned combatant IDs as a stable draw shared by all clients.
+- The sheet shows both injury thresholds. By default, damage above ¼ max HP calls for STR against 8 + damage. Above ½ max HP, injury is automatic. Both thresholds support independent world settings. Fixed thresholds are inclusive. The existing threshold controls automatic injuries.
+- Stress penalties start above the rounded-down threshold.
+- English and Russian cards explain dice totals, tied hits, zero damage, critical outcomes and injury checks. Injury checks are rolled manually.
+- Fixed npm test on Node 24.
+
+Foundry VTT 14. Install using the existing system manifest. Back up your world before upgrading.
 
 ## 0.14.4 Release
 
@@ -1403,8 +1413,8 @@ change the existing advancement, roll, or settings contracts except where stated
   `combatCreated`; an existing Combat is reused without claiming ownership.
   Tokens in distance fields become Combatants and receive their derived
   Initiative once, when first added to battle.
-- **BATTLE-006:** Combatant sorting uses Initiative first, then effective AGI
-  (higher first), then player characters before NPCs. A GM can edit initiative
+- **BATTLE-006:** Combatant sorting uses Initiative first, then PCs before NPCs,
+  then higher effective AGI among PCs, then stable random combatant ID order for tied PCs. A GM can edit initiative
   values in the normal combat tracker; existing combatants are not automatically
   updated when actor statistics change.
 - **BATTLE-007:** Weapon items and custom attacks store `rangeEnabled` (used by

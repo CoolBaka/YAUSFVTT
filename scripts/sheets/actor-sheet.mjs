@@ -124,6 +124,7 @@ import { openItemViewer } from "../apps/item-viewer.mjs";
 import { actionOverlay } from "../apps/action-overlay.mjs";
 import { YausFateSpendingDialog } from "../apps/fate-spending-dialog.mjs";
 import {
+  actorInjuryCheck,
   actorInjuryThreshold,
   actorStressState,
   stressWarningMessage
@@ -747,6 +748,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       injury: {
         label: game.i18n.localize("YAUS.Injury.Label"),
         hint: game.i18n.localize("YAUS.Injury.Hint"),
+        check: actorInjuryCheck(actor),
         value: injuryThreshold
       },
       stressWarning,

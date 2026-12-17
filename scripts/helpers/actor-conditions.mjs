@@ -1,5 +1,7 @@
 import {
   getFatePenaltyMode,
+  getInjuryCheckMode,
+  getInjuryCheckStatic,
   getInjuryThresholdMode,
   getInjuryThresholdStatic,
   getStressPenalty,
@@ -33,6 +35,14 @@ function fateMax(actor) {
     actor?.system?.derived?.fateMax
     ?? actor?.system?.resources?.fate?.max
     ?? 0
+  );
+}
+
+export function actorInjuryCheck(actor) {
+  return injuryThresholdFor(
+    healthMax(actor),
+    getInjuryCheckMode(),
+    getInjuryCheckStatic()
   );
 }
 

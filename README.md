@@ -2,6 +2,17 @@
 
 A beta-stage 2d6 system for Foundry VTT 14.371.
 
+## YAUS 0.15.0
+
+- Ordinary attacks matching Defense deal half damage, rounded down per target after damage modifiers. Separate effects still apply. Critical results keep priority.
+- Initiative ties favor PCs, then higher effective AGI between PCs. Equal PCs use their randomly assigned combatant IDs as a stable draw shared by all clients.
+- The sheet shows both injury thresholds. By default, damage above ¼ max HP calls for STR against 8 + damage. Above ½ max HP, injury is automatic. Both thresholds support independent world settings. Fixed thresholds are inclusive. The existing threshold controls automatic injuries.
+- Stress penalties start above the rounded-down threshold.
+- English and Russian cards explain dice totals, tied hits, zero damage, critical outcomes and injury checks. Injury checks are rolled manually.
+- Fixed npm test on Node 24.
+
+Foundry VTT 14. Install using the existing system manifest. Back up your world before upgrading.
+
 ## Development
 
 ```powershell

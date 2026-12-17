@@ -253,6 +253,25 @@
       </label>
 
       <fieldset class="settings-fieldset">
+        <legend>{{labels.injuryCheck}}</legend>
+        <small>{{labels.injuryCheckHint}}</small>
+        <div class="pool-fields">
+          <label>
+            <span>{{labels.injuryThresholdMode}}</span>
+            <select name="injuryCheckMode">
+              {{#each injuryCheckModeOptions as |option|}}
+                <option value="{{option.id}}" {{#if option.selected}}selected{{/if}}>{{option.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label>
+            <span>{{labels.injuryThresholdStatic}}</span>
+            <input type="number" name="injuryCheckStatic" value="{{injuryCheckStatic}}" min="0" max="9999" step="1" />
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="settings-fieldset">
         <legend>{{labels.injuryThreshold}}</legend>
         <small>{{labels.injuryThresholdHint}}</small>
         <div class="pool-fields">

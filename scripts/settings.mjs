@@ -42,6 +42,8 @@ export const SETTING_KEYS = Object.freeze({
   FISTS_DAMAGE_FORMULA: "fistsDamageFormula",
   PARAMETER_LIMIT: "parameterLimit",
   PROFESSIONAL_SKILL_LIMIT: "professionalSkillLimit",
+  INJURY_CHECK_MODE: "injuryCheckMode",
+  INJURY_CHECK_STATIC: "injuryCheckStatic",
   INJURY_THRESHOLD_MODE: "injuryThresholdMode",
   INJURY_THRESHOLD_STATIC: "injuryThresholdStatic",
   STRESS_THRESHOLD_MODE: "stressThresholdMode",
@@ -231,6 +233,23 @@ export function registerSettings() {
     config: false,
     type: Number,
     default: PROFESSIONAL_CREATION_LIMIT
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.INJURY_CHECK_MODE, {
+    name: "YAUS.Settings.InjuryCheck.Name",
+    hint: "YAUS.Settings.InjuryCheck.Hint",
+    scope: "world",
+    config: false,
+    type: String,
+    default: "quarter"
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.INJURY_CHECK_STATIC, {
+    name: "YAUS.Settings.InjuryCheck.Static",
+    scope: "world",
+    config: false,
+    type: Number,
+    default: 3
   });
 
   game.settings.register(SYSTEM_ID, SETTING_KEYS.INJURY_THRESHOLD_MODE, {
@@ -498,6 +517,17 @@ export function getProfessionalSkillLimit() {
 }
 
 /** @returns {"half"|"quarter"|"static"} */
+export function getInjuryCheckMode() {
+  const raw = String(
+    game.settings.get(SYSTEM_ID, SETTING_KEYS.INJURY_CHECK_MODE) ?? "quarter"
+  );
+  return ["half", "quarter", "static"].includes(raw) ? raw : "quarter";
+}
+
+export function getInjuryCheckStatic() {
+  return numberSetting(SETTING_KEYS.INJURY_CHECK_STATIC, 3, { min: 0, max: 9999 });
+}
+
 export function getInjuryThresholdMode() {
   const raw = String(
     game.settings.get(SYSTEM_ID, SETTING_KEYS.INJURY_THRESHOLD_MODE) ?? "half"
