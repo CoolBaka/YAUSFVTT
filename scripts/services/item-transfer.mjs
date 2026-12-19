@@ -1,3 +1,4 @@
+import { actorChatData } from "../helpers/chat.mjs";
 import { addItem } from "./actor-content.mjs";
 import { notifyError } from "./actor-state.mjs";
 
@@ -36,7 +37,7 @@ async function resolveInventorySource(data) {
   return { sourceActor, item };
 }
 
-async function postTransferMessage(sourceActor, itemName, quantity, targetActor) {
+async function postTransferMessage(sourceActor, itemName, quantity, targetActor, chatData) {
   const content = `
     <div class="yaus chat-card item-transfer-card">
       <p>${game.i18n.format("YAUS.Chat.ItemGiven", {
@@ -47,11 +48,7 @@ async function postTransferMessage(sourceActor, itemName, quantity, targetActor)
       })}</p>
     </div>
   `;
-  await ChatMessage.create({
-    speaker: ChatMessage.getSpeaker({ actor: sourceActor }),
-    content,
-    style: CONST.CHAT_MESSAGE_STYLES.IC
-  });
+  await ChatMessage.create({ ...chatData, content });
 }
 
 /**
@@ -110,6 +107,7 @@ export async function promptItemTransfer(sourceActor, item, targetActor) {
 
   const quantity = Math.max(1, Math.min(max, Math.trunc(Number(result.quantity) || 1)));
   try {
+    const chatData = actorChatData(sourceActor);
     if (result.action === "give") {
       const equipment = sourceActor.system.toObject().equipment ?? [];
       const index = equipment.findIndex(entry => entry.id === item.id);
@@ -131,13 +129,13 @@ export async function promptItemTransfer(sourceActor, item, targetActor) {
       }
       await sourceActor.update({ "system.equipment": equipment });
       await addItem(targetActor, { ...item, quantity: amount, equipped: false });
-      await postTransferMessage(sourceActor, item.name, amount, targetActor);
+      await postTransferMessage(sourceActor, item.name, amount, targetActor, chatData);
       return { action: "give", quantity: amount };
     }
 
     if (result.action === "copy") {
       await addItem(targetActor, { ...item, quantity, equipped: false });
-      await postTransferMessage(sourceActor, item.name, quantity, targetActor);
+      await postTransferMessage(sourceActor, item.name, quantity, targetActor, chatData);
       return { action: "copy", quantity };
     }
   } catch (error) {

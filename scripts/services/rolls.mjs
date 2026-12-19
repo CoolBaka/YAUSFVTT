@@ -1,3 +1,4 @@
+import { actorChatData } from "../helpers/chat.mjs";
 import { RANGE_BAND_IDS, SYSTEM_ID } from "../config.mjs";
 import { resolveRoll, attackHitsTarget } from "../rules/dice.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
@@ -9,6 +10,7 @@ import {
   filterAttackEffects,
   resolveHitEffectDeltas
 } from "../rules/effects.mjs";
+import { damagePreview } from "../helpers/roll-formula.mjs";
 import { normalizeDiceFormula } from "../helpers/damage.mjs";
 import { readParameterValue } from "../rules/parameters.mjs";
 import {
@@ -261,7 +263,7 @@ function buildCardContext({
     rangeGroups,
     difficulty: resolved.difficulty,
     hasDifficulty: resolved.difficulty !== null,
-    damage,
+    damage: damage ? { ...damage, formula: damagePreview(damage.formula) } : null,
     hasDamage: Boolean(damage),
     resource,
     hasResource: Boolean(resource),
@@ -1170,6 +1172,7 @@ export async function executeRoll(actor, {
     - penalties.stressPenalty
     + penalties.effectModifier;
 
+  const chatData = actorChatData(actor);
   const { roll, rawDice } = await rollDice();
   const resolved = resolveRoll({
     rawDice,
@@ -1305,9 +1308,8 @@ export async function executeRoll(actor, {
   const content = await renderRollCard(context);
 
   const message = await ChatMessage.create({
-    speaker: ChatMessage.getSpeaker({ actor }),
+    ...chatData,
     content,
-    style: CONST.CHAT_MESSAGE_STYLES.IC,
     rolls: damageRolls.length ? [roll, ...damageRolls] : [roll],
     flags: {
       [SYSTEM_ID]: {

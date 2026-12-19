@@ -1,3 +1,4 @@
+import { actorChatData } from "../helpers/chat.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
 import { sortedResourceEntries } from "../helpers/resources.mjs";
 import { assertCanEdit } from "./actor-state.mjs";
@@ -84,7 +85,9 @@ export async function refillFate(actor, amount = 1) {
   return next;
 }
 
-export async function postResourceSpendMessage(actor, resourceName, amount, description) {
+export async function postResourceSpendMessage(
+  actor, resourceName, amount, description, chatData = actorChatData(actor)
+) {
   const content = `
     <div class="yaus chat-card resource-spend-card">
       <p>${game.i18n.format("YAUS.FateSpending.ChatMessage", {
@@ -95,9 +98,5 @@ export async function postResourceSpendMessage(actor, resourceName, amount, desc
       <p class="resource-spend-description">${escape(description).replaceAll("\n", "<br>")}</p>
     </div>
   `;
-  await ChatMessage.create({
-    speaker: ChatMessage.getSpeaker({ actor }),
-    content,
-    style: CONST.CHAT_MESSAGE_STYLES.IC
-  });
+  await ChatMessage.create({ ...chatData, content });
 }

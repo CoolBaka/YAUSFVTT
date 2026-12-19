@@ -2,6 +2,13 @@
 
 A beta-stage 2d6 system for Foundry VTT 14.371.
 
+## YAUS 0.15.2
+
+- New YAUS chat cards use Foundry’s selected visibility mode. Rerolls keep the original audience.
+- Roll previews show a single sign for each bonus or penalty, including negative totals.
+- Injury explanations use the full card width, with the temporary injury button below.
+- Observers see portraits and token art at full brightness. Only users with edit access can change them.
+
 ## YAUS 0.15.1
 
 Fixes Foundry's FILE_ENDED error during installation of 0.15.0. Gameplay is unchanged.

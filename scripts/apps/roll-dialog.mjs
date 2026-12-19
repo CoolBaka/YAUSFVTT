@@ -1,4 +1,5 @@
 import { SYSTEM_ID } from "../config.mjs";
+import { damagePreview, rollPreview } from "../helpers/roll-formula.mjs";
 import { DIFFICULTY_PRESETS } from "../rules/dice.mjs";
 import {
   getParameterDefinitions,
@@ -414,34 +415,20 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       }).stats.rollResult ?? 0
     );
 
-    const parts = [
-      "2d6",
-      `${parameterValue} ${definition ? parameterAbbreviation(definition) : ""}`.trim(),
-      `${skillLevel} ${skillName}`.trim()
-    ];
-    if (modifier) parts.push(`${modifier > 0 ? "+" : "−"}${Math.abs(modifier)}`);
-    if (fatePenalty) parts.push(`${fatePenalty > 0 ? "+" : "−"}${Math.abs(fatePenalty)}`);
-    if (stressPenalty) parts.push(`−${stressPenalty}`);
-    if (effectModifier) parts.push(`${effectModifier > 0 ? "+" : "−"}${Math.abs(effectModifier)}`);
-    if (rangeModifier) parts.push(`${rangeModifier > 0 ? "+" : "−"}${Math.abs(rangeModifier)}`);
-    const fixed = parameterValue
-      + skillLevel
-      + modifier
-      + fatePenalty
-      - stressPenalty
-      + effectModifier
-      + rangeModifier;
-    preview.textContent = `${parts.join(" + ").replaceAll("+ −", "−")} = 2d6 + ${fixed}`;
+    preview.textContent = rollPreview({
+      parameterValue,
+      parameterName: definition ? parameterAbbreviation(definition) : "",
+      skillLevel,
+      skillName,
+      modifiers: [modifier, fatePenalty, -stressPenalty, effectModifier, rangeModifier]
+    });
 
-    const damagePreview = this.element?.querySelector(".damage-preview-value");
-    if (damagePreview) {
-      damagePreview.textContent = this.damageMode === "fists"
-        ? resolveFistsDamageFormula(
-          getFistsDamageFormula(),
-          parameterValue,
-          skillLevel
-        )
+    const damageField = this.element?.querySelector(".damage-preview-value");
+    if (damageField) {
+      const formula = this.damageMode === "fists"
+        ? resolveFistsDamageFormula(getFistsDamageFormula(), parameterValue, skillLevel)
         : this.damageFormula;
+      damageField.textContent = damagePreview(formula);
     }
   }
 

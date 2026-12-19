@@ -1,3 +1,4 @@
+import { actorChatData } from "../helpers/chat.mjs";
 import { SYSTEM_ID } from "../config.mjs";
 import { effectiveTheme, hexToRgba } from "../helpers/theme.mjs";
 import { actorResourceOptions, postResourceSpendMessage, spendActorResource } from "../services/resources.mjs";
@@ -104,8 +105,9 @@ export class YausFateSpendingDialog extends HandlebarsApplicationMixin(Applicati
       const resourceId = String(data.resourceId ?? "fate");
       const amount = Math.max(1, Math.trunc(Number(data.amount) || 1));
       const description = String(data.description ?? "").trim();
+      const chatData = actorChatData(this.actor);
       const spent = await spendActorResource(this.actor, resourceId, amount);
-      await postResourceSpendMessage(this.actor, spent.name, spent.amount, description);
+      await postResourceSpendMessage(this.actor, spent.name, spent.amount, description, chatData);
       await this.close();
     } catch (error) {
       notifyError(error);

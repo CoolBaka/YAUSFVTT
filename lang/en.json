@@ -311,7 +311,7 @@
   "YAUS.Chat.FatePenalty": "Fate penalty",
   "YAUS.Chat.StressPenalty": "Stress penalty",
   "YAUS.Chat.RollEffect": "Roll result",
-  "YAUS.Chat.MakeTempFeat": "Make Temp Feat",
+  "YAUS.Chat.MakeTempFeat": "Add temporary injury",
   "YAUS.Chat.InjuryTempFeatureName": "Injury",
   "YAUS.Status.HighStress": "High Stress",
   "YAUS.Status.TemporaryFeature": "Temporary Feature",

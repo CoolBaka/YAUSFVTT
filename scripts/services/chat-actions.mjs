@@ -108,6 +108,12 @@ async function openInjuryTempFeature(actor) {
 
 export function registerChatActions() {
   Hooks.on("renderChatMessageHTML", (message, html) => {
+    // Leave Foundry's hidden-roll placeholder intact. Never attach controls
+    // or expose a custom result card to a viewer outside the audience.
+    if (message.isContentVisible === false) {
+      for (const card of html.querySelectorAll(".yaus.chat-card")) card.remove();
+      return;
+    }
     const button = html.querySelector?.("[data-action='yausReroll']");
     if (!button) {
       // Continue below for other YAUS chat actions.

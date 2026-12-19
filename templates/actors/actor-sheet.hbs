@@ -114,7 +114,7 @@
       </nav>
     </div>
 
-    <button type="button" class="character-art-slot {{#if portraitCustom}}has-custom-art{{/if}}" data-action="editPortrait" title="{{localize 'YAUS.Header.EditPortrait'}}">
+    <button type="button" class="character-art-slot {{#if portraitCustom}}has-custom-art{{/if}}" {{#if isEditable}}data-action="editPortrait" title="{{localize 'YAUS.Header.EditPortrait'}}"{{else}}disabled{{/if}}>
       <img src="{{actor.img}}" alt="{{localize 'YAUS.Header.Portrait'}}" />
       {{#unless portraitCustom}}<span>{{localize "YAUS.Header.Portrait"}}</span>{{/unless}}
     </button>
@@ -312,7 +312,7 @@
                 <i class="fa-solid fa-chevron-left"></i>
               </button>
             {{/if}}
-            <button type="button" class="token-art-slot {{#if tokenCustom}}has-custom-art{{/if}}" data-action="editToken" title="{{localize 'YAUS.Header.EditToken'}}">
+            <button type="button" class="token-art-slot {{#if tokenCustom}}has-custom-art{{/if}}" {{#if isEditable}}data-action="editToken" title="{{localize 'YAUS.Header.EditToken'}}"{{else}}disabled{{/if}}>
               <img src="{{tokenImg}}" alt="{{localize 'YAUS.Header.Token'}}" />
               {{#unless tokenCustom}}<span>{{localize "YAUS.Header.Token"}}</span>{{/unless}}
             </button>

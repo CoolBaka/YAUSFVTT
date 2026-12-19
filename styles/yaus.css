@@ -126,10 +126,10 @@
   display: none;
 }
 
-.character-art-slot:hover,
-.character-art-slot:focus-visible,
-.token-art-slot:hover,
-.token-art-slot:focus-visible {
+.character-art-slot:enabled:hover,
+.character-art-slot:enabled:focus-visible,
+.token-art-slot:enabled:hover,
+.token-art-slot:enabled:focus-visible {
   border-color: var(--yaus-accent);
   outline: 2px solid color-mix(in srgb, var(--yaus-accent) 35%, transparent);
   outline-offset: 2px;
@@ -626,6 +626,13 @@
 .yaus-settings-body button:disabled {
   cursor: not-allowed;
   opacity: 0.42;
+}
+
+.yaus-sheet button:is(.character-art-slot, .token-art-slot):disabled {
+  opacity: 1;
+  filter: none;
+  cursor: default;
+  pointer-events: none;
 }
 
 .yaus-sheet .primary-button,
@@ -4941,9 +4948,10 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
 }
 
 .roll-injury-warning {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
   gap: 6px;
   margin-top: 4px;
   padding: 5px 8px;
@@ -4954,21 +4962,26 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
 }
 
 .roll-injury-warning > span {
-  display: inline-flex;
+  display: flex;
   gap: 6px;
-  align-items: center;
+  align-items: baseline;
 }
 
-.chat-temp-feature-button {
-  flex: 0 0 auto;
-  padding: 3px 7px;
+.roll-injury-warning .chat-temp-feature-button {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  line-height: 1.3;
+  padding: 5px 7px;
   border: 1px solid var(--yaus-chat-negative, #8f2727);
   border-radius: 4px;
   background: transparent;
   color: inherit;
   font-size: 0.85rem;
   font-weight: 600;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .chat-temp-feature-button:hover {

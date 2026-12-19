@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.15.1 beta |
+| Current release | 0.15.2 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -569,6 +569,13 @@ Fixed in 0.14.3:
   checked state and focus outline.
 - **Regression coverage.** Added NPC parameter/skill advancement tests,
   including both NPC types and creation-phase behavior. 295 tests pass.
+
+## YAUS 0.15.2
+
+- New YAUS chat cards use Foundry’s selected visibility mode. Rerolls keep the original audience.
+- Roll previews show a single sign for each bonus or penalty, including negative totals.
+- Injury explanations use the full card width, with the temporary injury button below.
+- Observers see portraits and token art at full brightness. Only users with edit access can change them.
 
 ## YAUS 0.15.0
 

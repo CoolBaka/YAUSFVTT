@@ -1560,6 +1560,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   static async _onEditPortrait() {
+    if (!this.isEditable) return;
     try {
       const picker = new FilePicker.implementation({
         type: "image",
@@ -1573,6 +1574,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   static async _onEditToken() {
+    if (!this.isEditable) return;
     try {
       const current = this.actor.prototypeToken?.texture?.src;
       const picker = new FilePicker.implementation({

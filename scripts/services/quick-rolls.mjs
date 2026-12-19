@@ -1,3 +1,4 @@
+import { actorChatData } from "../helpers/chat.mjs";
 import { SYSTEM_ID } from "../config.mjs";
 import { mapDieFace } from "../rules/dice.mjs";
 import { YausRuleError } from "../rules/errors.mjs";
@@ -19,6 +20,7 @@ export function quickRollValues(raw, mapped) {
 
 async function quickRoll(actor, { formula, mapped, titleKey }) {
   if (!actor) throw new YausRuleError("noPermission");
+  const chatData = actorChatData(actor);
   const roll = new Roll(formula);
   await roll.evaluate();
   const raw = rawDice(roll);
@@ -40,9 +42,8 @@ async function quickRoll(actor, { formula, mapped, titleKey }) {
     }
   );
   return ChatMessage.create({
-    speaker: ChatMessage.getSpeaker({ actor }),
+    ...chatData,
     content,
-    style: CONST.CHAT_MESSAGE_STYLES.IC,
     rolls: [roll]
   });
 }
