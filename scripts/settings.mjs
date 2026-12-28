@@ -26,6 +26,8 @@ import {
   DIFFICULTY_PRESETS
 } from "./rules/dice.mjs";
 
+const DEFAULT_INTERFACE_STYLE = "caseFile";
+
 export const SETTING_KEYS = Object.freeze({
   PARAMETER_DEFINITIONS: "parameterDefinitions",
   ADVANCEMENT_MULTIPLIER: "advancementMultiplier",
@@ -95,7 +97,7 @@ export function registerSettings(onAppearanceChange) {
     config: false,
     type: String,
     choices: { classic: "YAUS.Interface.Classic", caseFile: "YAUS.Interface.CaseFile" },
-    default: "classic",
+    default: DEFAULT_INTERFACE_STYLE,
     onChange: onAppearanceChange
   });
 
@@ -594,8 +596,8 @@ export function getCritExpCooldownMinutes() {
 }
 
 export function getInterfaceStyle() {
-  return game.settings.get(SYSTEM_ID, SETTING_KEYS.INTERFACE_STYLE) === "caseFile"
-    ? "caseFile" : "classic";
+  const saved = game.settings.get(SYSTEM_ID, SETTING_KEYS.INTERFACE_STYLE);
+  return saved === "classic" ? "classic" : DEFAULT_INTERFACE_STYLE;
 }
 
 // Classic keeps its original setting keys. A fresh Case File world needs no migration.

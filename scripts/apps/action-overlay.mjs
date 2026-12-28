@@ -1,4 +1,4 @@
-import { fateMarks, meterStyle, overlayCaptions } from "../helpers/case-file.mjs";
+import { activateVitalMeters, customMeterStyle, fateMarks, meterStyle, overlayCaptions } from "../helpers/case-file.mjs";
 import { ACTOR_TYPES, SYSTEM_ID } from "../config.mjs";
 import { resourceMaxValue, sortedResourceEntries } from "../helpers/resources.mjs";
 import { equippedAttackRows } from "../helpers/equipment-order.mjs";
@@ -279,6 +279,10 @@ class ActionOverlay {
     if (token !== this.renderToken || !this.panel) return;
     this.panel.innerHTML = content;
     this.panel.dataset.actorKey = actorKey(this.actor) ?? "";
+    if (context.caseFile && context.isEditable) {
+      const actor = this.actor;
+      activateVitalMeters(this.panel, actor, () => this.actor === actor && this._currentPanel());
+    }
     this.applyMode();
   }
 
@@ -386,15 +390,21 @@ class ActionOverlay {
       { maxAttacks: 3 }
     );
     if (caseFile) {
-      if (fateBar) fateBar.stars = fateMarks(fateBar.value, fateBar.max);
-      for (const bar of [...topResources, ...middleResources]) {
-        bar.meter = meterStyle(bar.value, bar.max);
+      if (fateBar) {
+        fateBar.stars = fateMarks(fateBar.value, fateBar.max);
+        fateBar.meter = meterStyle(fateBar.value, fateBar.max);
+      }
+      for (const bar of customResourceBars) {
+        bar.meter = customMeterStyle(bar.value, bar.max);
+        bar.showDecrease = false;
+        bar.showIncrease = false;
       }
     }
 
     return {
       hasActor: true,
       isEditable,
+      showVitalAdjusters: isEditable && !caseFile,
       actorName: actorLabel(actor),
       caseFile,
       portrait: actor.img || actorImg,

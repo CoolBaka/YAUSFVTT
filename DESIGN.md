@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.16.0 beta |
+| Current release | 0.16.1 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -569,6 +569,12 @@ Fixed in 0.14.3:
   checked state and focus outline.
 - **Regression coverage.** Added NPC parameter/skill advancement tests,
   including both NPC types and creation-phase behavior. 295 tests pass.
+
+## YAUS 0.16.1
+
+- Worlds without a saved interface selection start with Case File. Preserve explicit Classic selections.
+- Case File HP, Stress and custom resource marks on the sheet and overlay set the value to the clicked point. Clicking the current point reduces it by one. Uncapped resources have an extra empty mark. Preserve direct inputs, linked quantities and read-only access. Keep these step buttons in Classic only.
+- In the Case File overlay, filled and empty Fate stars open the same spending dialog as the label and number. Keep the separate Fate step buttons.
 
 ## YAUS 0.16.0
 

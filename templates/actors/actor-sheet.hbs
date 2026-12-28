@@ -56,7 +56,7 @@
             {{/if}}
             <div class="mini-stat health">
               <span>{{localize "YAUS.Stats.HP"}}</span>
-              {{#if caseFile}}<span aria-hidden="true" class="cf-meter" style="{{file.health}}"></span>{{/if}}
+              {{#if caseFile}}<span aria-hidden="true" class="cf-meter" data-vital="health" style="{{file.health}}"></span>{{/if}}
               <div class="stat-value-line">
                 <input type="number" name="system.resources.health.value" value="{{system.resources.health.value}}" step="1" {{#unless isEditable}}disabled{{/unless}} aria-label="{{localize 'YAUS.Stats.Health'}}" />
                 <em>/ {{derived.healthMax}}</em>
@@ -67,7 +67,7 @@
                 {{localize "YAUS.Stats.Stress"}}
                 {{#if stressWarning.message}}<i class="fa-solid fa-triangle-exclamation stress-warning-icon {{stressWarning.level}}" title="{{stressWarning.message}}"></i>{{/if}}
               </span>
-              {{#if caseFile}}<span aria-hidden="true" class="cf-meter" style="{{file.stress}}"></span>{{/if}}
+              {{#if caseFile}}<span aria-hidden="true" class="cf-meter" data-vital="stress" style="{{file.stress}}"></span>{{/if}}
               <div class="stat-value-line">
                 <input type="number" name="system.resources.stress.value" value="{{system.resources.stress.value}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} aria-label="{{localize 'YAUS.Stats.Stress'}}" />
                 <em>/ {{derived.stressMax}}</em>
@@ -96,6 +96,7 @@
             {{#if headerResources.length}}
               <div class="natural-resources header-resources">
                 {{#each headerResources as |resource|}}
+                  {{#if resource.meter}}<div class="cf-header-pool">{{/if}}
                   <label class="natural-resource header-resource {{resource.type}}" title="{{resource.description}}">
                     <span class="natural-resource-name header-resource-name">{{resource.name}}</span>
                     <span class="stat-value-line">
@@ -103,6 +104,10 @@
                       {{#if resource.hasMax}}<em>/ {{resource.effectiveMax}}</em>{{/if}}
                     </span>
                   </label>
+                  {{#if resource.meter}}
+                    <span class="cf-meter" data-point-resource="{{resource.id}}" style="{{resource.meter}}" aria-hidden="true"></span>
+                    </div>
+                  {{/if}}
                 {{/each}}
               </div>
             {{/if}}
@@ -561,6 +566,7 @@
             <div class="resource-list">
               {{#each naturalResources as |resource|}}
                 <article class="content-row resource-row" data-resource-row-id="{{resource.id}}">
+                  {{#if resource.meter}}<div class="cf-resource-pool">{{/if}}
                   <div class="resource-main">
                     {{#if @root.isEditable}}
                       <i class="fa-solid fa-grip-vertical sort-drag-handle" draggable="true" data-sort-drag="resource" data-sort-id="{{resource.id}}" title="{{localize 'YAUS.Resources.Drag'}}"></i>
@@ -571,6 +577,10 @@
                       <i class="fa-solid fa-link resource-link-icon" title="{{localize 'YAUS.ItemConvert.LinkedTo'}} {{resource.linkedItemName}}"></i>
                     {{/if}}
                   </div>
+                  {{#if resource.meter}}
+                    <span class="cf-meter" data-point-resource="{{resource.id}}" style="{{resource.meter}}" aria-hidden="true"></span>
+                    </div>
+                  {{/if}}
                   <label class="resource-value-field">
                     <span>{{localize "YAUS.Resource.Value"}}</span>
                     <input type="number" data-resource-value data-resource-id="{{resource.id}}" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} />
@@ -604,6 +614,7 @@
             <div class="resource-list">
               {{#each ordinaryResources as |resource|}}
                 <article class="content-row resource-row" data-resource-row-id="{{resource.id}}">
+                  {{#if resource.meter}}<div class="cf-resource-pool">{{/if}}
                   <div class="resource-main">
                     {{#if @root.isEditable}}
                       <i class="fa-solid fa-grip-vertical sort-drag-handle" draggable="true" data-sort-drag="resource" data-sort-id="{{resource.id}}" title="{{localize 'YAUS.Resources.Drag'}}"></i>
@@ -614,6 +625,10 @@
                       <i class="fa-solid fa-link resource-link-icon" title="{{localize 'YAUS.ItemConvert.LinkedTo'}} {{resource.linkedItemName}}"></i>
                     {{/if}}
                   </div>
+                  {{#if resource.meter}}
+                    <span class="cf-meter" data-point-resource="{{resource.id}}" style="{{resource.meter}}" aria-hidden="true"></span>
+                    </div>
+                  {{/if}}
                   <label class="resource-value-field">
                     <span>{{localize "YAUS.Resource.Value"}}</span>
                     <input type="number" data-resource-value data-resource-id="{{resource.id}}" value="{{resource.value}}" min="0" step="1" {{#unless @root.isEditable}}disabled{{/unless}} />

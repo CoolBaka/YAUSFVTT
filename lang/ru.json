@@ -266,6 +266,7 @@
   "YAUS.Interface.Calculation": "Расчёт",
   "YAUS.Interface.Reserves": "Показать или свернуть резерв",
   "YAUS.Interface.Dossier": "Досье",
+  "YAUS.Interface.SetVital": "{resource} — установить значение {value}",
   "YAUS.Theme.Presets.dark": "Тёмная",
   "YAUS.Theme.Presets.white": "Белая",
   "YAUS.Theme.Presets.transparentDark": "По умолчанию (тёмная прозрачная)",

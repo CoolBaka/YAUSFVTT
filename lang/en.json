@@ -267,6 +267,7 @@
   "YAUS.Interface.Calculation": "Calculation",
   "YAUS.Interface.Reserves": "Show or fold reserves",
   "YAUS.Interface.Dossier": "Case file",
+  "YAUS.Interface.SetVital": "Set {resource} to {value}",
   "YAUS.Theme.Presets.dark": "Dark",
   "YAUS.Theme.Presets.white": "White",
   "YAUS.Theme.Presets.transparentDark": "Default (Dark Transparent)",

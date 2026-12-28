@@ -2,14 +2,20 @@
 
 A beta-stage 2d6 system for Foundry VTT 14.371.
 
+## YAUS 0.16.1
+
+- **Case File** is the default world interface for character sheets, the action overlay, battlefield, roll dialogs and chat cards. The GM can choose **Classic** under **Configure YAUS → Interface style (world)**. Saved style selections, colors and actor overrides are preserved.
+- **HP, Stress and custom resources** can be changed on the Case File sheet and action overlay by clicking a point. Click the last filled point to lower the value by one. An uncapped resource shows an extra empty point for adding one. You can also type a number. Classic keeps its overlay − and + buttons.
+- **Fate stars** in the Case File action overlay open the spending dialog. Click a filled or empty star to review spending options. Cancelling leaves your balance unchanged.
+
+Back up the world before updating. Reload all connected clients after installation.
+
 ## YAUS 0.16.0
 
-- **Case File** is an optional world interface for character sheets, the action overlay, battlefield, roll dialogs and chat cards. The GM can open **Configure YAUS** and choose **Case File** under **Interface style (world)**. Classic remains the default. Each style keeps its own colors and actor overrides.
+- **Case File** introduced a world interface with a Field Notes color preset and separate appearance settings for Classic and Case File.
 - **Fate** opens the spending dialog when you click its label or number in the action overlay. Shift-click the current number to edit it directly. Unnamed NPCs hide Fate on the sheet and overlay. Their saved values and reroll rules stay intact.
 - **Battlefield** selection and damage track individual unlinked tokens. Attack previews update when targets move, and hidden or secret tokens stay out of player controls. Bar Brawl users get a short wait for newly placed tokens to draw before combatant creation.
 - **Dice So Nice** attacks wait for dice to land before applying damage. Rerolls keep the original audience and respect edit permissions. Damage against unowned targets waits for GM approval.
-
-Back up the world before updating. Reload all connected clients after installation.
 
 ## YAUS 0.15.2
 

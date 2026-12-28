@@ -1,4 +1,7 @@
-import { resolveFistsDamageFormula } from "../settings.mjs";
+import { getInterfaceStyle, resolveFistsDamageFormula } from "../settings.mjs";
+import { notifyError } from "../services/actor-state.mjs";
+import { updateResource } from "../services/actor-content.mjs";
+import { findResource, resourceMaxValue } from "./resources.mjs";
 import { collectSkillEffectTotals, effectiveSkillLevel } from "../rules/effects.mjs";
 import { customAttackData, fistsAttackData, weaponAttackData } from "./items.mjs";
 
@@ -54,4 +57,93 @@ export function meterStyle(value, max) {
 export function fateMarks(value, max) {
   if (!Number.isInteger(max) || max <= 0 || max > 6) return null;
   return Array.from({ length: max }, (_, i) => i < value);
+}
+
+const MAX_VITAL_MARKS = 40;
+
+// Give uncapped pools one empty point for adding a unit, without storing a maximum.
+function customPointCount(value, max) {
+  return max ?? Math.max(0, Number(value) || 0) + 1;
+}
+
+export function customMeterStyle(value, max) {
+  return meterStyle(value, customPointCount(value, max));
+}
+
+function readMeter(actor, { vital, pointResource }) {
+  if (pointResource) {
+    const entry = findResource(actor.system.customResources, pointResource);
+    if (!entry) return null;
+    const limit = resourceMaxValue(entry, actor);
+    return {
+      name: entry.name, value: entry.value, limit,
+      max: customPointCount(entry.value, limit)
+    };
+  }
+  if (vital !== "health" && vital !== "stress") return null;
+  const entry = actor.system.resources[vital];
+  return {
+    name: game.i18n.localize(vital === "health" ? "YAUS.Stats.HP" : "YAUS.Stats.Stress"),
+    value: entry.value,
+    max: actor.system.derived?.[`${vital}Max`] ?? entry.max
+  };
+}
+
+/** Selecting the current point again clears that point, including the first one. */
+export function vitalPointValue(current, max, point) {
+  if (!Number.isSafeInteger(max) || !Number.isSafeInteger(point) || point < 1 || point > max) return null;
+  return point === current ? point - 1 : point;
+}
+
+/** The sheet and overlay share point controls and retain their numeric inputs for keyboard edits. */
+export function activateVitalMeters(root, actor, canEdit) {
+  for (const track of root.querySelectorAll(".cf-meter[data-vital], .cf-meter[data-point-resource]")) {
+    const { vital, pointResource } = track.dataset;
+    const read = () => readMeter(actor, { vital, pointResource });
+    const pool = read();
+    if (!Number.isSafeInteger(pool?.max) || pool.max <= 0) continue;
+    const { max, value, name: resource } = pool;
+    const continuous = max > MAX_VITAL_MARKS;
+    const buttons = Array.from({ length: continuous ? 1 : max }, (_, i) => {
+      const point = i + 1;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.tabIndex = -1;
+      button.className = "cf-point";
+      if (!continuous) {
+        button.dataset.point = String(point);
+        button.classList.toggle("marked", point <= value);
+      }
+      button.title = continuous ? resource : game.i18n.format("YAUS.Interface.SetVital", {
+        resource, value: vitalPointValue(value, max, point)
+      });
+      button.setAttribute("aria-label", button.title);
+      button.addEventListener("click", async event => {
+        if (!button.isConnected || !canEdit() || getInterfaceStyle() !== "caseFile") return;
+        if (!game.user.isGM && (!actor.isOwner || actor.token?.hidden)) return;
+        if (actor.token && actor.token.actor !== actor) return;
+        const live = read();
+        if (!live || max !== live.max || pool.limit !== live.limit) return;
+        let selected = point;
+        if (continuous) {
+          const { left, width } = track.getBoundingClientRect();
+          if (!width) return;
+          selected = Math.max(1, Math.min(max, Math.floor((event.clientX - left) / width * max) + 1));
+        }
+        const next = vitalPointValue(live.value, max, selected);
+        if (next === null) return;
+        try {
+          if (pointResource) await updateResource(actor, pointResource, { value: next });
+          else await actor.update({ [`system.resources.${vital}.value`]: next });
+        } catch (error) {
+          notifyError(error);
+        }
+      });
+      return button;
+    });
+    track.classList.toggle("continuous", continuous);
+    track.classList.add("interactive");
+    track.removeAttribute("aria-hidden");
+    track.replaceChildren(...buttons);
+  }
 }

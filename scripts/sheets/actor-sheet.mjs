@@ -1,4 +1,4 @@
-import { attackCaption, fateMarks, meterStyle } from "../helpers/case-file.mjs";
+import { activateVitalMeters, attackCaption, customMeterStyle, fateMarks, meterStyle } from "../helpers/case-file.mjs";
 import {
   MAX_BORDER_WIDTH,
   MAX_SKILL_LEVEL,
@@ -657,6 +657,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       }
       return {
         ...resource,
+        meter: caseFile ? customMeterStyle(resource.value, resource.effectiveMax) : "",
         linkedItem,
         linkedItemName: linkedItem?.name ?? "",
         maxMode,
@@ -796,6 +797,10 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   _onRender(context, options) {
     super._onRender(context, options);
     if (options.isFirstRender) actionOverlay.noteActor(this.actor);
+    if (context.caseFile && this.isEditable) {
+      const actor = this.actor;
+      activateVitalMeters(this.element, actor, () => this.isEditable && this.actor === actor);
+    }
     for (const input of this.element?.querySelectorAll(
       "input[data-resource-value], input[data-resource-max]"
     ) ?? []) {

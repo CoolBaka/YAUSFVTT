@@ -35,8 +35,9 @@
         <div class="action-bar-stat hp" title="{{labels.hp}}">
           <span class="action-bar-track">
             <span class="action-bar-fill" style="width: {{hp.percent}}%"></span>
-            {{#if caseFile}}<span aria-hidden="true" class="cf-meter" style="{{hp.meter}}"></span>{{/if}}
-            {{#if isEditable}}
+            {{#if caseFile}}
+              <span aria-hidden="true" class="cf-meter" data-vital="health" style="{{hp.meter}}"></span>
+            {{else if showVitalAdjusters}}
               <button type="button" class="action-resource-adjust decrease action-bar-adjust" data-action="adjustResource" data-resource-id="hp" data-delta="-1" title="{{labels.decreaseResource}}" aria-label="{{labels.decreaseResource}}" {{#unless hp.canDecrease}}disabled{{/unless}}>−</button>
             {{/if}}
             <span class="action-bar-content">
@@ -44,7 +45,7 @@
               <input type="number" class="action-bar-input" data-actor-field="system.resources.health.value" value="{{hp.value}}" min="0" step="1" aria-label="{{labels.hp}}" {{#unless isEditable}}disabled{{/unless}} />
               <span class="action-bar-max">/ {{hp.max}}</span>
             </span>
-            {{#if isEditable}}
+            {{#if showVitalAdjusters}}
               <button type="button" class="action-resource-adjust increase action-bar-adjust" data-action="adjustResource" data-resource-id="hp" data-delta="1" title="{{labels.increaseResource}}" aria-label="{{labels.increaseResource}}" {{#unless hp.canIncrease}}disabled{{/unless}}>+</button>
             {{/if}}
           </span>
@@ -60,10 +61,14 @@
             <span class="action-resource-track">
               <span class="action-resource-fill" style="width: {{resource.percent}}%"></span>
               {{#if @root.caseFile}}
-                {{#if resource.stars}}
-                  <span class="cf-stars" aria-hidden="true">{{#each resource.stars}}<span class="{{#if this}}marked{{/if}}">✴</span>{{/each}}</span>
-                {{else if resource.hasMax}}
-                  <span class="cf-meter" style="{{resource.meter}}" aria-hidden="true"></span>
+                {{#if (eq resource.kind "fate")}}
+                  {{#if resource.meter}}
+                    <button type="button" class="cf-spend-fate {{#if resource.stars}}cf-stars{{else}}cf-meter{{/if}}" style="{{resource.meter}}" data-action="openFateSpending" aria-label="{{localize 'YAUS.FateSpending.Open'}}" title="{{localize 'YAUS.FateSpending.Open'}}" {{#unless resource.openSpending}}disabled{{/unless}}>
+                      {{#each resource.stars}}<span aria-hidden="true" class="{{#if this}}marked{{/if}}">✴</span>{{/each}}
+                    </button>
+                  {{/if}}
+                {{else if resource.meter}}
+                  <span class="cf-meter" data-point-resource="{{resource.id}}" style="{{resource.meter}}" aria-hidden="true"></span>
                 {{/if}}
               {{/if}}
               {{#if resource.showDecrease}}
@@ -89,8 +94,9 @@
         <div class="action-bar-stat stress {{#if stress.warning.active}}stress-{{stress.warning.level}}{{/if}}" title="{{#if stress.warning.active}}{{stress.warning.message}}{{else}}{{labels.stress}}{{/if}}">
           <span class="action-bar-track">
             <span class="action-bar-fill" style="width: {{stress.percent}}%"></span>
-            {{#if caseFile}}<span aria-hidden="true" class="cf-meter" style="{{stress.meter}}"></span>{{/if}}
-            {{#if isEditable}}
+            {{#if caseFile}}
+              <span aria-hidden="true" class="cf-meter" data-vital="stress" style="{{stress.meter}}"></span>
+            {{else if showVitalAdjusters}}
               <button type="button" class="action-resource-adjust decrease action-bar-adjust" data-action="adjustResource" data-resource-id="stress" data-delta="-1" title="{{labels.decreaseResource}}" aria-label="{{labels.decreaseResource}}" {{#unless stress.canDecrease}}disabled{{/unless}}>−</button>
             {{/if}}
             <span class="action-bar-content">
@@ -98,7 +104,7 @@
               <input type="number" class="action-bar-input" data-actor-field="system.resources.stress.value" value="{{stress.value}}" min="0" step="1" aria-label="{{labels.stress}}" {{#unless isEditable}}disabled{{/unless}} />
               <span class="action-bar-max">/ {{stress.max}}</span>
             </span>
-            {{#if isEditable}}
+            {{#if showVitalAdjusters}}
               <button type="button" class="action-resource-adjust increase action-bar-adjust" data-action="adjustResource" data-resource-id="stress" data-delta="1" title="{{labels.increaseResource}}" aria-label="{{labels.increaseResource}}" {{#unless stress.canIncrease}}disabled{{/unless}}>+</button>
             {{/if}}
           </span>
@@ -110,10 +116,8 @@
             <span class="action-resource-track">
               <span class="action-resource-fill" style="width: {{resource.percent}}%"></span>
               {{#if @root.caseFile}}
-                {{#if resource.stars}}
-                  <span class="cf-stars" aria-hidden="true">{{#each resource.stars}}<span class="{{#if this}}marked{{/if}}">✴</span>{{/each}}</span>
-                {{else if resource.hasMax}}
-                  <span class="cf-meter" style="{{resource.meter}}" aria-hidden="true"></span>
+                {{#if resource.meter}}
+                  <span class="cf-meter" data-point-resource="{{resource.id}}" style="{{resource.meter}}" aria-hidden="true"></span>
                 {{/if}}
               {{/if}}
               {{#if resource.showDecrease}}
