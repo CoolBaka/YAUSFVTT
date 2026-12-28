@@ -2,13 +2,19 @@
 
 A beta-stage 2d6 system for Foundry VTT 14.371.
 
+## YAUS 0.16.2
+
+- **Professional skills** in Case File show the full label beneath the skill name. The effect cog stays beside the name, leaving the level, modifiers and warnings clear.
+- **Case File actor sheets** still open at 780 × 760 px. The minimum size is 700 × 560 px when space permits. On smaller screens the sheet adapts to the available space.
+- Long equipped weapon names wrap, and the portrait stays clear of the character name during resizing. Classic is unchanged.
+
+Back up the world before updating. Reload all connected clients after installation.
+
 ## YAUS 0.16.1
 
 - **Case File** is the default world interface for character sheets, the action overlay, battlefield, roll dialogs and chat cards. The GM can choose **Classic** under **Configure YAUS → Interface style (world)**. Saved style selections, colors and actor overrides are preserved.
 - **HP, Stress and custom resources** can be changed on the Case File sheet and action overlay by clicking a point. Click the last filled point to lower the value by one. An uncapped resource shows an extra empty point for adding one. You can also type a number. Classic keeps its overlay − and + buttons.
 - **Fate stars** in the Case File action overlay open the spending dialog. Click a filled or empty star to review spending options. Cancelling leaves your balance unchanged.
-
-Back up the world before updating. Reload all connected clients after installation.
 
 ## YAUS 0.16.0
 

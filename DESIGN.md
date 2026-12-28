@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.16.1 beta |
+| Current release | 0.16.2 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -569,6 +569,11 @@ Fixed in 0.14.3:
   checked state and focus outline.
 - **Regression coverage.** Added NPC parameter/skill advancement tests,
   including both NPC types and creation-phase behavior. 295 tests pass.
+
+## YAUS 0.16.2
+
+- In Case File, display the full localized professional label beneath the skill name even at level zero. Keep the effect cog beside the name, the lock separate and the level clear for warnings and modifiers. Classic retains the short badge.
+- Case File actor sheets open at 780 × 760 px with a 700 × 560 px minimum where space permits. Allow smaller viewports to scroll the header and body together when needed. Preserve Foundry’s minimize and restore behavior, all seven inventory columns and readable equipped weapon names.
 
 ## YAUS 0.16.1
 

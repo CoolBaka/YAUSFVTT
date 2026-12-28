@@ -92,8 +92,14 @@ html.yaus-case-file :is(.yaus-sheet, #yaus-action-overlay) {
 }
 
 /* Actor, NPC and unnamed NPC sheets. Actor overrides still supply the paper and ink. */
+/* Keep both dashboard columns and all seven inventory columns usable. Foundry
+   reads these limits during resize and reserves the hotbar at the bottom. */
+html.yaus-case-file .application.yaus.actor-sheet:not(.minimizing, .minimized, .maximizing) {
+  min-width: min(700px, 100vw);
+  min-height: min(560px, 100vh - 1.5 * var(--hotbar-height, 52px));
+}
 html.yaus-case-file .application.yaus.actor-sheet .window-content {
-  container: dossier / inline-size;
+  container: dossier / size;
 }
 html.yaus-case-file .yaus.actor-sheet .yaus-sheet {
   --cf-green: var(--yaus-positive);
@@ -182,6 +188,7 @@ html.yaus-case-file .yaus.actor-sheet .yaus-sheet {
     border: 1px solid #73512642;
     border-radius: 1px;
     transform: rotate(-2.8deg);
+    transition-property: transform;
     box-shadow: 0 2px 5px #392d2344;
     overflow: visible;
     & img { object-position: center 24%; }
@@ -450,6 +457,7 @@ html.yaus-case-file .yaus.actor-sheet .yaus-sheet {
   }
   & .panel { min-width: 0; padding: 0; border: 0; margin-bottom: 10px; background: none; }
   & .dashboard-grid .panel { margin-bottom: 0; }
+  & .dashboard-grid .panel-heading h3 { font-size: clamp(17px, 4cqw - 10px, 20px); }
   & .panel-heading {
     padding: 0 0 4px;
     border-bottom: max(1px,var(--yaus-panel-border-width)) solid var(--yaus-panel-border);
@@ -478,7 +486,7 @@ html.yaus-case-file .yaus.actor-sheet .yaus-sheet {
     &:hover { background-color: var(--yaus-panel); }
     &.over-limit { padding-left: 19px; background: color-mix(in srgb,var(--cf-rust) 8%,transparent); }
   }
-  & :is(.skill-title-row, .feature-title) > .effect-indicator {
+  & :is(.skill-title-row, .cf-skill-line, .feature-title) > .effect-indicator {
     position: static;
     flex: none;
     align-self: center;
@@ -510,7 +518,18 @@ html.yaus-case-file .yaus.actor-sheet .yaus-sheet {
       color: var(--cf-green);
       background: none;
     }
-    & .skill-level-prof { font: bold 9px var(--cf-sans); }
+    &:has(.cf-skill-prof) .skill-level:has(.skill-limit-warning) { margin-left: 6px; }
+    &:has(.cf-skill-label) { padding-block: 4px; }
+    & .cf-skill-label { min-width: 0; }
+    & .cf-skill-line { display: flex; align-items: center; gap: 5px; }
+    & .cf-skill-line .skill-name { flex: 0 1 auto; width: auto; }
+    & .cf-skill-label + .skill-default-lock { margin-left: auto; }
+    & .cf-skill-prof {
+      display: block;
+      color: var(--cf-green);
+      font: 600 11px/1.2 var(--cf-sans);
+      overflow-wrap: anywhere;
+    }
   }
   & .skills-panel .skills-list:not(.skills-list-table) .skill-row {
     margin-top: 5px;
@@ -529,7 +548,7 @@ html.yaus-case-file .yaus.actor-sheet .yaus-sheet {
       align-items: center;
       padding-right: 0;
     }
-    & .inventory-name-button { grid-column: 1; display: block; min-width: 0; width: auto; overflow-wrap: anywhere; text-align: left; }
+    & .inventory-name-button { grid-column: 1; display: block; min-width: 0; width: auto; white-space: normal; overflow-wrap: anywhere; text-align: left; }
     & .equipped-attack-button {
       grid-area: 1 / 2 / span 2 / 3;
       justify-self: end;
@@ -591,7 +610,8 @@ html.yaus-case-file .yaus.actor-sheet .yaus-sheet {
   }
 }
 html.yaus-case-file .yaus.actor-sheet .yaus-sheet:is(.character,.npc,.unnamedNpc) {
-  @container dossier (max-width: 555px) {
+  /* Let the header scroll too if the screen cannot fit a usable tab body. */
+  @container dossier (max-width: 555px) or (max-height: 490px) {
     overflow-y: auto;
     & .sheet-body { flex: none; overflow-y: visible; }
   }

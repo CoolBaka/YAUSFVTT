@@ -376,12 +376,18 @@
                       {{#if @root.isEditable}}
                         <i class="fa-solid fa-grip-vertical sort-drag-handle" draggable="true" data-sort-drag="skill" data-sort-id="{{skill.id}}" title="{{localize 'YAUS.Skills.Drag'}}"></i>
                       {{/if}}
+                      {{#if @root.caseFile}}{{#if skill.professional}}
+                        <span class="cf-skill-label"><span class="cf-skill-line">
+                      {{/if}}{{/if}}
                       <button type="button" class="skill-name" data-action="rollSkill" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Roll.RollSkill'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
                         <span>{{skill.name}}</span>
                       </button>
                       {{#if skill.hasEffects}}
                         <i class="effect-indicator fa-solid fa-gear" title="{{localize 'YAUS.Effects.Indicator'}}: {{skill.effectSummary}}"></i>
                       {{/if}}
+                      {{#if @root.caseFile}}{{#if skill.professional}}
+                        </span><span class="cf-skill-prof">{{skill.professionalLabel}}</span></span>
+                      {{/if}}{{/if}}
                       {{#if skill.isDefault}}
                         <i class="fa-solid fa-lock skill-default-lock" title="{{localize 'YAUS.Skill.DefaultLocked'}}"></i>
                       {{/if}}
@@ -422,7 +428,9 @@
                     {{#if skill.overLimit}}
                       <span class="skill-limit-warning" title="{{skill.increaseHint}}"><i class="fa-solid fa-triangle-exclamation"></i></span>
                     {{/if}}
-                    {{#if skill.professional}}<span class="skill-type professional skill-level-prof">{{localize "YAUS.Skill.ProfessionalShort"}}</span>{{/if}}
+                    {{#unless @root.caseFile}}
+                      {{#if skill.professional}}<span class="skill-type professional skill-level-prof">{{localize "YAUS.Skill.ProfessionalShort"}}</span>{{/if}}
+                    {{/unless}}
                   </div>
                 </article>
               {{/each}}
