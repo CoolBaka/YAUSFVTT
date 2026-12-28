@@ -11,6 +11,7 @@ export const COLOR_THEME_PRESET_IDS = Object.freeze([
   "white",
   "transparentWhite",
   "cream",
+  "fieldNotes",
   "custom"
 ]);
 
@@ -250,6 +251,65 @@ export const COLOR_THEME_PRESETS = Object.freeze({
       accentTextColor: "#8b5a3c",
       positiveTextColor: "#4b7a54",
       negativeTextColor: "#9a3d3d"
+    }
+  },
+  fieldNotes: {
+    charsheet: {
+      ...DEFAULT_THEME,
+      font: "sans",
+      textColor: "#222f2d",
+      backgroundColor: "#f8f3e5",
+      backgroundOpacity: 100,
+      nameFieldBackground: "#fffaf0",
+      borderColor: "#235c50",
+      borderOpacity: 40,
+      inventoryBackground: "#fffaf0",
+      inventoryHeaderBackground: "#e7dfc9",
+      inventoryBorderColor: "#c5b898",
+      positiveColor: "#235c50",
+      negativeColor: "#9e4229",
+      stressColor: "#335d79",
+      featureIconColor: "#a56622",
+      featureIconOpacity: 95
+    },
+    overlay: {
+      ...DEFAULT_ACTION_OVERLAY_THEME,
+      background: "#f8f3e5",
+      backgroundOpacity: 100,
+      fieldBackground: "#fffaf0",
+      fieldOpacity: 100,
+      barColor: "#235c50",
+      hpBarColor: "#a1462b",
+      stressBarColor: "#345f7c",
+      fateBarColor: "#a56622",
+      customBarColor: "#286859",
+      positiveButtonColor: "#235c50",
+      negativeButtonColor: "#9e4229",
+      iconColor: "#235c50",
+      iconTextColor: "#222f2d",
+      buttonColor: "#235c50"
+    },
+    chat: {
+      ...DEFAULT_CHAT_THEME,
+      font: "sans",
+      background: "#faf5e8",
+      backgroundOpacity: 100,
+      wrapperBackground: "#e8ddc3",
+      wrapperBackgroundOpacity: 100,
+      borderColor: "#baa67f",
+      textColor: "#222f2d",
+      mutedTextColor: "#655e50",
+      headerTextColor: "#193e37",
+      accentTextColor: "#814b1b",
+      positiveTextColor: "#235c50",
+      negativeTextColor: "#9e4229"
+    },
+    dialog: {
+      background: "#f8f3e5",
+      backgroundOpacity: 100,
+      fieldBackground: "#fffaf0",
+      fieldOpacity: 100,
+      rollButtonText: "#fffaf0"
     }
   },
   custom: null

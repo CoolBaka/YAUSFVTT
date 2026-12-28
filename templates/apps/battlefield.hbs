@@ -18,8 +18,14 @@
             <span class="battlefield-round">{{localize "YAUS.Battle.Round"}} {{combat.round}}</span>
           {{/if}}
         {{/if}}
-        {{#if fixed}}
-          <button type="button" class="battlefield-minimize" data-battlefield-minimize
+        {{#if caseFile}}
+        <button type="button" class="cf-reserve" data-battlefield-reserve data-battlefield-slot data-field="notInBattle"
+          aria-expanded="{{#if reservesOpen}}true{{else}}false{{/if}}" title="{{localize 'YAUS.Interface.Reserves'}}">
+          {{notInBattle.label}} <b>{{notInBattle.count}}</b> <i class="fa-solid fa-chevron-down"></i>
+        </button>
+      {{/if}}
+      {{#if fixed}}
+        <button type="button" class="battlefield-minimize" data-battlefield-minimize
                   title="{{localize 'YAUS.Battle.Minimize'}}" aria-label="{{localize 'YAUS.Battle.Minimize'}}">
             <i class="fa-solid fa-window-minimize"></i>
           </button>
@@ -44,7 +50,7 @@
 
   {{#unless minimized}}
   <div class="battlefield-body">
-    <section class="battlefield-zone battlefield-not-in-battle" style="--battlefield-columns: {{notInBattle.columns}}">
+    <section class="battlefield-zone battlefield-not-in-battle" style="--battlefield-columns: {{notInBattle.columns}}" {{#if caseFile}}{{#unless reservesOpen}}hidden{{/unless}}{{/if}}>
       <h4>{{notInBattle.label}}</h4>
       <div class="battlefield-rows">
         {{#each notInBattle.rows as |row|}}
@@ -57,6 +63,7 @@
                     <div class="battle-token-name-row" title="{{localize 'YAUS.Stats.HP'}} {{slot.token.hp.value}} / {{slot.token.hp.max}}">
                       <span class="battle-hp-fill" style="width: {{slot.token.hp.percent}}%"></span>
                       <span class="battle-token-name">{{slot.token.name}}</span>
+                      {{#if @root.caseFile}}<small class="cf-hp">{{slot.token.hp.value}}/{{slot.token.hp.max}}</small>{{/if}}
                     </div>
                     <div class="battle-token-stats">
                       {{#if @root.isGM}}
@@ -107,6 +114,7 @@
                           <div class="battle-token-name-row" title="{{localize 'YAUS.Stats.HP'}} {{slot.token.hp.value}} / {{slot.token.hp.max}}">
                             <span class="battle-hp-fill" style="width: {{slot.token.hp.percent}}%"></span>
                             <span class="battle-token-name">{{slot.token.name}}</span>
+                      {{#if @root.caseFile}}<small class="cf-hp">{{slot.token.hp.value}}/{{slot.token.hp.max}}</small>{{/if}}
                           </div>
                           <div class="battle-token-stats">
                             {{#if @root.isGM}}

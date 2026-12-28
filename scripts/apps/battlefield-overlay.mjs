@@ -7,6 +7,8 @@ import {
   getBattlefieldState,
   isBattlefieldDistanceField
 } from "../helpers/battlefield.mjs";
+import { canSeeBattlefieldToken } from "../helpers/targets.mjs";
+import { actionOverlay } from "./action-overlay.mjs";
 import {
   moveTokenInBattlefield,
   moveTokensInBattlefieldForUser,
@@ -19,10 +21,45 @@ import {
   startBattlefield,
   stopBattlefield
 } from "../services/battlefield.mjs";
-import { getBattlefieldMode } from "../settings.mjs";
+import { getBattlefieldMode, getInterfaceStyle } from "../settings.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 
 const { renderTemplate } = foundry.applications.handlebars;
+
+export const TOKEN_BARS_QUERY = "yaus.awaitTokenBars";
+
+// Bar Brawl reads token.bars.children as soon as a combatant is created.
+// On a cold texture load the TokenDocument arrives before the canvas object is drawn.
+export async function handleTokenBarsQuery({ sceneId, tokenId }, { user }) {
+  if (!user?.isGM || canvas.scene?.id !== sceneId) return false;
+  const token = canvas.scene.tokens.get(tokenId);
+  if (!token || !canvas.ready) return false;
+  if (token.object?.bars) return true;
+  return new Promise(resolve => {
+    const finish = ready => {
+      clearTimeout(timer);
+      Hooks.off("drawToken", hook);
+      resolve(ready);
+    };
+    const hook = Hooks.on("drawToken", drawn => {
+      if (drawn.document === token) finish(true);
+    });
+    const timer = setTimeout(() => finish(false), 1800);
+  });
+}
+
+async function waitForTokenBars(token) {
+  if (!game.modules?.get("barbrawl")?.active) return;
+  const data = { sceneId: token.parent.id, tokenId: token.id };
+  const viewers = game.users.filter(user => user.active && !user.isSelf
+    && user.viewedScene === data.sceneId);
+  // Only delay the GM's combatant creation. A disconnected viewer must
+  // never cancel a drop or leave a permanent hook behind.
+  await Promise.allSettled([
+    handleTokenBarsQuery(data, { user: game.user }),
+    ...viewers.map(async user => user.query(TOKEN_BARS_QUERY, data, { timeout: 2400 }))
+  ]);
+}
 
 class BattlefieldOverlay {
   constructor() {
@@ -30,6 +67,7 @@ class BattlefieldOverlay {
     this.drag = null;
     this.localHidden = false;
     this.localMinimized = false;
+    this.reservesOpen = false;
     this.lastShowAllNonce = 0;
     this.lastPinned = false;
     this._canvasDropHandlerInstalled = false;
@@ -78,6 +116,7 @@ class BattlefieldOverlay {
 
   async _confirmEndBattle() {
     return foundry.applications.api.DialogV2.confirm({
+      classes: ["dialog", "yaus-confirm"],
       window: { title: game.i18n.localize("YAUS.Battle.ConfirmEnd.Title") },
       content: `<p>${foundry.utils.escapeHTML(
         game.i18n.localize("YAUS.Battle.ConfirmEnd.Message")
@@ -260,6 +299,8 @@ class BattlefieldOverlay {
       pinned: !fixed && Boolean(state.pinned),
       fixed,
       minimized,
+      caseFile: getInterfaceStyle() === "caseFile",
+      reservesOpen: this.reservesOpen,
       notInBattle: this._buildField(scene, state, notInBattle),
       distanceFields: distanceFields.map(field => this._buildField(scene, state, field)),
       combat: this._combatContext(state)
@@ -269,7 +310,7 @@ class BattlefieldOverlay {
   _buildField(scene, state, field) {
     const tokens = (state.slots[field.id] ?? [])
       .map(id => scene.tokens.get(id))
-      .filter(token => token && (game.user.isGM || !token.hidden));
+      .filter(canSeeBattlefieldToken);
     const columns = field.slots;
     const fieldIndex = BATTLEFIELD_FIELDS.findIndex(entry => entry.id === field.id);
     const rows = [];
@@ -309,6 +350,7 @@ class BattlefieldOverlay {
     return {
       id: field.id,
       label: game.i18n.localize(field.labelKey),
+      count: tokens.length,
       columns,
       rows
     };
@@ -509,6 +551,15 @@ class BattlefieldOverlay {
   }
 
   async _onClick(event) {
+    const reserve = event.target.closest("[data-battlefield-reserve]");
+    if (reserve) {
+      event.preventDefault();
+      this.reservesOpen = !this.reservesOpen;
+      reserve.setAttribute("aria-expanded", String(this.reservesOpen));
+      this.element.querySelector(".battlefield-not-in-battle").hidden = !this.reservesOpen;
+      if (this.scene) this._applyPosition(getBattlefieldState(this.scene));
+      return;
+    }
     const minimize = event.target.closest("[data-battlefield-minimize]");
     if (minimize) {
       event.preventDefault();
@@ -612,14 +663,19 @@ class BattlefieldOverlay {
 
   _selectToken(tokenId) {
     const token = canvas.tokens.get(tokenId);
-    if (!token) return;
+    // Foundry releases other tokens before checking control permissions.
+    if (!canSeeBattlefieldToken(token?.document) || (!game.user.isGM && !token.actor?.isOwner)) return;
     canvas.tokens.activate({ tool: "select" });
-    token.control({ releaseOthers: true });
+    const alreadyControlled = token.controlled;
+    if (token.control({ releaseOthers: true }) && alreadyControlled) {
+      // Re-selecting a controlled token does not emit a controlToken hook.
+      actionOverlay.noteToken(token, true);
+    }
   }
 
   _toggleTokenTarget(event, tokenId) {
     const token = canvas.tokens.get(tokenId);
-    if (!token) return;
+    if (!canSeeBattlefieldToken(token?.document)) return;
     token.setTarget(!token.isTargeted, { releaseOthers: !event.shiftKey });
   }
 
@@ -689,7 +745,11 @@ class BattlefieldOverlay {
       const actorData = game.actors.fromCompendium(actor);
       actor = await Actor.implementation.create(actorData, { fromCompendium: true });
     }
-    let token = this.scene.tokens.find(entry => entry.actorId === actor.id) ?? null;
+    // Only linked actors share a placed instance. Dropping an unlinked
+    // prototype creates a fresh token with its own ActorDelta.
+    let token = actor.prototypeToken?.actorLink
+      ? this.scene.tokens.find(entry => entry.actorId === actor.id && entry.actorLink)
+      : null;
     if (!token) {
       const coords = canvas.canvasCoordinatesFromClient({
         x: event.clientX,
@@ -699,8 +759,9 @@ class BattlefieldOverlay {
       [token] = await this.scene.createEmbeddedDocuments("Token", [
         tokenDocument.toObject()
       ]);
+      if (token && isBattlefieldDistanceField(field)) await waitForTokenBars(token);
     }
-    if (!token) return;
+    if (!token || this.scene?.tokens.get(token.id) !== token || !getBattlefieldState(this.scene).active) return;
     await placeTokensInBattlefield(this.scene, field, [token.id]);
     await this.refresh();
   }
@@ -737,7 +798,7 @@ class BattlefieldOverlay {
     const state = getBattlefieldState(this.scene);
     if (!state.active) return;
     const tokenIds = canvas.tokens.controlled
-      .filter(token => token.actor?.isOwner)
+      .filter(token => token.actor?.isOwner && canSeeBattlefieldToken(token.document))
       .map(token => token.id)
       .filter(id => findTokenBattlefieldField(state, id));
     if (!tokenIds.length) return;

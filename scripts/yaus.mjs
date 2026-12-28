@@ -45,14 +45,17 @@ import { YausBarBrawlSettingsApp } from "./apps/bar-brawl-settings.mjs";
 import { normalizePreset } from "./helpers/bar-brawl.mjs";
 import { appendCustomResourceAttributes } from "./helpers/bar-brawl-attributes.mjs";
 import { YausCombat } from "./documents/combat.mjs";
-import { battlefieldOverlay } from "./apps/battlefield-overlay.mjs";
+import { battlefieldOverlay, handleTokenBarsQuery, TOKEN_BARS_QUERY } from "./apps/battlefield-overlay.mjs";
 import { actionOverlay } from "./apps/action-overlay.mjs";
+import { YausRollDialog } from "./apps/roll-dialog.mjs";
+import { canSeeBattlefieldToken } from "./helpers/targets.mjs";
 import { forgetBattlefieldTokens, handleBattlefieldMoveQuery } from "./services/battlefield.mjs";
 import {
   handleInventoryTransferData,
   readInventoryDragData
 } from "./services/item-transfer.mjs";
 import { registerChatActions } from "./services/chat-actions.mjs";
+import { DICE_WAIT_QUERY, handleDiceWaitQuery } from "./services/dice-so-nice.mjs";
 import { synchronizeLinkedResourceQuantities } from "./services/linked-resources.mjs";
 import { baseNpcAttackData } from "./services/npc-attacks.mjs";
 import {
@@ -267,6 +270,8 @@ Hooks.once("init", () => {
   battlefieldOverlay.installCanvasDropHandler();
   registerChatActions();
   CONFIG.queries ??= {};
+  CONFIG.queries[DICE_WAIT_QUERY] = handleDiceWaitQuery;
+  CONFIG.queries[TOKEN_BARS_QUERY] = handleTokenBarsQuery;
   CONFIG.queries["yaus.battlefieldMove"] = handleBattlefieldMoveQuery;
   CONFIG.queries["yaus.revertTimeReplenishment"] = handleRevertTimeReplenishmentQuery;
   CONFIG.queries["yaus.awaitTimeReplenishment"] = handleAwaitTimeReplenishmentQuery;
@@ -318,7 +323,22 @@ Hooks.once("init", () => {
     label: "YAUS.ItemSheet.Title"
   });
 
-  registerSettings();
+  registerSettings(() => {
+    // Includes first creation of a world setting and changes made by another GM.
+    if (!game.ready) return;
+    applyGlobalAppearance();
+    actionOverlay.applyTheme();
+    if (actionOverlay.initialized) void actionOverlay.render();
+    void battlefieldOverlay.refresh();
+    // A placed, unlinked NPC can have an open synthetic sheet outside game.actors.
+    const actors = new Set(game.actors);
+    for (const token of canvas?.tokens?.placeables ?? []) {
+      if (token.actor?.isToken) actors.add(token.actor);
+    }
+    for (const actor of actors) {
+      if (isYausActorType(actor.type) && actor.sheet?.rendered) actor.sheet.render();
+    }
+  });
   game.settings.registerMenu(SYSTEM_ID, SETTINGS_MENU_ID, {
     name: "YAUS.Settings.Menu.Name",
     label: "YAUS.Settings.Menu.Label",
@@ -365,38 +385,65 @@ Hooks.on("getSceneControlButtons", controls => {
 Hooks.on("canvasReady", () => {
   battlefieldOverlay.refresh();
   actionOverlay.refresh();
+  YausRollDialog.refreshTargets();
 });
 Hooks.on("canvasPan", () => battlefieldOverlay.applyPinnedPosition());
 Hooks.on("canvasTearDown", () => battlefieldOverlay.hide());
 Hooks.on("renderSceneControls", () => battlefieldOverlay.updateControlState());
-Hooks.on("targetToken", () => battlefieldOverlay.refresh());
+Hooks.on("targetToken", user => {
+  if (user.id !== game.user.id) return;
+  battlefieldOverlay.refresh();
+  YausRollDialog.refreshTargets();
+});
 Hooks.on("renderHotbar", () => actionOverlay.applyMode());
-Hooks.on("controlToken", (token, controlled) => actionOverlay.noteToken(token, controlled));
+Hooks.on("controlToken", (token, controlled) => {
+  // Canvas initialization controls every owned token in turn. Only a
+  // deliberate selection should replace the saved unlinked NPC.
+  if (!canvas.loading) actionOverlay.noteToken(token, controlled);
+});
 
 Hooks.on("updateScene", scene => {
   if (scene.id !== canvas.scene?.id) return;
   battlefieldOverlay.refresh();
+  YausRollDialog.refreshTargets();
 });
 
-Hooks.on("createToken", () => battlefieldOverlay.refresh());
+Hooks.on("createToken", token => {
+  if (token.parent?.id !== canvas.scene?.id) return;
+  battlefieldOverlay.refresh();
+  actionOverlay.refresh();
+});
 Hooks.on("updateActor", actor => {
   battlefieldOverlay.refresh();
   actionOverlay.noteActorUpdate(actor);
+  YausRollDialog.refreshTargets();
 });
 Hooks.on("createActor", () => actionOverlay.refresh());
 Hooks.on("deleteActor", actor => actionOverlay.noteActorDeleted(actor));
 
 Hooks.on("updateToken", (token, changes) => {
+  if (token.parent?.id !== canvas.scene?.id) return;
   if (
     !("name" in changes)
     && !("texture" in changes)
     && !("actorId" in changes)
+    && !("actorLink" in changes)
+    && !("disposition" in changes)
     && !("hidden" in changes)
   ) return;
+  if (!canSeeBattlefieldToken(token) && token.object?.isTargeted) {
+    token.object.setTarget(false, { releaseOthers: false });
+  }
   battlefieldOverlay.refresh();
+  actionOverlay.refresh();
+  YausRollDialog.refreshTargets();
 });
 
 Hooks.on("deleteToken", async token => {
+  if (token.parent?.id === canvas.scene?.id) {
+    actionOverlay.refresh();
+    YausRollDialog.refreshTargets();
+  }
   if (game.user.isGM) {
     try {
       await forgetBattlefieldTokens(token.parent, [token.id]);
@@ -511,6 +558,8 @@ Hooks.on("preCreateActor", (actor, data) => {
 });
 
 Hooks.on("updateSetting", setting => {
+  if (setting?.key === `${SYSTEM_ID}.${SETTING_KEYS.INTERFACE_STYLE}`
+    || setting?.key === `${SYSTEM_ID}.${SETTING_KEYS.CASE_FILE_APPEARANCE}`) return;
   if (setting?.key?.startsWith(`${SYSTEM_ID}.`)) {
     applyGlobalAppearance();
     actionOverlay.applyTheme();

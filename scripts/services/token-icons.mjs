@@ -110,6 +110,11 @@ async function syncActorTokenIconsNow(actor) {
 export function syncActorTokenIcons(actor) {
   if (!actor || !ACTOR_TYPES.includes(actor.type)) return Promise.resolve();
   if (!game.user?.isGM && !actor.isOwner) return Promise.resolve();
+  // Every client receives the actor hook. Only one should write the shared ActiveEffects.
+  const writer = game.users?.activeGM ?? game.users?.find(user =>
+    user.active && actor.testUserPermission(user, "OWNER")
+  );
+  if (writer && writer.id !== game.user.id) return Promise.resolve();
   const previous = pendingSyncs.get(actor.id) ?? Promise.resolve();
   const next = previous
     .catch(() => {})

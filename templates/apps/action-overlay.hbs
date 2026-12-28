@@ -1,5 +1,11 @@
 {{#if hasActor}}
   <div class="action-top-area">
+    {{#if caseFile}}
+      <div class="cf-identity">
+        <img src="{{portrait}}" alt="" />
+        <strong title="{{actorName}}">{{actorName}}</strong>
+      </div>
+    {{/if}}
     <div class="action-token-column">
       {{#if tokenWildcard}}
         <button type="button" class="action-token-arrow action-token-prev" data-action="cycleTokenImage" data-direction="-1" title="{{labels.previousTokenImage}}" aria-label="{{labels.previousTokenImage}}">
@@ -29,6 +35,7 @@
         <div class="action-bar-stat hp" title="{{labels.hp}}">
           <span class="action-bar-track">
             <span class="action-bar-fill" style="width: {{hp.percent}}%"></span>
+            {{#if caseFile}}<span aria-hidden="true" class="cf-meter" style="{{hp.meter}}"></span>{{/if}}
             {{#if isEditable}}
               <button type="button" class="action-resource-adjust decrease action-bar-adjust" data-action="adjustResource" data-resource-id="hp" data-delta="-1" title="{{labels.decreaseResource}}" aria-label="{{labels.decreaseResource}}" {{#unless hp.canDecrease}}disabled{{/unless}}>−</button>
             {{/if}}
@@ -45,13 +52,24 @@
 
         {{#each topResources as |resource|}}
           <div class="action-resource-stat {{resource.kind}}" title="{{resource.description}}">
-            <span class="action-resource-name">{{resource.name}}</span>
+            {{#if resource.openSpending}}
+              <button type="button" class="action-resource-name" data-action="openFateSpending" title="{{localize 'YAUS.FateSpending.Open'}}">{{resource.name}}</button>
+            {{else}}
+              <span class="action-resource-name" {{#if @root.caseFile}}title="{{resource.name}}{{#if resource.description}} · {{resource.description}}{{/if}}"{{/if}}>{{resource.name}}</span>
+            {{/if}}
             <span class="action-resource-track">
               <span class="action-resource-fill" style="width: {{resource.percent}}%"></span>
+              {{#if @root.caseFile}}
+                {{#if resource.stars}}
+                  <span class="cf-stars" aria-hidden="true">{{#each resource.stars}}<span class="{{#if this}}marked{{/if}}">✴</span>{{/each}}</span>
+                {{else if resource.hasMax}}
+                  <span class="cf-meter" style="{{resource.meter}}" aria-hidden="true"></span>
+                {{/if}}
+              {{/if}}
               {{#if resource.showDecrease}}
                 <button type="button" class="action-resource-adjust decrease" data-action="adjustResource" data-resource-id="{{resource.id}}" data-delta="-1" title="{{../labels.decreaseResource}}" aria-label="{{../labels.decreaseResource}}" {{#unless resource.canDecrease}}disabled{{/unless}}>−</button>
               {{/if}}
-              <span class="action-resource-value">
+              <span class="action-resource-value" {{#if resource.openSpending}}data-action="openFateSpending" title="{{localize 'YAUS.FateSpending.OverlayHint'}}"{{/if}}>
                 <input type="number" data-actor-field="{{resource.path}}" value="{{resource.value}}" min="0" step="1" aria-label="{{resource.name}}" {{#unless resource.editable}}disabled{{/unless}} />
                 {{#if resource.hasMax}}<span class="action-resource-max">/ {{resource.max}}</span>{{/if}}
               </span>
@@ -62,15 +80,16 @@
           </div>
         {{/each}}
 
-        {{#unless hasFourthCustomResource}}
+        {{#unless caseFile}}{{#unless hasFourthCustomResource}}
           <div class="action-character-name" title="{{actorName}}">{{actorName}}</div>
-        {{/unless}}
+        {{/unless}}{{/unless}}
       </div>
 
       <div class="action-row action-row-middle">
         <div class="action-bar-stat stress {{#if stress.warning.active}}stress-{{stress.warning.level}}{{/if}}" title="{{#if stress.warning.active}}{{stress.warning.message}}{{else}}{{labels.stress}}{{/if}}">
           <span class="action-bar-track">
             <span class="action-bar-fill" style="width: {{stress.percent}}%"></span>
+            {{#if caseFile}}<span aria-hidden="true" class="cf-meter" style="{{stress.meter}}"></span>{{/if}}
             {{#if isEditable}}
               <button type="button" class="action-resource-adjust decrease action-bar-adjust" data-action="adjustResource" data-resource-id="stress" data-delta="-1" title="{{labels.decreaseResource}}" aria-label="{{labels.decreaseResource}}" {{#unless stress.canDecrease}}disabled{{/unless}}>−</button>
             {{/if}}
@@ -87,9 +106,16 @@
 
         {{#each middleResources as |resource|}}
           <div class="action-resource-stat {{resource.kind}}" title="{{resource.description}}">
-            <span class="action-resource-name">{{resource.name}}</span>
+            <span class="action-resource-name" {{#if @root.caseFile}}title="{{resource.name}}{{#if resource.description}} · {{resource.description}}{{/if}}"{{/if}}>{{resource.name}}</span>
             <span class="action-resource-track">
               <span class="action-resource-fill" style="width: {{resource.percent}}%"></span>
+              {{#if @root.caseFile}}
+                {{#if resource.stars}}
+                  <span class="cf-stars" aria-hidden="true">{{#each resource.stars}}<span class="{{#if this}}marked{{/if}}">✴</span>{{/each}}</span>
+                {{else if resource.hasMax}}
+                  <span class="cf-meter" style="{{resource.meter}}" aria-hidden="true"></span>
+                {{/if}}
+              {{/if}}
               {{#if resource.showDecrease}}
                 <button type="button" class="action-resource-adjust decrease" data-action="adjustResource" data-resource-id="{{resource.id}}" data-delta="-1" title="{{../labels.decreaseResource}}" aria-label="{{../labels.decreaseResource}}" {{#unless resource.canDecrease}}disabled{{/unless}}>−</button>
               {{/if}}
@@ -115,18 +141,18 @@
   </div>
 
   <div class="action-row action-row-bottom">
-    <button type="button" class="action-defense {{#if dodging}}active{{/if}}" data-action="toggleDodge" title="{{#if dodging}}{{labels.stopDodge}}{{else}}{{labels.startDodge}}{{/if}}" aria-label="{{#if dodging}}{{labels.stopDodge}}{{else}}{{labels.startDodge}}{{/if}}">
+    <button type="button" class="action-defense {{#if dodging}}active{{/if}}" data-action="toggleDodge" aria-pressed="{{#if dodging}}true{{else}}false{{/if}}" title="{{#if dodging}}{{labels.stopDodge}}{{else}}{{labels.startDodge}}{{/if}}" aria-label="{{#if dodging}}{{labels.stopDodge}}{{else}}{{labels.startDodge}}{{/if}}">
       <i class="fa-solid fa-shield-halved"></i>
-      <strong>{{defense}}</strong>
+      <strong>{{defense}}</strong>{{#if caseFile}}<small>{{localize "YAUS.DefaultSkills.dodge"}}</small>{{/if}}
     </button>
     <span class="action-initiative" title="{{labels.initiative}}">
       <i class="fa-solid fa-person-running"></i>
       <strong>{{initiative}}</strong>
     </span>
     <div class="action-attacks">
-      <button type="button" class="action-attack-button" data-action="rollFists">{{labels.fists}}</button>
+      <button type="button" class="action-attack-button" data-action="rollFists" {{#if caseFile}}title="{{labels.fists}} · {{fistsCaption}}"{{/if}}>{{#if caseFile}}<i class="fa-solid fa-hand-fist"></i><span>{{labels.fists}}<small>{{fistsCaption}}</small></span>{{else}}{{labels.fists}}{{/if}}</button>
       {{#each attackButtons as |attack|}}
-        <button type="button" class="action-attack-button" data-action="rollEquippedAttack" data-kind="{{attack.kind}}" data-id="{{attack.id}}">{{attack.name}}</button>
+        <button type="button" class="action-attack-button" data-action="rollEquippedAttack" data-kind="{{attack.kind}}" data-id="{{attack.id}}" {{#if @root.caseFile}}title="{{attack.name}} · {{attack.caption}}"{{/if}}>{{#if @root.caseFile}}<i class="fa-solid {{attack.icon}}"></i><span>{{attack.name}}<small>{{attack.caption}}</small></span>{{else}}{{attack.name}}{{/if}}</button>
       {{/each}}
     </div>
     <div class="action-quick-rolls">
@@ -135,16 +161,16 @@
           <i class="fa-solid fa-dice-d6"></i>
           <i class="fa-solid fa-dice-d6"></i>
         </span>
-      </button>
+      {{#if caseFile}}<small>2d6</small>{{/if}}</button>
       <button type="button" class="action-quick-roll-button" data-action="justD6" title="{{labels.justD6}}" aria-label="{{labels.justD6}}">
         <span class="action-quick-roll-dice" aria-hidden="true">
           <i class="fa-solid fa-dice-d6"></i>
         </span>
-      </button>
+      {{#if caseFile}}<small>d6</small>{{/if}}</button>
     </div>
     <button type="button" class="action-roll-button" data-action="defaultRoll" title="{{labels.defaultRoll}}" aria-label="{{labels.defaultRoll}}">
       <i class="fa-solid fa-dice-d20"></i>
-    </button>
+    {{#if caseFile}}<small>{{localize "YAUS.Roll.Roll"}}</small>{{/if}}</button>
   </div>
 {{else}}
   <div class="action-empty-panel">

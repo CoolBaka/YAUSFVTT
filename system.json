@@ -2,7 +2,7 @@
   "id": "yaus",
   "title": "Yet Another Universal System",
   "description": "A universal 2d6 system for Foundry VTT.",
-  "version": "0.15.2",
+  "version": "0.16.0",
   "compatibility": {
     "minimum": "14",
     "verified": "14.371",
@@ -17,7 +17,8 @@
     "scripts/yaus.mjs"
   ],
   "styles": [
-    "styles/yaus.css"
+    "styles/yaus.css",
+    "styles/case-file.css"
   ],
   "languages": [
     {
@@ -57,5 +58,5 @@
   "bugs": "https://github.com/CoolBaka/YAUSFVTT/issues",
   "changelog": "https://github.com/CoolBaka/YAUSFVTT/releases",
   "manifest": "https://github.com/CoolBaka/YAUSFVTT/releases/latest/download/system.json",
-  "download": "https://github.com/CoolBaka/YAUSFVTT/releases/download/v0.15.2/yaus.zip"
+  "download": "https://github.com/CoolBaka/YAUSFVTT/releases/download/v0.16.0/yaus.zip"
 }

@@ -47,7 +47,7 @@ async function inputDialog({
       label: game.i18n.localize("YAUS.Common.Save"),
       ...(collect ? {
         callback: (event, button) => {
-          const data = new FormDataExtended(button.form).object;
+          const data = new foundry.applications.ux.FormDataExtended(button.form).object;
           return collect(button.form, data);
         }
       } : {})
@@ -878,6 +878,7 @@ export async function openAttackDialog(attack = null, {
 
 export async function confirmDelete(title, message) {
   return foundry.applications.api.DialogV2.confirm({
+    classes: ["dialog", "yaus-confirm"],
     window: { title },
     content: `<p>${foundry.utils.escapeHTML(message)}</p>`
   });

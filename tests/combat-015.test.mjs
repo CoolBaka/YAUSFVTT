@@ -11,6 +11,7 @@ globalThis.game = {
   i18n: { localize: key => key }
 };
 const actor = {
+  documentName: "Actor",
   uuid: "Actor.test",
   system: { resources: { health: { max: 12, value: 12 }, stress: { max: 11, value: 6 } } }
 };

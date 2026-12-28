@@ -1,6 +1,6 @@
 import { SYSTEM_ID } from "../config.mjs";
 import { actorResourceOptions } from "./resources.mjs";
-import { applyPendingDamage, rerollRollMessage } from "./rolls.mjs";
+import { applyPendingDamage, canRerollMessage, rerollRollMessage } from "./rolls.mjs";
 import { notifyError } from "./actor-state.mjs";
 import { addFeature } from "./actor-content.mjs";
 import { openFeatureDialog } from "../apps/form-dialogs.mjs";
@@ -13,7 +13,8 @@ function escape(value) {
 
 async function openRerollDialog(message, actor) {
   const flags = message.flags?.[SYSTEM_ID]?.roll;
-  if (!flags) return;
+  if (!flags || !await canRerollMessage(message, actor)) return;
+  const lastRoll = flags.rerolledAt ?? flags.rolledAt;
   const resources = actorResourceOptions(actor).map(resource => ({
     ...resource,
     selected: resource.id === "fate",
@@ -49,7 +50,7 @@ async function openRerollDialog(message, actor) {
         default: true,
         callback: (event, button) => ({
           action: "reroll",
-          ...new FormDataExtended(button.form).object
+          ...new foundry.applications.ux.FormDataExtended(button.form).object
         })
       },
       {
@@ -61,6 +62,10 @@ async function openRerollDialog(message, actor) {
   });
   if (!result || result.action !== "reroll") return;
   try {
+    // A GM may have applied the hit or replaced the result while the dialog was open.
+    const current = message.flags?.[SYSTEM_ID]?.roll;
+    if (!current || (current.rerolledAt ?? current.rolledAt) !== lastRoll) return;
+    if (!await canRerollMessage(message, actor)) return;
     await rerollRollMessage(message, actor, {
       resourceId: String(result.resourceId ?? "fate"),
       amount: Math.max(1, Math.trunc(Number(result.amount) || 1)),
@@ -74,21 +79,10 @@ async function openRerollDialog(message, actor) {
   }
 }
 
-async function resolveRollActor(message) {
-  const flags = message.flags?.[SYSTEM_ID]?.roll;
-  if (!flags?.actorUuid) return null;
-  try {
-    const actor = await fromUuid(flags.actorUuid);
-    return actor?.documentName === "Actor" ? actor : null;
-  } catch {
-    return null;
-  }
-}
-
 async function resolveActorUuid(uuid) {
   try {
     const actor = await fromUuid(uuid);
-    return actor?.documentName === "Actor" ? actor : null;
+    return actor?.documentName === "Actor" && actor.uuid === uuid ? actor : null;
   } catch {
     return null;
   }
@@ -103,7 +97,9 @@ async function openInjuryTempFeature(actor) {
     skills: actor.system.skills ?? []
   });
   if (!feature) return;
-  await addFeature(actor, feature);
+  const current = await resolveActorUuid(actor.uuid);
+  if (!current || (!current.isOwner && !game.user.isGM)) return;
+  await addFeature(current, feature);
 }
 
 export function registerChatActions() {
@@ -114,18 +110,38 @@ export function registerChatActions() {
       for (const card of html.querySelectorAll(".yaus.chat-card")) card.remove();
       return;
     }
+    // Enhance the rendered copy only. Historic messages and roll flags stay intact.
+    const raw = html.querySelector?.(".yaus.chat-card .dice-breakdown > div:first-child strong");
+    if (raw && /^[1-6](?:,\s*[1-6])?$/.test(raw.textContent.trim())) {
+      raw.dataset.faces = raw.textContent.trim().split(/,\s*/).map(n => "⚀⚁⚂⚃⚄⚅"[Number(n) - 1]).join(" ");
+    }
+    const calculation = html.querySelector?.(".yaus.chat-card:not(.quick-roll-card) .roll-calculation");
+    if (calculation && !calculation.previousElementSibling?.classList.contains("cf-calculation")) {
+      const parameter = calculation.closest(".chat-card").querySelector(".chat-subject > strong");
+      const rating = calculation.querySelector("div:first-child dd")?.textContent?.trim();
+      if (parameter && /^-?\d+$/.test(rating)) parameter.dataset.rating = rating;
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "cf-calculation";
+      toggle.textContent = game.i18n.localize("YAUS.Interface.Calculation");
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.addEventListener("click", event => {
+        event.stopPropagation();
+        toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"));
+      });
+      calculation.before(toggle);
+    }
+    const flags = message.flags?.[SYSTEM_ID]?.roll;
+    const locked = Boolean(flags?.rerollState?.status);
     const button = html.querySelector?.("[data-action='yausReroll']");
-    if (!button) {
-      // Continue below for other YAUS chat actions.
-    } else {
+    if (button) {
       button.hidden = true;
-      const flags = message.flags?.[SYSTEM_ID]?.roll;
-      if (!flags) {
+      if (!flags?.actorUuid || locked) {
         button.remove();
       } else {
         button.dataset.messageId = message.id;
-        void resolveRollActor(message).then(actor => {
-          if (!actor || (!actor.isOwner && !game.user.isGM)) {
+        void resolveActorUuid(flags.actorUuid).then(async actor => {
+          if (!await canRerollMessage(message, actor)) {
             button.remove();
             return;
           }
@@ -152,14 +168,14 @@ export function registerChatActions() {
         block?.remove();
         continue;
       }
-      if (!game.user.isGM) {
+      if (!game.user.isGM || locked) {
         applyButton.remove();
         continue;
       }
       applyButton.addEventListener("click", async event => {
         event.preventDefault();
         event.stopPropagation();
-        if (applyButton.disabled) return;
+        if (applyButton.disabled || message.flags?.[SYSTEM_ID]?.roll?.rerollState?.status) return;
         applyButton.disabled = true;
         try {
           const result = await applyPendingDamage(message);
@@ -181,15 +197,17 @@ export function registerChatActions() {
 
     for (const tempButton of html.querySelectorAll?.("[data-action='yausMakeTempFeature']") ?? []) {
       const uuid = String(tempButton.dataset.actorUuid ?? "");
-      if (!uuid) {
+      if (!uuid || locked) {
         tempButton.remove();
         continue;
       }
+      tempButton.hidden = true;
       void resolveActorUuid(uuid).then(actor => {
         if (!actor || (!actor.isOwner && !game.user.isGM)) {
           tempButton.remove();
           return;
         }
+        tempButton.hidden = false;
         tempButton.addEventListener("click", async event => {
           event.preventDefault();
           event.stopPropagation();

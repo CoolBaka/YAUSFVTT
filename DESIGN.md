@@ -9,7 +9,7 @@ Design and implementation contract for the YAUS beta.
 | Target | Foundry VTT **14.371 Stable**, generation 14 |
 | Rules source | `S:\FVTT\Abyss 2d6 System.txt` |
 | Languages | English (`en`), Russian (`ru`) |
-| Current release | 0.15.2 beta |
+| Current release | 0.16.0 beta |
 | Design status | Beta testing and 1.0 stabilization |
 | Repository | Local Git repository rooted at `S:\FVTT\YAUS` |
 
@@ -569,6 +569,14 @@ Fixed in 0.14.3:
   checked state and focus outline.
 - **Regression coverage.** Added NPC parameter/skill advancement tests,
   including both NPC types and creation-phase behavior. 295 tests pass.
+
+## YAUS 0.16.0
+
+- The GM selects Classic or Case File for the world. Keep appearance data independent per style, including actor overrides. Field Notes is the Case File color preset.
+- Both interfaces allow Fate spending from the action overlay. Shift-click preserves direct editing. Hide Fate in the header, Resources tab and overlay only for the unnamed NPC actor type.
+- Store unlinked selections by synthetic actor UUID. If a target is relinked, pending hits must never affect its base actor. Movement requires token ownership or GM access. Preserve the active selection when a player clicks an unowned token in Select mode.
+- Update open attack previews as targets and distances change. Preserve entered modifiers and resource choices. Close stale dialogs when the player loses access to the attacker.
+- With Dice So Nice, wait for visible dice groups before applying hits. Keep new cards, rerolls and dice within the original chat audience. Only a GM can approve pending damage. Only allow a reroll if the user can edit the card and undo its applied changes.
 
 ## YAUS 0.15.2
 

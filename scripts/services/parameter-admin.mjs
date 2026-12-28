@@ -1,3 +1,4 @@
+import { COLOR_THEME_PRESET_IDS } from "../helpers/color-presets.mjs";
 import {
   ACTOR_TYPES,
   DEFAULT_ITEM_TYPE_ICONS,
@@ -31,6 +32,7 @@ import {
   getBattlefieldMode,
   getChatTheme,
   getColorThemePreset,
+  getInterfaceStyle,
   getDefaultTheme,
   getDefaultSkills,
   getDialogTheme,
@@ -399,7 +401,9 @@ export async function saveGeneralSettings(values) {
       isValidItemIcon(type, candidate) ? candidate : DEFAULT_ITEM_TYPE_ICONS[type]
     ];
   }));
-  const currentOverlay = getActionOverlayTheme();
+  const interfaceStyle = ["classic", "caseFile"].includes(values.interfaceStyle)
+    ? values.interfaceStyle : getInterfaceStyle();
+  const currentOverlay = getActionOverlayTheme(interfaceStyle);
   const overlayTheme = Object.fromEntries(
     Object.entries(DEFAULT_ACTION_OVERLAY_THEME).map(([key, fallback]) => {
       const candidate = values.overlayTheme?.[key];
@@ -412,7 +416,7 @@ export async function saveGeneralSettings(values) {
       ];
     })
   );
-  const currentDialog = getDialogTheme();
+  const currentDialog = getDialogTheme(interfaceStyle);
   const dialogTheme = Object.fromEntries(
     Object.entries(DEFAULT_DIALOG_THEME).map(([key, fallback]) => {
       const candidate = values.dialogTheme?.[key];
@@ -425,7 +429,7 @@ export async function saveGeneralSettings(values) {
       ];
     })
   );
-  const currentChat = getChatTheme();
+  const currentChat = getChatTheme(interfaceStyle);
   const chatTheme = Object.fromEntries(
     Object.entries(DEFAULT_CHAT_THEME).map(([key, fallback]) => {
       const candidate = values.chatTheme?.[key];
@@ -441,15 +445,8 @@ export async function saveGeneralSettings(values) {
       ];
     })
   );
-  const requestedPreset = String(values.colorThemePreset ?? getColorThemePreset());
-  const colorThemePreset = [
-    "dark",
-    "white",
-    "transparentDark",
-    "transparentWhite",
-    "cream",
-    "custom"
-  ].includes(requestedPreset) ? requestedPreset : "custom";
+  const requestedPreset = String(values.colorThemePreset ?? getColorThemePreset(interfaceStyle));
+  const colorThemePreset = COLOR_THEME_PRESET_IDS.includes(requestedPreset) ? requestedPreset : "custom";
   const battlefieldMode = ["floating", "fixed"].includes(values.battlefieldMode)
     ? values.battlefieldMode
     : getBattlefieldMode();
@@ -483,12 +480,8 @@ export async function saveGeneralSettings(values) {
   await game.settings.set("yaus", SETTING_KEYS.BASE_NPC_ATTACK, baseNpcAttack);
   await game.settings.set("yaus", SETTING_KEYS.DIFFICULTY_PRESETS, difficulties);
   await game.settings.set("yaus", SETTING_KEYS.ITEM_TYPE_ICONS, itemIcons);
-  await game.settings.set("yaus", SETTING_KEYS.ACTION_OVERLAY_THEME, overlayTheme);
   await game.settings.set("yaus", SETTING_KEYS.BATTLEFIELD_MODE, battlefieldMode);
-  await game.settings.set("yaus", SETTING_KEYS.CHAT_THEME, chatTheme);
-  await game.settings.set("yaus", SETTING_KEYS.DIALOG_THEME, dialogTheme);
-  await game.settings.set("yaus", SETTING_KEYS.COLOR_THEME_PRESET, colorThemePreset);
-  await game.settings.set("yaus", SETTING_KEYS.DEFAULT_THEME, {
+  const defaultTheme = {
     font,
     textColor,
     backgroundColor,
@@ -506,7 +499,22 @@ export async function saveGeneralSettings(values) {
     stressColor,
     featureIconColor,
     featureIconOpacity
-  });
+  };
+
+  if (interfaceStyle === "caseFile") {
+    await game.settings.set("yaus", SETTING_KEYS.CASE_FILE_APPEARANCE, {
+      defaultTheme, actionOverlayTheme: overlayTheme, chatTheme, dialogTheme, colorThemePreset
+    });
+  } else {
+    await game.settings.set("yaus", SETTING_KEYS.ACTION_OVERLAY_THEME, overlayTheme);
+    await game.settings.set("yaus", SETTING_KEYS.CHAT_THEME, chatTheme);
+    await game.settings.set("yaus", SETTING_KEYS.DIALOG_THEME, dialogTheme);
+    await game.settings.set("yaus", SETTING_KEYS.COLOR_THEME_PRESET, colorThemePreset);
+    await game.settings.set("yaus", SETTING_KEYS.DEFAULT_THEME, defaultTheme);
+  }
+  if (interfaceStyle !== getInterfaceStyle()) {
+    await game.settings.set("yaus", SETTING_KEYS.INTERFACE_STYLE, interfaceStyle);
+  }
 }
 
 /** Snapshot for the settings application. */

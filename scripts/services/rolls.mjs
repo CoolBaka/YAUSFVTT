@@ -52,7 +52,14 @@ import {
   normalizeCriticalConfig
 } from "../helpers/critical.mjs";
 import { assertCanEdit } from "./actor-state.mjs";
-import { animateDiceSoNiceRolls, orderDiceSoNiceRolls } from "./dice-so-nice.mjs";
+import {
+  DICE_SO_NICE_MODULE_ID,
+  animateDiceSoNiceRolls,
+  getDiceSoNiceApi,
+  orderDiceSoNiceRolls,
+  waitForDiceSoNiceMessage,
+  waitForDiceViewers
+} from "./dice-so-nice.mjs";
 import { actorResourceOptions, spendActorResource } from "./resources.mjs";
 import {
   normalizeTimeChange,
@@ -447,26 +454,93 @@ function attackEffectsFor(actor, category, attackKind) {
   return filterAttackEffects(effects, category, attackKind);
 }
 
+// Foundry may resolve a formerly synthetic actor UUID to its world actor
+// after the token is relinked. Never redirect a recorded hit to that actor.
+function matchesActor(actor, uuid) {
+  return actor?.documentName === "Actor" && (!uuid || actor.uuid === uuid);
+}
+
+async function resolveExactActor(uuid) {
+  if (!uuid) return null;
+  try {
+    const actor = await fromUuid(uuid);
+    return matchesActor(actor, uuid) ? actor : null;
+  } catch {
+    return null;
+  }
+}
+
 async function assertCanRevertApplicationChanges(changes = []) {
   if (game.user?.isGM) return;
   const uuids = new Set(
     (changes ?? []).map(change => change?.uuid).filter(Boolean)
   );
   for (const uuid of uuids) {
-    let actor = null;
-    try {
-      actor = await fromUuid(uuid);
-    } catch {
-      actor = null;
-    }
-    if (actor?.documentName === "Actor" && !actor.isOwner) {
-      throw new YausRuleError("rerollNeedsGm");
-    }
+    const actor = await resolveExactActor(uuid);
+    if (!actor?.isOwner) throw new YausRuleError("rerollNeedsGm");
   }
 }
 
-async function applyActorResourceDeltaDetailed(actor, { hp = 0, stress = 0 } = {}, changes = null) {
-  if (!actor || (hp === 0 && stress === 0)) return { changed: false };
+// Rerolling edits both the original chat message and every actor whose
+// previous result must be undone. Pending damage has no actor write yet.
+async function assertCanRerollMessage(message, actor) {
+  const flags = message?.flags?.[SYSTEM_ID]?.roll;
+  if (!flags || game.messages?.has?.(message.id) === false) throw new YausRuleError("unknownRoll");
+  if (!actor || (flags.actorUuid && flags.actorUuid !== actor.uuid)) throw new YausRuleError("unknownRoll");
+  assertMessageIdle(message);
+  // Check synthetic identities before any rollback, Fate cost or chat write,
+  // including pending hits which have no application change yet.
+  const identities = new Set([
+    flags.actorUuid,
+    ...(flags.targets ?? []).map(target => target.actorUuid),
+    ...(flags.pendingDamage ?? []).map(entry => entry.actorUuid),
+    ...(flags.application?.changes ?? []).map(change => change.uuid)
+  ]);
+  for (const uuid of identities) {
+    if (uuid?.includes(".Token.") && !await resolveExactActor(uuid)) {
+      throw new YausRuleError("unknownRoll");
+    }
+  }
+  if (game.user.isGM) return;
+  const canEdit = message.canUserModify?.(game.user, "update")
+    ?? message.isOwner ?? (message.author?.id === game.user.id);
+  if (!canEdit || !actor.isOwner) throw new YausRuleError("noPermission");
+  await assertCanRevertApplicationChanges(flags.application?.changes);
+  assertMessageIdle(message);
+}
+
+/** Used by chat rendering and again on submit, when permissions may have changed. */
+export async function canRerollMessage(message, actor) {
+  try {
+    await assertCanRerollMessage(message, actor);
+    return true;
+  } catch (error) {
+    if (error instanceof YausRuleError) return false;
+    throw error;
+  }
+}
+
+// Simultaneous rolls can start or finish in one batch. Serialize only the
+// read-modify-write steps for each local actor, never the dice themselves.
+const actorWrites = new WeakMap();
+async function queueActorWrite(actor, operation) {
+  const previous = actorWrites.get(actor) ?? Promise.resolve();
+  const write = previous.then(operation, operation);
+  actorWrites.set(actor, write);
+  try {
+    return await write;
+  } finally {
+    if (actorWrites.get(actor) === write) actorWrites.delete(actor);
+  }
+}
+
+function applyActorResourceDeltaDetailed(actor, delta, changes) {
+  if (!actor) return Promise.resolve({ changed: false });
+  return queueActorWrite(actor, () => writeActorResourceDelta(actor, delta, changes));
+}
+
+async function writeActorResourceDelta(actor, { hp = 0, stress = 0 } = {}, changes = null) {
+  if (hp === 0 && stress === 0) return { changed: false };
   const update = {};
   const applied = [];
   const apply = (kind, delta, max, capPositive = false) => {
@@ -543,25 +617,19 @@ function collectPendingDamage(attackTargets = []) {
 }
 
 async function resolvePendingDamageActor(entry) {
-  if (entry.actorUuid) {
-    try {
-      const actor = await fromUuid(entry.actorUuid);
-      if (actor?.documentName === "Actor") return actor;
-    } catch {
-      // Fall through to the token reference.
-    }
-  }
+  const actor = await resolveExactActor(entry.actorUuid);
+  if (actor) return actor;
   if (entry.tokenUuid) {
     try {
       const token = await fromUuid(entry.tokenUuid);
-      if (token?.actor) return token.actor;
+      if (matchesActor(token?.actor, entry.actorUuid)) return token.actor;
     } catch {
       // Fall through to the scene lookup.
     }
   }
   if (entry.sceneId && entry.tokenId) {
     const token = game.scenes?.get?.(entry.sceneId)?.tokens?.get?.(entry.tokenId);
-    if (token?.actor) return token.actor;
+    if (matchesActor(token?.actor, entry.actorUuid)) return token.actor;
   }
   return null;
 }
@@ -690,17 +758,13 @@ async function spendCustomResourceForRoll(actor, resourceId, cost, changes = nul
 async function hydrateTargetActors(targets = []) {
   const hydrated = [];
   for (const target of targets ?? []) {
-    if (target?.actor || !target?.actorUuid) {
+    const uuid = target.actorUuid || target.actor?.uuid;
+    if (!uuid || (!target.actor?.token && matchesActor(target.actor, uuid))) {
       hydrated.push(target);
       continue;
     }
-    let actor = null;
-    try {
-      actor = await fromUuid(target.actorUuid);
-    } catch {
-      actor = null;
-    }
-    hydrated.push(actor?.documentName === "Actor" ? { ...target, actor } : target);
+    const actor = await resolveExactActor(uuid);
+    hydrated.push({ ...target, actorUuid: uuid, actor });
   }
   return hydrated;
 }
@@ -732,13 +796,8 @@ export async function revertApplicationChanges(changes = []) {
   }
 
   for (const [uuid, actorChanges] of byActor) {
-    let actor = null;
-    try {
-      actor = await fromUuid(uuid);
-    } catch {
-      actor = null;
-    }
-    if (!actor || actor.documentName !== "Actor") continue;
+    const actor = await resolveExactActor(uuid);
+    if (!actor) continue;
     const update = {};
     let resources = null;
     for (const change of actorChanges) {
@@ -1189,12 +1248,12 @@ export async function executeRoll(actor, {
   };
   let resource = null;
   if (resourceEntry && spentResource) {
-    const spent = await spendCustomResourceForRoll(
+    const spent = await queueActorWrite(actor, () => spendCustomResourceForRoll(
       actor,
       resourceId,
       spentResource.cost,
       application.changes
-    );
+    ));
     resource = {
       id: spent.id,
       name: spent.name,
@@ -1229,10 +1288,41 @@ export async function executeRoll(actor, {
   damage = damageResult?.damage ?? null;
   damageRolls = damageResult?.rolls ?? [];
 
-  // Dice So Nice intercepts messages with rolls and keeps the card hidden
-  // until every ordered group has landed. Roll the check/attack dice first,
-  // then the damage dice.
-  orderDiceSoNiceRolls([roll, ...damageRolls]);
+  const rolls = [roll, ...damageRolls];
+  orderDiceSoNiceRolls(rolls);
+  const messageData = {
+    ...chatData,
+    rolls
+  };
+  // Creating the message starts the native animation (including interactive
+  // throws). Publish no actionable flags until the last group has landed.
+  const dice = isAttack && targets?.length ? getDiceSoNiceApi() : null;
+  const useDice = dice && !dice.messageHookDisabled;
+  let message;
+  if (useDice && typeof dice.waitFor3DAnimationByMessageID === "function") {
+    try {
+      message = await ChatMessage.create({
+        ...messageData,
+        content: game.i18n.localize("YAUS.Chat.RollingAttack")
+      });
+      if (!message) throw new YausRuleError("unknownRoll");
+      await waitForDiceSoNiceMessage(message, dice);
+      await waitForDiceViewers(message);
+      if (game.messages?.has?.(message.id) === false) throw new YausRuleError("unknownRoll");
+    } catch (error) {
+      if (application.changes.length) {
+        await queueActorWrite(actor, () => revertApplicationChanges(application.changes));
+      }
+      throw error;
+    }
+  } else if (useDice) {
+    // Clients exposing only showForRoll have no message completion API.
+    await animateDiceSoNiceRolls(rolls, {
+      speaker: messageData.speaker,
+      whisper: messageData.whisper,
+      blind: Boolean(messageData.blind)
+    });
+  }
   const critEffects = criticalAttackEffects(
     criticalConfig,
     resolved.criticalSuccess,
@@ -1307,10 +1397,8 @@ export async function executeRoll(actor, {
   });
   const content = await renderRollCard(context);
 
-  const message = await ChatMessage.create({
-    ...chatData,
+  const card = {
     content,
-    rolls: damageRolls.length ? [roll, ...damageRolls] : [roll],
     flags: {
       [SYSTEM_ID]: {
         roll: {
@@ -1370,8 +1458,14 @@ export async function executeRoll(actor, {
         }
       }
     }
-  });
-
+  };
+  // Updating only the content and flags avoids a second animation.
+  if (message) {
+    await message.update(card);
+  } else {
+    if (useDice) card.flags[DICE_SO_NICE_MODULE_ID] = { skip: true };
+    message = await ChatMessage.create({ ...messageData, ...card });
+  }
   return { resolved, message, roll };
 }
 
@@ -1536,12 +1630,10 @@ async function rerollRollMessageInternal(message, actor, {
   dice = "both",
   rerollDamage = false
 } = {}) {
+  await assertCanRerollMessage(message, actor);
   const flags = message.flags?.[SYSTEM_ID]?.roll;
-  if (!flags) throw new YausRuleError("unknownRoll");
-  if (!actor || (!actor.isOwner && !game.user.isGM)) throw new YausRuleError("noPermission");
   const definition = getParameterDefinitions().find(entry => entry.id === flags.parameterId);
   if (!definition) throw new YausRuleError("unknownParameter");
-  assertMessageIdle(message);
 
   const previousApplication = flags.application ?? null;
   const recordedCost = previousApplication?.resourceCost;
@@ -1560,7 +1652,6 @@ async function rerollRollMessageInternal(message, actor, {
     timeChange: flags.timeChange,
     originalResourceCost: nextApplication.resourceCost
   });
-  await assertCanRevertApplicationChanges(previousApplication?.changes);
   await setRerollState(message, { status: "rolling", at: Date.now() });
 
   try {
@@ -1652,13 +1743,14 @@ async function rerollRollMessageInternal(message, actor, {
     // intercept it. Animate the new dice explicitly and only update the card
     // once they have landed.
     hideUnusedRerollDice(rerolledRoll, dice);
-    await animateDiceSoNiceRolls([rerolledRoll, ...damageRolls], {
+    const shown = await animateDiceSoNiceRolls([rerolledRoll, ...damageRolls], {
       user: message.author ?? game.user,
       whisper: message.whisper,
       blind: Boolean(message.blind),
       messageId: message.id,
       speaker: message.speaker ?? null
     });
+    if (shown && flags.isAttack && flags.targets?.length) await waitForDiceViewers(message);
 
     const attackTargets = flags.isAttack
       ? await buildAttackTargets(

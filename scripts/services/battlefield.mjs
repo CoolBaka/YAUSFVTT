@@ -32,10 +32,13 @@ function tokenInitiative(token) {
   return Number.isFinite(value) ? value : 0;
 }
 
-function existingCombat(state, scene) {
+function recordedCombat(state, scene) {
   const combat = state.combatId ? game.combats.get(state.combatId) : null;
-  if (combat && (!combat.scene || combat.scene.id === scene.id)) return combat;
-  return game.combats.find(entry => {
+  return combat && (!combat.scene || combat.scene.id === scene.id) ? combat : null;
+}
+
+function existingCombat(state, scene) {
+  return recordedCombat(state, scene) ?? game.combats.find(entry => {
     return entry.active && entry.scene?.id === scene.id;
   }) ?? null;
 }
@@ -72,6 +75,8 @@ async function syncCombat(state, scene, {
     if (!combat.active) await combat.activate();
     if (!combat.started) await combat.startCombat();
   }
+  // A replacement combat belongs to its creator, even if YAUS created the previous one.
+  if (state.combatId !== combat.id) state.combatCreated = false;
   state.combatId = combat.id;
 
   const existingByToken = new Map(
@@ -247,9 +252,7 @@ export async function stopBattlefield(scene = canvas.scene) {
   assertGM();
   return runBattlefieldOperation(scene, async () => {
     const state = getBattlefieldState(scene);
-    const combat = state.combatCreated && state.combatId
-      ? game.combats.get(state.combatId)
-      : null;
+    const combat = state.combatCreated ? recordedCombat(state, scene) : null;
     const { position, showAllNonce } = state;
     Object.assign(state, defaultBattlefieldState(), { position, showAllNonce });
     await persist(state, scene);

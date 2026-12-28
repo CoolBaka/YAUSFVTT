@@ -86,6 +86,7 @@ test("blind re-roll keeps the original chat and 3D dice audience after switching
   selected = "blind";
   const { message } = await executeRoll(actor, { parameterId: "agi" });
   const updates = [];
+  message.author = game.user;
   message.update = async data => updates.push(data);
   const animations = [];
   game.dice3d = { showForRoll: async (...args) => animations.push(args) };

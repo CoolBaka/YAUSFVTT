@@ -425,6 +425,14 @@
 
   <section class="settings-section">
     <h2>{{labels.colorTheme}}</h2>
+    <label class="settings-field yaus-interface-style">
+      <span>{{localize "YAUS.Interface.Name"}}</span>
+      <select name="interfaceStyle">
+        <option value="classic">{{localize "YAUS.Interface.Classic"}}</option>
+        <option value="caseFile" {{#if caseFileSelected}}selected{{/if}}>{{localize "YAUS.Interface.CaseFile"}}</option>
+      </select>
+    </label>
+    <p class="hint-line">{{localize "YAUS.Interface.Hint"}}</p>
     <p class="hint-line">{{labels.colorThemeHint}}</p>
     <div class="settings-grid">
       <label class="settings-field">

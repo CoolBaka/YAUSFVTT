@@ -1,6 +1,6 @@
 import { actorChatData } from "../helpers/chat.mjs";
 import { SYSTEM_ID } from "../config.mjs";
-import { effectiveTheme, hexToRgba } from "../helpers/theme.mjs";
+import { actorAppearance, hexToRgba } from "../helpers/theme.mjs";
 import { actorResourceOptions, postResourceSpendMessage, spendActorResource } from "../services/resources.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 
@@ -60,7 +60,7 @@ export class YausFateSpendingDialog extends HandlebarsApplicationMixin(Applicati
 
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
-    const theme = effectiveTheme(this.actor.system.theme);
+    const theme = actorAppearance(this.actor);
     const resources = actorResourceOptions(this.actor).map(resource => ({
       ...resource,
       selected: resource.id === "fate",

@@ -4,7 +4,8 @@ import {
   getChatTheme,
   getColorThemePreset,
   getDefaultTheme,
-  getDialogTheme
+  getDialogTheme,
+  getInterfaceStyle
 } from "../settings.mjs";
 import { COLOR_THEME_PRESET_IDS } from "./color-presets.mjs";
 
@@ -37,6 +38,15 @@ function safeOpacity(value, fallback) {
 
 function safePreset(value, fallback) {
   return COLOR_THEME_PRESET_IDS.includes(value) ? value : fallback;
+}
+
+// Use a separate flag so switching styles never rewrites an actor's Classic theme.
+export function actorThemePath() {
+  return getInterfaceStyle() === "caseFile" ? "flags.yaus.caseFileTheme" : "system.theme";
+}
+
+export function actorAppearance(actor) {
+  return effectiveTheme(foundry.utils.getProperty(actor, actorThemePath()));
 }
 
 /**
@@ -180,6 +190,10 @@ export function applyGlobalAppearance() {
   const chat = getChatTheme();
   const dialog = getDialogTheme();
   const root = document.documentElement;
+  root.classList.toggle("yaus-case-file", getInterfaceStyle() === "caseFile");
+  root.style.setProperty("--yaus-action-text", readableTextColor(overlay.background));
+  root.style.setProperty("--yaus-action-button-text", readableTextColor(overlay.buttonColor));
+  root.style.setProperty("--yaus-dialog-field-text", readableTextColor(dialog.fieldBackground));
   root.style.setProperty("--yaus-theme-text", theme.textColor);
   root.style.setProperty(
     "--yaus-action-bg",

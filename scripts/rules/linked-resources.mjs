@@ -31,7 +31,7 @@ export function syncLinkedQuantities({
     changed = true;
   }
 
-  if (equipmentChanged) {
+  if (equipmentChanged && !resourcesChanged) {
     for (const resource of nextResources) {
       if (!resource.linkedItemId) continue;
       const item = itemById.get(resource.linkedItemId);

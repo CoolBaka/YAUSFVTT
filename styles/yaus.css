@@ -3270,7 +3270,8 @@
 }
 
 .chat-message:not(.whisper):not(.blind):not(.emote) {
-  background: var(--yaus-chat-wrapper-bg, var(--chat-message-background));
+  /* Foundry's relative parchment URL resolves inside systems/yaus during startup. */
+  background: var(--yaus-chat-wrapper-bg, #eee8d5);
   border-color: var(--yaus-chat-border, var(--chat-message-border-color));
   color: var(--yaus-chat-text, var(--color-dark-1));
 }
@@ -4483,6 +4484,29 @@ button.tool[data-tool="toggleBattlefield"].yaus-battle-active {
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
+}
+
+#yaus-action-overlay button.action-resource-name {
+  display: block;
+  min-height: 0;
+  height: auto;
+  width: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+}
+
+#yaus-action-overlay [data-action="openFateSpending"],
+#yaus-action-overlay [data-action="openFateSpending"] input {
+  cursor: pointer;
+}
+
+#yaus-action-overlay [data-action="openFateSpending"]:is(:hover, :focus-visible),
+#yaus-action-overlay [data-action="openFateSpending"] :is(input, .action-resource-max):hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .action-resource-track {

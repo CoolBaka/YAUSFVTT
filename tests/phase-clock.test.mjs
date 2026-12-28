@@ -108,7 +108,8 @@ test("YAUS theme presets are complete Phase Clock palettes", () => {
     "yaus-transparent-dark",
     "yaus-dark",
     "yaus-white",
-    "yaus-transparent-white"
+    "yaus-transparent-white",
+    "yaus-case-file"
   ]);
   for (const preset of presets) {
     assert.match(preset.labelKey, /^YAUS\.PhaseClock\.Theme\./);
@@ -124,4 +125,5 @@ test("YAUS theme presets are complete Phase Clock palettes", () => {
   assert.equal(presets[1].theme.panelOpacity, 1);
   assert.equal(presets[2].theme.text, "#1c1a17");
   assert.equal(presets[3].theme.calendarDayBackgroundOpacity, 0.45);
+  assert.equal(presets[4].theme.background, "#f8f3e5");
 });

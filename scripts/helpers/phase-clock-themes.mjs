@@ -1,3 +1,5 @@
+import { COLOR_THEME_PRESETS } from "./color-presets.mjs";
+
 const YAUS_DARK = Object.freeze({
   background: "#191813",
   panel: "#242018",
@@ -113,6 +115,7 @@ const TRANSPARENT_WHITE_OPACITY = Object.freeze({
 /** Complete Phase Clock palettes matching YAUS's global color presets. */
 export function yausPhaseClockThemes(baseTheme = {}) {
   const base = baseTheme && typeof baseTheme === "object" ? baseTheme : {};
+  const { charsheet: paper, chat: ink } = COLOR_THEME_PRESETS.fieldNotes;
   return [
     {
       id: "yaus-transparent-dark",
@@ -152,6 +155,42 @@ export function yausPhaseClockThemes(baseTheme = {}) {
         ...YAUS_WHITE,
         ...TRANSPARENT_WHITE_OPACITY,
         preset: "yaus-transparent-white"
+      }
+    },
+    {
+      id: "yaus-case-file",
+      labelKey: "YAUS.PhaseClock.Theme.CaseFile",
+      theme: {
+        ...base,
+        ...SOLID_WHITE_OPACITY,
+        preset: "yaus-case-file",
+        background: paper.backgroundColor,
+        panel: paper.inventoryBackground,
+        text: paper.textColor,
+        muted: ink.mutedTextColor,
+        accent: paper.positiveColor,
+        border: ink.borderColor,
+        clockFace: paper.backgroundColor,
+        clockRim: paper.positiveColor,
+        innerFace: paper.inventoryHeaderBackground,
+        pointer: paper.negativeColor,
+        moonShadow: ink.wrapperBackground,
+        clockText: paper.textColor,
+        clockMuted: ink.mutedTextColor,
+        clockAccent: paper.positiveColor,
+        clockBorder: ink.borderColor,
+        clockPointerOutline: paper.inventoryBackground,
+        clockEventBackground: paper.inventoryBackground,
+        dayBorder: ink.borderColor,
+        calendarBackground: paper.backgroundColor,
+        calendarDayBackground: paper.inventoryBackground,
+        headerBackground: paper.inventoryHeaderBackground,
+        headerText: ink.headerTextColor,
+        weekdayColor: ink.mutedTextColor,
+        eventColor: paper.negativeColor,
+        specialDayColor: ink.accentTextColor,
+        currentDayColor: paper.positiveColor,
+        phaseColors: ["#bd8350", "#caab67", "#59856d", "#527993", "#83677a", "#b5754c", "#9e4229", "#335d79"]
       }
     }
   ];

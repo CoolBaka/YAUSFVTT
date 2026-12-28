@@ -1,3 +1,4 @@
+import { COLOR_THEME_PRESETS, COLOR_THEME_PRESET_IDS } from "./helpers/color-presets.mjs";
 import {
   DEFAULT_ITEM_TYPE_ICONS,
   ITEM_TYPES,
@@ -32,6 +33,8 @@ export const SETTING_KEYS = Object.freeze({
   DEFENSE_BASE: "defenseBase",
   STARTING_PARAMETER_POINTS: "startingParameterPoints",
   STARTING_SKILL_POINTS: "startingSkillPoints",
+  INTERFACE_STYLE: "interfaceStyle",
+  CASE_FILE_APPEARANCE: "caseFileAppearance",
   DEFAULT_THEME: "defaultTheme",
   DEFAULT_SKILLS: "defaultSkills",
   SKILLS_DISPLAY: "skillsDisplay",
@@ -85,7 +88,26 @@ export const DEFAULT_BASE_NPC_ATTACK = Object.freeze({
 export const SETTINGS_MENU_ID = "configuration";
 
 /** Register world settings. Must be called during the init hook. */
-export function registerSettings() {
+export function registerSettings(onAppearanceChange) {
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.INTERFACE_STYLE, {
+    name: "YAUS.Interface.Name",
+    scope: "world",
+    config: false,
+    type: String,
+    choices: { classic: "YAUS.Interface.Classic", caseFile: "YAUS.Interface.CaseFile" },
+    default: "classic",
+    onChange: onAppearanceChange
+  });
+
+  game.settings.register(SYSTEM_ID, SETTING_KEYS.CASE_FILE_APPEARANCE, {
+    name: "YAUS.Interface.CaseFile",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: {},
+    onChange: onAppearanceChange
+  });
+
   game.settings.register(SYSTEM_ID, SETTING_KEYS.PARAMETER_DEFINITIONS, {
     name: "YAUS.Settings.ParameterDefinitions.Name",
     hint: "YAUS.Settings.ParameterDefinitions.Hint",
@@ -571,9 +593,30 @@ export function getCritExpCooldownMinutes() {
   return numberSetting(SETTING_KEYS.CRIT_EXP_COOLDOWN, 360, { min: 0, max: 999999 });
 }
 
+export function getInterfaceStyle() {
+  return game.settings.get(SYSTEM_ID, SETTING_KEYS.INTERFACE_STYLE) === "caseFile"
+    ? "caseFile" : "classic";
+}
+
+// Classic keeps its original setting keys. A fresh Case File world needs no migration.
+const fieldNotes = COLOR_THEME_PRESETS.fieldNotes;
+const caseFileDefaults = {
+  [SETTING_KEYS.DEFAULT_THEME]: fieldNotes.charsheet,
+  [SETTING_KEYS.ACTION_OVERLAY_THEME]: fieldNotes.overlay,
+  [SETTING_KEYS.CHAT_THEME]: fieldNotes.chat,
+  [SETTING_KEYS.DIALOG_THEME]: fieldNotes.dialog,
+  [SETTING_KEYS.COLOR_THEME_PRESET]: "fieldNotes"
+};
+
+function appearanceValue(key, style = getInterfaceStyle()) {
+  if (style !== "caseFile") return game.settings.get(SYSTEM_ID, key);
+  const saved = game.settings.get(SYSTEM_ID, SETTING_KEYS.CASE_FILE_APPEARANCE);
+  return saved?.[key] ?? caseFileDefaults[key];
+}
+
 /** @returns {{font: string, textColor: string, backgroundColor: string, backgroundOpacity: number, nameFieldBackground: string, borderColor: string, borderWidth: number, borderOpacity: number, panelBorders: boolean, inventoryBackground: string, inventoryHeaderBackground: string, inventoryBorderColor: string, positiveColor: string, negativeColor: string, stressColor: string}} */
-export function getDefaultTheme() {
-  const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.DEFAULT_THEME);
+export function getDefaultTheme(style) {
+  const raw = appearanceValue(SETTING_KEYS.DEFAULT_THEME, style);
   const color = /^#[0-9a-f]{6}$/i;
   return {
     font: isValidFont(raw?.font) ? raw.font : DEFAULT_THEME.font,
@@ -620,8 +663,8 @@ export function getDefaultTheme() {
 }
 
 /** @returns {{background: string, fieldBackground: string, barColor: string, iconColor: string, iconTextColor: string, buttonColor: string}} */
-export function getActionOverlayTheme() {
-  const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.ACTION_OVERLAY_THEME);
+export function getActionOverlayTheme(style) {
+  const raw = appearanceValue(SETTING_KEYS.ACTION_OVERLAY_THEME, style);
   const color = /^#[0-9a-f]{6}$/i;
   return {
     background: color.test(raw?.background)
@@ -704,8 +747,8 @@ export function getBattlefieldMode() {
 }
 
 /** @returns {{font: string, background: string, backgroundOpacity: number, wrapperBackground: string, wrapperBackgroundOpacity: number, borderColor: string, textColor: string, mutedTextColor: string, headerTextColor: string, accentTextColor: string, positiveTextColor: string, negativeTextColor: string}} */
-export function getChatTheme() {
-  const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.CHAT_THEME);
+export function getChatTheme(style) {
+  const raw = appearanceValue(SETTING_KEYS.CHAT_THEME, style);
   const color = /^#[0-9a-f]{6}$/i;
   const pick = (key, fallback) => color.test(raw?.[key]) ? raw[key] : fallback;
   return {
@@ -735,8 +778,8 @@ export function getChatTheme() {
 }
 
 /** @returns {{background: string, fieldBackground: string, rollButtonText: string}} */
-export function getDialogTheme() {
-  const raw = game.settings.get(SYSTEM_ID, SETTING_KEYS.DIALOG_THEME);
+export function getDialogTheme(style) {
+  const raw = appearanceValue(SETTING_KEYS.DIALOG_THEME, style);
   const color = /^#[0-9a-f]{6}$/i;
   return {
     background: color.test(raw?.background)
@@ -774,18 +817,9 @@ export async function setBarBrawlDefaults(defaults) {
 }
 
 /** @returns {string} One of the COLOR_THEME_PRESET_IDS values. */
-export function getColorThemePreset() {
-  const raw = String(
-    game.settings.get(SYSTEM_ID, SETTING_KEYS.COLOR_THEME_PRESET) ?? "transparentDark"
-  );
-  return [
-    "dark",
-    "white",
-    "transparentDark",
-    "transparentWhite",
-    "cream",
-    "custom"
-  ].includes(raw) ? raw : "transparentDark";
+export function getColorThemePreset(style) {
+  const raw = appearanceValue(SETTING_KEYS.COLOR_THEME_PRESET, style);
+  return COLOR_THEME_PRESET_IDS.includes(raw) ? raw : "transparentDark";
 }
 
 /** @returns {{id: string, name: string, professional: boolean, description: string, effects: object[]}[]} */

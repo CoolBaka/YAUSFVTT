@@ -1,9 +1,37 @@
+{{#*inline "yausTokenPanel"}}
+  <section class="panel token-panel dashboard-token">
+    <div class="token-art-wrap">
+      {{#if tokenWildcard}}
+        <button type="button" class="token-wildcard-arrow token-wildcard-prev" data-action="cycleTokenImage" data-direction="-1" title="{{localize 'YAUS.Header.PreviousTokenImage'}}" aria-label="{{localize 'YAUS.Header.PreviousTokenImage'}}">
+          <i class="fa-solid fa-chevron-left"></i>
+        </button>
+      {{/if}}
+      <button type="button" class="token-art-slot {{#if tokenCustom}}has-custom-art{{/if}}" {{#if isEditable}}data-action="editToken" title="{{localize 'YAUS.Header.EditToken'}}"{{else}}disabled{{/if}}>
+        <img src="{{tokenImg}}" alt="{{localize 'YAUS.Header.Token'}}" />
+        {{#unless tokenCustom}}<span>{{localize "YAUS.Header.Token"}}</span>{{/unless}}
+      </button>
+      {{#if tokenWildcard}}
+        <button type="button" class="token-wildcard-arrow token-wildcard-next" data-action="cycleTokenImage" data-direction="1" title="{{localize 'YAUS.Header.NextTokenImage'}}" aria-label="{{localize 'YAUS.Header.NextTokenImage'}}">
+          <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      {{/if}}
+      {{#if isEditable}}
+        {{#unless actor.isToken}}
+          <button type="button" class="token-config-button" data-action="configurePrototypeToken" title="{{localize 'YAUS.Header.ConfigureToken'}}">
+            <i class="fa-solid fa-gear"></i>
+          </button>
+        {{/unless}}
+      {{/if}}
+    </div>
+  </section>
+{{/inline}}
 <div class="yaus-sheet {{actor.type}}" style="{{themeStyle}}">
   <div class="yaus-top-layout">
     <div class="yaus-top-main">
       <header class="yaus-header">
         <div class="yaus-identity">
           <div class="name-row">
+            {{#if caseFile}}<span class="cf-file-title"><i class="fa-solid fa-compass"></i> YAUS · {{localize "YAUS.Interface.Dossier"}}</span>{{/if}}
             <input class="actor-name" type="text" name="name" value="{{actor.name}}" placeholder="{{localize 'YAUS.Header.Name'}}" {{#unless isEditable}}disabled{{/unless}} aria-label="{{localize 'YAUS.Header.Name'}}" />
             <label class="player-name-field">
               <span>{{localize "YAUS.Header.PlayerName"}}</span>
@@ -11,8 +39,10 @@
             </label>
           </div>
           <div class="header-stats">
+            {{#if showFate}}
             <div class="mini-stat fate">
               <button type="button" class="mini-stat-label-button" data-action="openFateSpending" title="{{localize 'YAUS.FateSpending.Open'}}">{{localize "YAUS.Stats.Fate"}}</button>
+              {{#if caseFile}}{{#if file.stars}}<span aria-hidden="true" class="cf-stars">{{#each file.stars}}<span class="{{#if this}}marked{{/if}}">✴</span>{{/each}}</span>{{else}}<span aria-hidden="true" class="cf-meter" style="{{file.fate}}"></span>{{/if}}{{/if}}
               <div class="stat-value-line">
                 <input type="number" name="system.resources.fate.value" value="{{fate.value}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} aria-label="{{localize 'YAUS.Stats.Fate'}}" />
                 <em>/ {{fate.max}}</em>
@@ -23,8 +53,10 @@
                 {{/if}}
               </div>
             </div>
+            {{/if}}
             <div class="mini-stat health">
               <span>{{localize "YAUS.Stats.HP"}}</span>
+              {{#if caseFile}}<span aria-hidden="true" class="cf-meter" style="{{file.health}}"></span>{{/if}}
               <div class="stat-value-line">
                 <input type="number" name="system.resources.health.value" value="{{system.resources.health.value}}" step="1" {{#unless isEditable}}disabled{{/unless}} aria-label="{{localize 'YAUS.Stats.Health'}}" />
                 <em>/ {{derived.healthMax}}</em>
@@ -35,6 +67,7 @@
                 {{localize "YAUS.Stats.Stress"}}
                 {{#if stressWarning.message}}<i class="fa-solid fa-triangle-exclamation stress-warning-icon {{stressWarning.level}}" title="{{stressWarning.message}}"></i>{{/if}}
               </span>
+              {{#if caseFile}}<span aria-hidden="true" class="cf-meter" style="{{file.stress}}"></span>{{/if}}
               <div class="stat-value-line">
                 <input type="number" name="system.resources.stress.value" value="{{system.resources.stress.value}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} aria-label="{{localize 'YAUS.Stats.Stress'}}" />
                 <em>/ {{derived.stressMax}}</em>
@@ -104,6 +137,7 @@
         </div>
       </header>
 
+      {{#if caseFile}}{{> "yausTokenPanel"}}{{/if}}
       <nav class="sheet-tabs tabs" data-group="primary">
         {{#each tabs as |tab|}}
           <button type="button" class="tab-link {{tab.cssClass}}" data-action="tab" data-group="primary" data-tab="{{tab.id}}" title="{{localize tab.label}}">
@@ -186,12 +220,12 @@
               <div class="content-list feature-grid">
                 {{#each features as |feature|}}
                   <article class="content-row feature-row {{#if feature.hasEffects}}has-effects{{/if}}" data-action="showFeatureDescription" data-feature-id="{{feature.id}}" tabindex="0" role="button" title="{{localize 'YAUS.Feature.Open'}}">
-                    {{#if feature.hasEffects}}
-                      <i class="effect-indicator fa-solid fa-gear" title="{{localize 'YAUS.Effects.Indicator'}}: {{feature.effectSummary}}"></i>
-                    {{/if}}
                     <div class="content-main">
                       <span class="feature-title">
                         <strong>{{feature.name}}</strong>
+                        {{#if feature.hasEffects}}
+                          <i class="effect-indicator fa-solid fa-gear" title="{{localize 'YAUS.Effects.Indicator'}}: {{feature.effectSummary}}"></i>
+                        {{/if}}
                       </span>
                       <div class="content-actions feature-actions">
                         {{#if @root.isEditable}}
@@ -239,6 +273,7 @@
               <i class="fa-solid fa-hand-fist equipped-type-icon" aria-hidden="true"></i>
               <div class="content-main">
                 <strong>{{localize "YAUS.Equipped.Fists"}}</strong>
+                {{#if caseFile}}<small class="cf-caption">{{fists.summary}}<b>{{file.fists}}</b></small>{{/if}}
                 <button type="button" class="secondary-button equipped-attack-button" data-action="rollFists" {{#unless isEditable}}disabled{{/unless}}>
                   <i class="fa-solid fa-dice"></i> {{localize "YAUS.Equipped.Attack"}}
                 </button>
@@ -255,7 +290,7 @@
                   <button type="button" class="inventory-name-button" data-action="editAttack" data-attack-id="{{attack.id}}">
                     {{attack.name}}
                   </button>
-                  {{#if attack.resourceText}}<span class="equipped-resource">{{attack.resourceText}}</span>{{/if}}
+                  {{#if attack.caption}}<small class="cf-caption">{{attack.attack.summary}}<b>{{attack.caption}}</b></small>{{else}}{{#if attack.resourceText}}<span class="equipped-resource">{{attack.resourceText}}</span>{{/if}}{{/if}}
                   <button type="button" class="secondary-button equipped-attack-button" data-action="rollCustomAttack" data-attack-id="{{attack.id}}" {{#unless @root.isEditable}}disabled{{/unless}}>
                     <i class="fa-solid fa-dice"></i> {{localize "YAUS.Equipped.Attack"}}
                   </button>
@@ -287,7 +322,7 @@
                   {{#if item.armorBonus}}
                     <span class="equipped-armor-bonus">{{localize "YAUS.Equipped.Defense"}} {{item.armorBonus}}</span>
                   {{/if}}
-                  {{#if item.attack.resourceText}}<span class="equipped-resource">{{item.attack.resourceText}}</span>{{/if}}
+                  {{#if item.caption}}<small class="cf-caption">{{item.attack.summary}}<b>{{item.caption}}</b></small>{{else}}{{#if item.attack.resourceText}}<span class="equipped-resource">{{item.attack.resourceText}}</span>{{/if}}{{/if}}
                   {{#if item.isWeapon}}
                     <button type="button" class="secondary-button equipped-attack-button" data-action="rollWeapon" data-item-id="{{item.id}}" {{#unless @root.isEditable}}disabled{{/unless}}>
                       <i class="fa-solid fa-dice"></i> {{localize "YAUS.Equipped.Attack"}}
@@ -305,31 +340,7 @@
           {{/unless}}
         </section>
 
-        <section class="panel token-panel dashboard-token">
-          <div class="token-art-wrap">
-            {{#if tokenWildcard}}
-              <button type="button" class="token-wildcard-arrow token-wildcard-prev" data-action="cycleTokenImage" data-direction="-1" title="{{localize 'YAUS.Header.PreviousTokenImage'}}" aria-label="{{localize 'YAUS.Header.PreviousTokenImage'}}">
-                <i class="fa-solid fa-chevron-left"></i>
-              </button>
-            {{/if}}
-            <button type="button" class="token-art-slot {{#if tokenCustom}}has-custom-art{{/if}}" {{#if isEditable}}data-action="editToken" title="{{localize 'YAUS.Header.EditToken'}}"{{else}}disabled{{/if}}>
-              <img src="{{tokenImg}}" alt="{{localize 'YAUS.Header.Token'}}" />
-              {{#unless tokenCustom}}<span>{{localize "YAUS.Header.Token"}}</span>{{/unless}}
-            </button>
-            {{#if tokenWildcard}}
-              <button type="button" class="token-wildcard-arrow token-wildcard-next" data-action="cycleTokenImage" data-direction="1" title="{{localize 'YAUS.Header.NextTokenImage'}}" aria-label="{{localize 'YAUS.Header.NextTokenImage'}}">
-                <i class="fa-solid fa-chevron-right"></i>
-              </button>
-            {{/if}}
-            {{#if isEditable}}
-              {{#unless actor.isToken}}
-                <button type="button" class="token-config-button" data-action="configurePrototypeToken" title="{{localize 'YAUS.Header.ConfigureToken'}}">
-                  <i class="fa-solid fa-gear"></i>
-                </button>
-              {{/unless}}
-            {{/if}}
-          </div>
-        </section>
+        {{#unless caseFile}}{{> "yausTokenPanel"}}{{/unless}}
 
         <section class="panel skills-panel dashboard-skills">
           <div class="panel-heading">
@@ -355,9 +366,6 @@
             <div class="skills-list{{#if skillsList}} skills-list-table{{/if}}">
               {{#each skills as |skill|}}
                 <article class="skill-row {{#if skill.hasEffects}}has-effects{{/if}}" data-skill-id="{{skill.id}}">
-                  {{#if skill.hasEffects}}
-                    <i class="effect-indicator fa-solid fa-gear" title="{{localize 'YAUS.Effects.Indicator'}}: {{skill.effectSummary}}"></i>
-                  {{/if}}
                   <div class="skill-main">
                     <div class="skill-title-row">
                       {{#if @root.isEditable}}
@@ -366,6 +374,9 @@
                       <button type="button" class="skill-name" data-action="rollSkill" data-skill-id="{{skill.id}}" title="{{localize 'YAUS.Roll.RollSkill'}}" {{#unless @root.isEditable}}disabled{{/unless}}>
                         <span>{{skill.name}}</span>
                       </button>
+                      {{#if skill.hasEffects}}
+                        <i class="effect-indicator fa-solid fa-gear" title="{{localize 'YAUS.Effects.Indicator'}}: {{skill.effectSummary}}"></i>
+                      {{/if}}
                       {{#if skill.isDefault}}
                         <i class="fa-solid fa-lock skill-default-lock" title="{{localize 'YAUS.Skill.DefaultLocked'}}"></i>
                       {{/if}}
@@ -529,6 +540,7 @@
             <i class="fa-solid fa-plus"></i> {{localize "YAUS.Resources.Add"}}
           </button>
         </div>
+        {{#if showFate}}
         <article class="content-row resource-row fate-resource-row">
           <div class="resource-main">
             <strong>{{localize "YAUS.Stats.Fate"}}</strong>
@@ -542,6 +554,7 @@
             <input type="number" name="system.resources.fate.max" value="{{system.resources.fate.max}}" min="0" step="1" {{#unless isEditable}}disabled{{/unless}} />
           </label>
         </article>
+        {{/if}}
         {{#if hasResources}}
           {{#if naturalResources.length}}
             <h4 class="resource-group-title">{{localize "YAUS.ResourceType.natural"}}</h4>

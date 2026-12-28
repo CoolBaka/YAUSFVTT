@@ -1,13 +1,11 @@
 import { SYSTEM_ID } from "../config.mjs";
 
 export const DICE_SO_NICE_MODULE_ID = "dice-so-nice";
+export const DICE_WAIT_QUERY = "yaus.awaitDice";
 
 /*
- * Newly created roll messages do not need an explicit call: Dice So Nice
- * intercepts messages with a `rolls` array, hides the message, and reveals it
- * once every animation group has landed. The helpers below are for rolls that
- * are not posted as a new message, such as re-rolls that update an existing
- * card.
+ * Dice So Nice normally intercepts new messages with a rolls array.
+ * Re-rolls update the card without adding rolls, so we play them explicitly.
  */
 
 /**
@@ -20,7 +18,8 @@ export function getDiceSoNiceApi(gameRef = globalThis.game) {
   const module = gameRef.modules?.get?.(DICE_SO_NICE_MODULE_ID);
   if (module && module.active === false) return null;
   const dice3d = gameRef.dice3d;
-  return dice3d && typeof dice3d.showForRoll === "function" ? dice3d : null;
+  return typeof dice3d?.showForRoll === "function"
+    || typeof dice3d?.waitFor3DAnimationByMessageID === "function" ? dice3d : null;
 }
 
 export function diceSoNiceEnabled(gameRef = globalThis.game) {
@@ -42,6 +41,56 @@ export function orderDiceSoNiceRolls(rolls) {
   });
 }
 
+// In DsN 6.4 immediate chat resolves both public promises on dispatch.
+// Manual re-rolls on other clients also have no message completion event.
+// A simultaneous roll can still be in the accumulator before idle() sees it.
+async function waitForQueuedDice(api, gameRef, manualReplay = false) {
+  const queue = api.queue;
+  if (typeof queue?.idle !== "function") return;
+  if (!manualReplay && !gameRef.settings?.get?.(DICE_SO_NICE_MODULE_ID, "immediatelyDisplayChatMessages")) return;
+  const pending = queue.nextAnimation?._items?.at(-1);
+  const deadline = Date.now() + 60000;
+  while (pending && queue.nextAnimation?._items?.includes(pending)) {
+    if (Date.now() >= deadline) throw new Error("Dice So Nice did not start its queued throw");
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  await queue.idle();
+}
+
+/** Wait for the native animation of a particular card on this client. */
+export async function waitForDiceSoNiceMessage(message, api, gameRef = globalThis.game) {
+  try {
+    await api.waitFor3DAnimationByMessageID(message.id);
+    await waitForQueuedDice(api, gameRef);
+  } catch (error) {
+    console.warn(`${SYSTEM_ID} | Dice So Nice animation failed`, error);
+  }
+}
+
+/** Acknowledge local playback only. A viewer never applies another user's hit. */
+export async function handleDiceWaitQuery({ messageId }, { user }) {
+  const message = game.messages.get(messageId);
+  const api = getDiceSoNiceApi();
+  if (!api || document.hidden || !message?.isContentVisible) return;
+  if (!user?.isGM && user?.id !== message.author?.id) return;
+  if (message.flags?.[SYSTEM_ID]?.roll?.rerollState?.status === "rolling") {
+    await waitForQueuedDice(api, game, true);
+  } else if (typeof api.waitFor3DAnimationByMessageID === "function" && !api.messageHookDisabled) {
+    await waitForDiceSoNiceMessage(message, api);
+  }
+}
+
+/** Ask viewers after our dice land. A hidden tab or disconnected player must not stall combat. */
+export async function waitForDiceViewers(message) {
+  if (!game.user?.hasPermission?.("QUERY_USER") || !game.user.viewedScene) return;
+  const recipients = diceSoNiceWhisperUsers(message.whisper);
+  const viewers = game.users.filter(user => user.active && user.id !== game.user.id
+    && user.viewedScene === game.user.viewedScene && (!recipients || recipients.includes(user.id)));
+  await Promise.allSettled(viewers.map(async user =>
+    user.query(DICE_WAIT_QUERY, { messageId: message.id }, { timeout: 8000 })
+  ));
+}
+
 /**
  * Play one evaluated roll with Dice So Nice and resolve once the local
  * animation has finished. Resolves false when the module is unavailable, the
@@ -59,7 +108,7 @@ export async function animateDiceSoNiceRoll(roll, {
   secret = false
 } = {}) {
   const api = getDiceSoNiceApi(gameRef);
-  if (!api || !roll || !user) return false;
+  if (typeof api?.showForRoll !== "function" || !roll || !user) return false;
   try {
     const shown = await api.showForRoll(
       roll,
@@ -71,6 +120,7 @@ export async function animateDiceSoNiceRoll(roll, {
       speaker ?? null,
       { ghost: Boolean(ghost), secret: Boolean(secret) }
     );
+    if (shown !== false) await waitForQueuedDice(api, gameRef);
     return shown !== false;
   } catch (error) {
     console.warn(`${SYSTEM_ID} | Dice So Nice animation failed`, error);

@@ -1,3 +1,4 @@
+import { attackCaption, fateMarks, meterStyle } from "../helpers/case-file.mjs";
 import {
   MAX_BORDER_WIDTH,
   MAX_SKILL_LEVEL,
@@ -30,6 +31,7 @@ import {
   getItemTypeIcons,
   getMaxEquippedArmor,
   getNpcPoolOffsets,
+  getInterfaceStyle,
   getParameterDefinitions,
   getParameterLimit,
   getProfessionalSkillLimit
@@ -47,7 +49,8 @@ import {
   tokenHudWildcardActive
 } from "../helpers/token-wildcard.mjs";
 import {
-  effectiveTheme,
+  actorAppearance,
+  actorThemePath,
   fontOptionsContext,
   hexToRgba,
   themeFromForm
@@ -552,7 +555,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       defense: system.resources.defense.total,
       initiative: system.resources.initiative.total
     };
-    const theme = effectiveTheme(system.theme);
+    const theme = actorAppearance(actor);
     const cardBorder = hexToRgba(theme.borderColor, theme.borderOpacity);
     const panelBorder = theme.panelBorders ? cardBorder : "transparent";
     const stressState = actorStressState(actor);
@@ -630,6 +633,12 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       attack: customAttackData(attack, actor)
     }));
     const fists = fistsAttackData(actor);
+    const caseFile = getInterfaceStyle() === "caseFile";
+    if (caseFile) {
+      for (const row of [...equippedItems, ...customAttacks]) {
+        row.caption = attackCaption(actor, row.attack, false, skillEffectTotals);
+      }
+    }
     const parameterById = new Map(definitions.map(definition => [definition.id, definition]));
     const skillById = new Map(skills.map(skill => [skill.id, skill]));
     const resources = sortedResourceEntries(system.customResources ?? [], actor).map(resource => {
@@ -673,6 +682,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       actor,
       system,
       isNpc,
+      showFate: actor.type !== "unnamedNpc",
       isCharacter: !isNpc,
       isEditable,
       isGM: game.user.isGM,
@@ -744,6 +754,14 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         canDecreaseExperience: isEditable && experience > 0
       },
       derived,
+      caseFile,
+      file: caseFile ? {
+        health: meterStyle(system.resources.health.value, derived.healthMax),
+        stress: meterStyle(system.resources.stress.value, derived.stressMax),
+        stars: fateMarks(fateValue, fateMax),
+        fate: meterStyle(fateValue, fateMax),
+        fists: attackCaption(actor, fists, false, skillEffectTotals)
+      } : null,
       fate: { value: fateValue, max: fateMax, canRefill: fateValue < fateMax },
       injury: {
         label: game.i18n.localize("YAUS.Injury.Label"),
@@ -777,7 +795,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   _onRender(context, options) {
     super._onRender(context, options);
-    actionOverlay.noteActor(this.actor);
+    if (options.isFirstRender) actionOverlay.noteActor(this.actor);
     for (const input of this.element?.querySelectorAll(
       "input[data-resource-value], input[data-resource-max]"
     ) ?? []) {
@@ -1073,6 +1091,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         ? `<p class="skill-description-dialog">${foundry.utils.escapeHTML(description).replaceAll("\n", "<br>")}</p>`
         : `<p class="skill-description-dialog">${foundry.utils.escapeHTML(game.i18n.localize("YAUS.Skill.NoDescription"))}</p>`;
       await foundry.applications.api.DialogV2.prompt({
+        classes: ["dialog", "yaus-confirm"],
         window: { title: skill.name },
         content,
         ok: { label: game.i18n.localize("YAUS.Common.Close") }
@@ -1164,6 +1183,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         ? `<p class="feature-description-dialog">${foundry.utils.escapeHTML(description).replaceAll("\n", "<br>")}</p>`
         : `<p class="feature-description-dialog">${foundry.utils.escapeHTML(game.i18n.localize("YAUS.Feature.NoDescription"))}</p>`;
       await foundry.applications.api.DialogV2.prompt({
+        classes: ["dialog", "yaus-confirm"],
         window: { title: feature.name },
         content,
         ok: { label: game.i18n.localize("YAUS.Common.Close") }
@@ -1438,6 +1458,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static async _onConfirmCreation() {
     try {
       const confirmed = await foundry.applications.api.DialogV2.confirm({
+        classes: ["dialog", "yaus-confirm"],
         window: { title: game.i18n.localize("YAUS.Creation.ConfirmTitle") },
         content: `<p>${foundry.utils.escapeHTML(game.i18n.localize("YAUS.Creation.ConfirmMessage"))}</p>`
       });
@@ -1523,7 +1544,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const featureIconColor = this.element.querySelector("[data-theme-field='featureIconColor']")?.value;
       const featureIconOpacity = this.element.querySelector("[data-theme-field='featureIconOpacity']")?.value;
       await this.actor.update({
-        "system.theme": themeFromForm({
+        [actorThemePath()]: themeFromForm({
           preset,
           font,
           textColor,
@@ -1552,7 +1573,7 @@ export class YausActorSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static async _onResetTheme() {
     try {
       await this.actor.update({
-        "system.theme.customized": false
+        [`${actorThemePath()}.customized`]: false
       });
     } catch (error) {
       notifyError(error);

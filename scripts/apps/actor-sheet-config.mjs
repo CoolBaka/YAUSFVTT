@@ -9,6 +9,7 @@ const { DocumentSheetConfig } = foundry.applications.apps;
  */
 export class YausActorSheetConfig extends DocumentSheetConfig {
   static DEFAULT_OPTIONS = {
+    classes: ["yaus-confirm"],
     form: { handler: YausActorSheetConfig.onSubmitForm }
   };
 

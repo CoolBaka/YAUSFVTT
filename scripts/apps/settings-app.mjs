@@ -1,6 +1,9 @@
 import { ITEM_ICON_OPTIONS, ITEM_TYPES, MAX_BORDER_WIDTH, SYSTEM_ID } from "../config.mjs";
 import { baseParameterCount } from "../rules/parameters.mjs";
-import { getDefaultSkills, getNpcPoolOffsets } from "../settings.mjs";
+import {
+  getActionOverlayTheme, getChatTheme, getColorThemePreset, getDefaultSkills,
+  getDefaultTheme, getDialogTheme, getInterfaceStyle, getNpcPoolOffsets
+} from "../settings.mjs";
 import {
   createParameter,
   removeParameter,
@@ -176,6 +179,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       maxBorderWidth: MAX_BORDER_WIDTH,
       fonts: fontOptionsContext(snapshot.font),
       chatFonts: fontOptionsContext(snapshot.chatTheme.font),
+      caseFileSelected: getInterfaceStyle() === "caseFile",
       colorThemePresetOptions: colorThemePresetOptions(snapshot.colorThemePreset),
       injuryCheckModeOptions: [
         { id: "half", label: game.i18n.localize("YAUS.Settings.InjuryThreshold.Half") },
@@ -393,6 +397,32 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
       picker.browse();
     });
     const presetSelect = this.element?.querySelector("[name='colorThemePreset']");
+    const styleSelect = this.element?.querySelector("[name='interfaceStyle']");
+    if (styleSelect && presetSelect) {
+      // Keep unfinished color edits while the GM compares both styles in the same form.
+      let current = styleSelect.value;
+      const drafts = new Map();
+      const fields = [presetSelect, ...this.element.querySelectorAll(".theme-grid :is(input, select)")];
+      styleSelect.addEventListener("change", () => {
+        drafts.set(current, fields.map(field => field.type === "checkbox" ? field.checked : field.value));
+        current = styleSelect.value;
+        const draft = drafts.get(current);
+        if (draft) {
+          fields.forEach((field, i) => {
+            if (field.type === "checkbox") field.checked = draft[i];
+            else field.value = draft[i];
+          });
+          return;
+        }
+        presetSelect.value = getColorThemePreset(current);
+        this._applyColorPreset({
+          charsheet: getDefaultTheme(current),
+          overlay: getActionOverlayTheme(current),
+          chat: getChatTheme(current),
+          dialog: getDialogTheme(current)
+        });
+      });
+    }
     if (presetSelect) {
       presetSelect.addEventListener("change", () => {
         const preset = COLOR_THEME_PRESETS[presetSelect.value];
@@ -577,6 +607,7 @@ export class YausSettingsApp extends HandlebarsApplicationMixin(ApplicationV2) {
           fieldOpacity: raw.dialogFieldOpacity,
           rollButtonText: raw.dialogRollButtonText
         },
+        interfaceStyle: raw.interfaceStyle,
         colorThemePreset: raw.colorThemePreset,
         itemIcons: {
           weapon: raw.itemIconWeapon,

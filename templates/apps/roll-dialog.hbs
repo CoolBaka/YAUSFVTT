@@ -1,4 +1,8 @@
 <div class="yaus-dialog-body roll-dialog-body">
+  <header class="cf-roll-title">
+    <strong>{{actor.name}}</strong>
+    {{#if attackName}}<span>{{attackName}}</span>{{/if}}
+  </header>
   {{#if dodgingWarning}}
     <p class="range-warning dodge-warning"><i class="fa-solid fa-shield-halved"></i> {{dodgingWarning}}</p>
   {{/if}}

@@ -2,6 +2,15 @@
 
 A beta-stage 2d6 system for Foundry VTT 14.371.
 
+## YAUS 0.16.0
+
+- **Case File** is an optional world interface for character sheets, the action overlay, battlefield, roll dialogs and chat cards. The GM can open **Configure YAUS** and choose **Case File** under **Interface style (world)**. Classic remains the default. Each style keeps its own colors and actor overrides.
+- **Fate** opens the spending dialog when you click its label or number in the action overlay. Shift-click the current number to edit it directly. Unnamed NPCs hide Fate on the sheet and overlay. Their saved values and reroll rules stay intact.
+- **Battlefield** selection and damage track individual unlinked tokens. Attack previews update when targets move, and hidden or secret tokens stay out of player controls. Bar Brawl users get a short wait for newly placed tokens to draw before combatant creation.
+- **Dice So Nice** attacks wait for dice to land before applying damage. Rerolls keep the original audience and respect edit permissions. Damage against unowned targets waits for GM approval.
+
+Back up the world before updating. Reload all connected clients after installation.
+
 ## YAUS 0.15.2
 
 - New YAUS chat cards use Foundry’s selected visibility mode. Rerolls keep the original audience.

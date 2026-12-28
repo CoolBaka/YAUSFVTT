@@ -30,7 +30,7 @@ import {
   rangeOptions,
   signedNumber
 } from "../helpers/range.mjs";
-import { userTargets } from "../helpers/targets.mjs";
+import { canSeeBattlefieldToken, userTargets } from "../helpers/targets.mjs";
 import {
   isPhaseClockActive,
   normalizeTimeChange
@@ -40,6 +40,17 @@ import { executeRoll } from "../services/rolls.mjs";
 import { notifyError } from "../services/actor-state.mjs";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
+
+function targetSignature(targets) {
+  return JSON.stringify(targets.map(t => [t.tokenId, t.actor?.uuid, t.name, t.defense, t.distance]));
+}
+
+function canStillRoll(actor) {
+  if (!game.user.isGM && !actor.isOwner) return false;
+  if (!actor.token) return true;
+  const token = canvas.scene?.tokens.get(actor.token.id);
+  return canSeeBattlefieldToken(token) && token.actor === actor;
+}
 
 /**
  * Roll dialog with a live formula preview. Skills and parameters are both
@@ -217,6 +228,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     return {
       ...context,
       actor: this.actor,
+      attackName: this.attackName,
       parameters,
       skills,
       hasSkills: skills.length > 0,
@@ -236,6 +248,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       additionalDamage: "",
       damageMode: this.damageMode,
       isAttack: this.isAttack,
+      targetSignature: targetSignature(attackTargets),
       attackTargets: attackTargetsWithRanges,
       hasAttackTargets: attackTargetsWithRanges.length > 0,
       range: this.range,
@@ -315,9 +328,47 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     }));
   }
 
+  /** Update live targeting without losing a player’s partially entered roll. */
+  static refreshTargets() {
+    for (const app of foundry.applications.instances.values()) {
+      if (!(app instanceof YausRollDialog) || !app.rendered || app._submitting) continue;
+      if (!canStillRoll(app.actor)) {
+        void app.close();
+        continue;
+      }
+      if (app.isAttack && app._targetSignature !== targetSignature(app._attackTargets())) {
+        app._refreshAttack();
+      }
+    }
+  }
+
+  _refreshAttack() {
+    if (!this.form || this._refreshingAttack) return;
+    this._refreshingAttack = true;
+    const signature = targetSignature(this._attackTargets());
+    const fields = Array.from(this.form.elements)
+      .filter(el => el.name && el.type !== "hidden")
+      .map(el => ({ name: el.name, value: el.value, checked: el.checked }));
+    void this.render({ attackFields: fields }).catch(notifyError).finally(() => {
+      this._refreshingAttack = false;
+      if (this.rendered && signature !== targetSignature(this._attackTargets())) {
+        this._refreshAttack();
+      }
+    });
+  }
+
   _onRender(context, options) {
     super._onRender(context, options);
     if (!this.form) return;
+    this._targetSignature = context.targetSignature;
+    for (const field of options.attackFields ?? []) {
+      const el = this.form.elements.namedItem(field.name);
+      if (!el || el.type === "hidden") continue;
+      if (el.type === "checkbox") el.checked = field.checked;
+      else if (!el.options || Array.from(el.options).some(o => o.value === field.value)) {
+        el.value = field.value;
+      }
+    }
     this.form.addEventListener("input", this._updatePreview.bind(this));
     this.form.addEventListener("change", this._updatePreview.bind(this));
     this.form.addEventListener("change", this._updateDifficultyVisibility.bind(this));
@@ -344,7 +395,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const warning = this.element?.querySelector("[data-range-warning]");
     if (warning) warning.hidden = disabledRanges.length === 0;
     const submit = this.form.querySelector("button[type='submit']");
-    if (submit) submit.disabled = disabled;
+    if (submit) submit.disabled = disabled || Boolean(this._submitting);
     const modifier = this.element?.querySelector(".range-modifier-value");
     if (modifier) {
       modifier.textContent = multiRange
@@ -402,7 +453,7 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       : [fallbackDistance];
     const multiRange = new Set(distances.filter(Boolean)).size > 1;
     const rangeModifier = this.isAttack && !multiRange
-      ? rangeModifierFor(this.range, fallbackDistance)
+      ? rangeModifierFor(this.range, distances[0] ?? fallbackDistance)
       : 0;
     const fatePenalty = actorFatePenalty(this.actor);
     const stress = actorStressState(this.actor);
@@ -433,6 +484,13 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   static async _onSubmit(event, form, formData) {
+    if (this._submitting) return;
+    if (!canStillRoll(this.actor)) return this.close();
+    if (this.isAttack && this._targetSignature !== undefined
+      && this._targetSignature !== targetSignature(this._attackTargets())) {
+      this._refreshAttack();
+      return;
+    }
     const data = formData.object;
     let difficulty = null;
     if (!this.isAttack) {
@@ -479,10 +537,24 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         };
       })
       : userTargets();
+    if (this.isAttack && (targets.length
+      ? targets.every(target => target.rangeDisabled)
+      : isRangeDisabled(this.range, distance))) {
+      this._updateRangeState();
+      return;
+    }
     const meleeWarning = this.isMelee
       && this.isAttack
       && targets.some(target => target.distance && target.distance !== "cqb");
 
+    this._submitting = true;
+    form.inert = true;
+    // Keep the dice visible while awaiting the attack, and retain the form
+    // values if validation fails or the player cancels dice fulfillment.
+    const visibility = form.style.visibility;
+    if (this.isAttack) form.style.visibility = "hidden";
+    const submit = form.querySelector("button[type='submit']");
+    if (submit) submit.disabled = true;
     try {
       await executeRoll(this.actor, {
         parameterId: String(data.parameterId ?? ""),
@@ -507,6 +579,12 @@ export class YausRollDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       await this.close();
     } catch (error) {
       notifyError(error);
+    } finally {
+      this._submitting = false;
+      form.inert = false;
+      form.style.visibility = visibility;
+      if (submit) submit.disabled = false;
+      if (this.rendered) this._updateRangeState();
     }
   }
 

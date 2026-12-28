@@ -1,3 +1,4 @@
+import { fateMarks, meterStyle, overlayCaptions } from "../helpers/case-file.mjs";
 import { ACTOR_TYPES, SYSTEM_ID } from "../config.mjs";
 import { resourceMaxValue, sortedResourceEntries } from "../helpers/resources.mjs";
 import { equippedAttackRows } from "../helpers/equipment-order.mjs";
@@ -6,7 +7,7 @@ import {
   fistsAttackData,
   weaponAttackData
 } from "../helpers/items.mjs";
-import { getActionOverlayTheme } from "../settings.mjs";
+import { getActionOverlayTheme, getInterfaceStyle } from "../settings.mjs";
 import { hexToRgba } from "../helpers/theme.mjs";
 import { actionResourceContext } from "../helpers/action-resources.mjs";
 import { actorStressState, stressWarningMessage } from "../helpers/actor-conditions.mjs";
@@ -22,6 +23,7 @@ import {
 import { notifyError } from "../services/actor-state.mjs";
 import { updateResource } from "../services/actor-content.mjs";
 import { YausRollDialog } from "./roll-dialog.mjs";
+import { YausFateSpendingDialog } from "./fate-spending-dialog.mjs";
 import { rollClearDice, rollJustD6 } from "../services/quick-rolls.mjs";
 
 const { renderTemplate } = foundry.applications.handlebars;
@@ -29,6 +31,38 @@ const { DialogV2 } = foundry.applications.api;
 
 function actorTypeLabel(actor) {
   return game.i18n.localize(`TYPES.Actor.${actor.type}`);
+}
+
+// Preserve existing world actor IDs. Unlinked siblings share that ID, so
+// their selection must also identify the scene and token.
+function actorKey(actor) {
+  return actor?.token ? actor.uuid : actor?.id ?? null;
+}
+
+function actorLabel(actor) {
+  return actor.token?.name || actor.name;
+}
+
+function canSelect(actor) {
+  if (!actor || !ACTOR_TYPES.includes(actor.type)) return false;
+  if (!game.user.isGM && !actor.isOwner) return false;
+  if (!actor.token) return true;
+  const token = globalThis.canvas?.scene?.tokens?.get(actor.token.id);
+  return Boolean(token && (game.user.isGM || !token.hidden) && token.actor === actor);
+}
+
+function actorForKey(key) {
+  if (!key) return null;
+  const tokenId = /^Scene\.[^.]+\.Token\.([^.]+)\.Actor\.[^.]+$/.exec(key)?.[1];
+  const actor = tokenId
+    ? globalThis.canvas?.scene?.tokens?.get(tokenId)?.actor
+    : game.actors.get(key);
+  return actorKey(actor) === key && canSelect(actor) ? actor : null;
+}
+
+function stepResource(current, max, step) {
+  if (step < 0) return Math.max(0, current - 1);
+  return max === null || current < max ? current + 1 : current;
 }
 
 class ActionOverlay {
@@ -57,40 +91,34 @@ class ActionOverlay {
 
   refresh() {
     if (!this.initialized) return;
-    if (this.actorId) {
-      const actor = game.actors.get(this.actorId);
-      if (actor && ACTOR_TYPES.includes(actor.type)
-        && (game.user.isGM || actor.isOwner)) {
-        this.actor = actor;
-      } else {
-        this.actor = null;
-        this.actorId = null;
-        this.resolveActor();
-      }
-    } else {
-      this.resolveActor();
-    }
+    this.resolveActor();
     this.render();
   }
 
   getSelectableActors() {
-    return game.actors
-      .filter(actor => {
-        if (!ACTOR_TYPES.includes(actor.type)) return false;
-        return game.user.isGM || actor.isOwner;
-      })
-      .sort((left, right) => left.name.localeCompare(right.name));
+    const actors = game.actors.filter(canSelect);
+    for (const token of globalThis.canvas?.scene?.tokens?.values() ?? []) {
+      if (token.actorLink || (!game.user.isGM && token.hidden)) continue;
+      const actor = token.actor;
+      if (actor?.token && canSelect(actor)) actors.push(actor);
+    }
+    return actors.sort((left, right) => actorLabel(left).localeCompare(actorLabel(right)));
   }
 
   resolveActor() {
-    let actor = this.actorId ? game.actors.get(this.actorId) : null;
-    if (!actor || !ACTOR_TYPES.includes(actor.type)) actor = null;
-    if (actor && !game.user.isGM && !actor.isOwner) actor = null;
+    const saved = this.actorId;
+    let actor = actorForKey(saved);
+    // Keep an unavailable token selected by UUID, with an empty panel.
+    // canvasReady (or returning to its scene) can resolve it again safely.
+    if (!actor && saved?.startsWith("Scene.")) {
+      this.actor = null;
+      return null;
+    }
 
     if (!actor && game.user.isGM) {
-      actor = canvas?.tokens?.controlled
+      actor = globalThis.canvas?.tokens?.controlled
         ?.map(token => token.actor)
-        .find(entry => entry && ACTOR_TYPES.includes(entry.type)) ?? null;
+        .find(canSelect) ?? null;
     }
     if (!actor && !game.user.isGM) {
       const owned = this.getSelectableActors();
@@ -98,8 +126,8 @@ class ActionOverlay {
     }
 
     this.actor = actor;
-    this.actorId = actor?.id ?? null;
-    if (actor) this.persistActor(actor.id);
+    this.actorId = actorKey(actor);
+    if (actor && this.actorId !== saved) this.persistActor(this.actorId);
     return actor;
   }
 
@@ -120,31 +148,30 @@ class ActionOverlay {
   }
 
   setActor(actor) {
-    const next = actor && ACTOR_TYPES.includes(actor.type) ? actor : null;
-    if (!next && !game.user.isGM) return;
-    this.actor = next;
-    this.actorId = next?.id ?? null;
-    if (next) this.persistActor(next.id);
+    if (!canSelect(actor)) return;
+    const key = actorKey(actor);
+    this.actor = actor;
+    if (key !== this.actorId) {
+      this.actorId = key;
+      this.persistActor(key);
+    }
     this.render();
   }
 
   noteActor(actor) {
-    if (!actor || !ACTOR_TYPES.includes(actor.type)) return;
-    if (!game.user.isGM && !actor.isOwner) return;
-    if (this.actorId === actor.id) return;
+    if (actor === this.actor) return;
     this.setActor(actor);
   }
 
   noteToken(token, controlled) {
-    if (!controlled) return;
-    const actor = token?.actor;
-    if (!actor || !ACTOR_TYPES.includes(actor.type)) return;
-    if (!game.user.isGM && !actor.isOwner) return;
-    this.setActor(actor);
+    if (controlled) this.setActor(token?.actor);
   }
 
   noteActorUpdate(actor) {
-    if (!actor || actor.id !== this.actorId) return;
+    // An ownership change on the base actor also affects its synthetic actors.
+    if (!actor?.token && this.actorId?.endsWith(`.Actor.${actor?.id}`)) return this.refresh();
+    if (!actor || actorKey(actor) !== this.actorId) return;
+    if (!canSelect(actor)) return this.refresh();
     this.actor = actor;
     if (this.localUpdate) return;
     this.render();
@@ -152,12 +179,7 @@ class ActionOverlay {
 
   noteActorDeleted(actor) {
     if (!this.initialized || !actor) return;
-    if (actor.id === this.actorId) {
-      this.actor = null;
-      this.actorId = null;
-      this.resolveActor();
-    }
-    this.render();
+    this.refresh();
   }
 
   build() {
@@ -177,6 +199,11 @@ class ActionOverlay {
     window.addEventListener("resize", () => {
       if (this.mode === "scripts") this.alignToggleToHotbar();
     });
+    // Foundry UI scaling and wrapped actions can resize the panel without a window resize.
+    this.panelObserver = new ResizeObserver(() => {
+      if (getInterfaceStyle() === "caseFile") this._notifyLayout();
+    });
+    this.panelObserver.observe(element);
     this.applyTheme();
   }
 
@@ -251,6 +278,7 @@ class ActionOverlay {
     );
     if (token !== this.renderToken || !this.panel) return;
     this.panel.innerHTML = content;
+    this.panel.dataset.actorKey = actorKey(this.actor) ?? "";
     this.applyMode();
   }
 
@@ -323,7 +351,7 @@ class ActionOverlay {
       description: resource.description,
       editable: isEditable
     }));
-    const fateBar = actionResourceContext({
+    const fateBar = actor.type === "unnamedNpc" ? null : actionResourceContext({
       id: "fate",
       name: labels.fate,
       path: "system.resources.fate.value",
@@ -332,7 +360,10 @@ class ActionOverlay {
       description: labels.fate,
       editable: isEditable
     });
-    fateBar.kind = "fate";
+    if (fateBar) {
+      fateBar.kind = "fate";
+      fateBar.openSpending = isEditable;
+    }
     customResourceBars.forEach(resource => {
       resource.kind = "custom";
     });
@@ -347,16 +378,33 @@ class ActionOverlay {
       && isWildcardTokenSource(actor.prototypeToken?.texture?.src)
       && tokenWildcardImages.length > 1;
     const actorImg = resolveDisplayTokenImage(actor, tokenWildcardImages);
+    const caseFile = getInterfaceStyle() === "caseFile";
+    const attackButtons = equippedAttackRows(
+      actor.system.attacks ?? [],
+      actor.system.equipment ?? [],
+      actor.system.equippedOrder ?? [],
+      { maxAttacks: 3 }
+    );
+    if (caseFile) {
+      if (fateBar) fateBar.stars = fateMarks(fateBar.value, fateBar.max);
+      for (const bar of [...topResources, ...middleResources]) {
+        bar.meter = meterStyle(bar.value, bar.max);
+      }
+    }
 
     return {
       hasActor: true,
       isEditable,
-      actorName: actor.name,
+      actorName: actorLabel(actor),
+      caseFile,
+      portrait: actor.img || actorImg,
+      fistsCaption: caseFile ? overlayCaptions(actor, attackButtons) : "",
       actorImg,
       tokenWildcard,
       showActorGear: !game.user.isGM && this.getSelectableActors().length > 1,
       hp: {
         value: hpValue,
+        meter: meterStyle(hpValue, hpMax),
         max: hpMax,
         percent: percent(hpValue, hpMax),
         canIncrease: isEditable && hpValue < hpMax,
@@ -364,6 +412,7 @@ class ActionOverlay {
       },
       stress: {
         value: stressValue,
+        meter: meterStyle(stressValue, stressMax),
         max: stressMax,
         percent: percent(stressValue, stressMax),
         warning: stressWarning,
@@ -381,20 +430,23 @@ class ActionOverlay {
         ?? actor.system.resources.initiative.total
         ?? 0
       ),
-      attackButtons: equippedAttackRows(
-        actor.system.attacks ?? [],
-        actor.system.equipment ?? [],
-        actor.system.equippedOrder ?? [],
-        { maxAttacks: 3 }
-      ),
+      attackButtons,
       labels
     };
+  }
+
+  // Rendering is asynchronous. Ignore old inputs still on screen after
+  // selection changes, and check live ownership before dispatching actions.
+  _currentPanel() {
+    return canSelect(this.actor)
+      && (!this.panel || this.panel.dataset.actorKey === actorKey(this.actor));
   }
 
   async _onClick(event) {
     const target = event.target.closest("[data-action]");
     if (!target) return;
     const action = target.dataset.action;
+    if (action !== "toggleMode" && action !== "selectActor" && !this._currentPanel()) return;
     switch (action) {
       case "toggleMode":
         await this.toggleMode();
@@ -412,6 +464,28 @@ class ActionOverlay {
       case "adjustResource":
         await this.adjustResource(target.dataset.resourceId, target.dataset.delta);
         break;
+      case "openFateSpending": {
+        // Keep the number field editable by keyboard and Shift-click.
+        if (event.shiftKey && event.target.matches("input")) {
+          event.target.select();
+          break;
+        }
+        try {
+          const actor = this.actor;
+          const current = foundry.applications.instances.get("yaus-fate-spending");
+          if (current?.actor === actor) {
+            current.bringToFront();
+            break;
+          }
+          if (current) await current.close();
+          if (actor === this.actor && this._currentPanel()) {
+            await new YausFateSpendingDialog({ actor }).render({ force: true });
+          }
+        } catch (error) {
+          notifyError(error);
+        }
+        break;
+      }
       case "selectTargets":
         await this.activateTargets();
         break;
@@ -449,7 +523,7 @@ class ActionOverlay {
 
   async cycleTokenImage(direction) {
     try {
-      if (!this.actor || (!this.actor.isOwner && !game.user.isGM)) return;
+      if (!canSelect(this.actor)) return;
       await cycleWildcardTokenImage(this.actor, direction);
       await this.render();
     } catch (error) {
@@ -459,11 +533,13 @@ class ActionOverlay {
 
   async applyTokenImage() {
     try {
-      if (!this.actor || (!this.actor.isOwner && !game.user.isGM)) return;
-      const images = await getWildcardTokenImages(this.actor);
+      const actor = this.actor;
+      if (!canSelect(actor)) return;
+      const images = await getWildcardTokenImages(actor);
+      if (actor !== this.actor || !canSelect(actor)) return;
       if (!images.length) return;
-      const image = displayedWildcardTokenImage(this.actor, images);
-      const count = await applyTokenImageToScene(this.actor, image);
+      const image = displayedWildcardTokenImage(actor, images);
+      const count = await applyTokenImageToScene(actor, image);
       if (!count) {
         ui.notifications.warn(game.i18n.localize("YAUS.ActionOverlay.NoSceneTokens"));
         return;
@@ -476,7 +552,7 @@ class ActionOverlay {
 
   async adjustResource(resourceId, direction) {
     try {
-      if (!this.actor || (!this.actor.isOwner && !game.user.isGM)) return;
+      if (!canSelect(this.actor)) return;
       const step = Number(direction) < 0 ? -1 : 1;
       if (resourceId === "hp" || resourceId === "stress") {
         const key = resourceId === "hp" ? "health" : "stress";
@@ -487,7 +563,7 @@ class ActionOverlay {
           ?? this.actor.system.resources[key]?.max
           ?? 0
         ) || 0));
-        const next = Math.max(0, Math.min(max, current + step));
+        const next = stepResource(current, max, step);
         if (next === current) return;
         await this.actor.update({ [path]: next });
         return;
@@ -499,7 +575,7 @@ class ActionOverlay {
           ?? this.actor.system.resources.fate.max
           ?? 0
         ) || 0));
-        const next = Math.max(0, Math.min(max, current + step));
+        const next = stepResource(current, max, step);
         if (next === current) return;
         await this.actor.update({ "system.resources.fate.value": next });
         return;
@@ -509,7 +585,7 @@ class ActionOverlay {
       if (!resource) return;
       const current = Math.max(0, Math.trunc(Number(resource.value) || 0));
       const max = resourceMaxValue(resource, this.actor);
-      const next = Math.max(0, max === null ? current + step : Math.min(max, current + step));
+      const next = stepResource(current, max, step);
       if (next === current) return;
       await updateResource(this.actor, resource.id, { value: next });
     } catch (error) {
@@ -519,7 +595,7 @@ class ActionOverlay {
 
   async _onChange(event) {
     const input = event.target.closest("[data-actor-field]");
-    if (!input || !this.actor) return;
+    if (!input || !this._currentPanel()) return;
     const value = Number(input.value);
     if (!Number.isInteger(value) || value < 0) {
       this.render();
@@ -537,6 +613,8 @@ class ActionOverlay {
         await this.actor.update({ [field]: value });
       }
       this.updateBarFill(input);
+      // The actor hook skips local edits. Refresh ticks, warnings and +/- limits too.
+      if (getInterfaceStyle() === "caseFile") await this.render();
     } catch (error) {
       notifyError(error);
       this.render();
@@ -568,8 +646,10 @@ class ActionOverlay {
       return;
     }
     const options = actors.map(actor => {
-      const selected = actor.id === this.actorId ? " selected" : "";
-      return `<option value="${actor.id}"${selected}>${foundry.utils.escapeHTML(actor.name)} (${foundry.utils.escapeHTML(actorTypeLabel(actor))})</option>`;
+      const key = actorKey(actor);
+      const selected = key === this.actorId ? " selected" : "";
+      const type = actor.token ? game.i18n.localize("YAUS.Header.Token") : actorTypeLabel(actor);
+      return `<option value="${foundry.utils.escapeHTML(key)}"${selected}>${foundry.utils.escapeHTML(actorLabel(actor))} (${foundry.utils.escapeHTML(type)})</option>`;
     }).join("");
     const content = `
       <div class="form-group">
@@ -578,11 +658,12 @@ class ActionOverlay {
       </div>
     `;
     const result = await DialogV2.input({
+      classes: ["dialog", "yaus-confirm"],
       window: { title: game.i18n.localize("YAUS.ActionOverlay.ChooseCharacter") },
       content,
       ok: { label: game.i18n.localize("YAUS.Common.Save") }
     });
-    const actor = result?.actorId ? game.actors.get(result.actorId) : null;
+    const actor = actorForKey(result?.actorId);
     if (actor) this.setActor(actor);
   }
 
@@ -608,8 +689,7 @@ class ActionOverlay {
   }
 
   async toggleDodge() {
-    if (!this.actor) return;
-    if (!game.user.isGM && !this.actor.isOwner) return;
+    if (!canSelect(this.actor)) return;
     this.localUpdate = true;
     try {
       await this.actor.update({
